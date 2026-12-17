@@ -3,7 +3,7 @@
 Date: 2026-12-12 · Status: approved by user instruction ("execute 2d shell") · Size: project, short design
 
 ## Intent
-Start `PMS/pms-mobile` (Flutter) now, while Phase 2c (receive, putaway, transfer, count) is built by another agent. The shell proves login, scope-aware session, scanning, offline queue and stock lookup against APIs that **already exist** (2a/2b). Warehouse flows are added after 2c merges (**2d-flows**, separate plan).
+Start `pms-mobile` (Flutter) now, while Phase 2c (receive, putaway, transfer, count) is built by another agent. The shell proves login, scope-aware session, scanning, offline queue and stock lookup against APIs that **already exist** (2a/2b). Warehouse flows are added after 2c merges (**2d-flows**, separate plan).
 
 ## Goals
 - Staff login via Supabase (same issuer as `pms-web`); token sent to `pms-backend`; `/api/v1/me` loads name, permissions, grants.
@@ -19,7 +19,7 @@ Receive, putaway, transfer, count, label print, pallets/SSCC, production/QC scre
 No coupling to `SMS/workerapp-mobile` code (copy design only, per doc 01). No stock-changing action that can post twice. No secrets in the repo.
 
 ## Constraints
-- Do not touch `PMS/pms-backend` or `pms-web` (2c agent works there). Only new folder `PMS/pms-mobile` plus small README/docs edits.
+- Do not touch `pms-backend` or `pms-web` (2c agent works there). Only new folder `pms-mobile` plus small README/docs edits.
 - Scope model: UI hides actions the user lacks permission for; server is authority.
 - Server authoritative: conflicts come back as errors and are shown.
 

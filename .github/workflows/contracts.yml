@@ -26,5 +26,5 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Run PMS contract schema unit test
-        working-directory: PMS/pms-backend
+        working-directory: pms-backend
         run: ./mvnw -B test -Dtest=ContractSchemasUnitTest

@@ -14,11 +14,11 @@
 - `OpsHealthDtos.java`, `OpsHealthService.java`, `PmsOperationalHealthIndicator.java`, `OpsHealthController.java`:
   - `GET /api/v1/ops/health-summary` (`OPS_VIEW` + `ScopeContext.isOrgWide("OPS_VIEW")`): reports `overallStatus` (`HEALTHY`, `DEGRADED`, `DOWN`), database connectivity, Flyway migration version, attachment storage writability, `integ.outbox_event` metrics (`pending`, `failed`, `dead`, `sent`), and recent `platform.job_run_log` executions.
   - `PmsOperationalHealthIndicator` contributes database and storage readiness to `/actuator/health`.
-- Web (`PMS/pms-web/src/features/ops/`): added `System health` nav link (`/admin/ops`, `OPS_VIEW` + `orgWide`) under `Admin`, `OpsHealthPage.tsx`, and `OpsHealthPage.test.tsx`.
+- Web (`pms-web/src/features/ops/`): added `System health` nav link (`/admin/ops`, `OPS_VIEW` + `orgWide`) under `Admin`, `OpsHealthPage.tsx`, and `OpsHealthPage.test.tsx`.
 
 ## 3. Containers, Ops Automation & Runbooks
-- Hardened `PMS/pms-backend/Dockerfile` (`mkdir -p /var/lib/pms/attachments`, `PMS_STORAGE_LOCAL_DIR`, Actuator `HEALTHCHECK`), `PMS/docker-compose.yml` (`pms-attachments` named volume, backend `healthcheck`, `pms-web` `condition: service_healthy`), and `PMS/.env.example`.
-- Added `PMS/ops/`: `backup-postgres.sh`/`.ps1`, `restore-drill.sh`/`.ps1` (SHA-256 check, isolated `pms_restore_drill` restore, Flyway check, `inv.stock_ledger` vs `inv.stock_balance` zero-mismatch reconciliation, RTO timing, cleanup), `smoke-test.sh`/`.ps1`, and `load-test-k6.js` (doc 11 §1.1 thresholds).
+- Hardened `pms-backend/Dockerfile` (`mkdir -p /var/lib/pms/attachments`, `PMS_STORAGE_LOCAL_DIR`, Actuator `HEALTHCHECK`), `docker-compose.yml` (`pms-attachments` named volume, backend `healthcheck`, `pms-web` `condition: service_healthy`), and `PMS/.env.example`.
+- Added `ops/`: `backup-postgres.sh`/`.ps1`, `restore-drill.sh`/`.ps1` (SHA-256 check, isolated `pms_restore_drill` restore, Flyway check, `inv.stock_ledger` vs `inv.stock_balance` zero-mismatch reconciliation, RTO timing, cleanup), `smoke-test.sh`/`.ps1`, and `load-test-k6.js` (doc 11 §1.1 thresholds).
 - Added `docs/runbooks/`: `01-backup-and-dr-drill.md`, `02-incident-response-and-security.md`, `03-pilot-cutover-and-hypercare.md`.
 
 ## 4. Verification

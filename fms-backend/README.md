@@ -34,7 +34,7 @@ Tokens: a Supabase JWT carrying `app_metadata.principal_type = "staff"`. A valid
 ## Test
 
 ```powershell
-cd PMS/pms-backend
+cd pms-backend
 ./mvnw test
 ```
 

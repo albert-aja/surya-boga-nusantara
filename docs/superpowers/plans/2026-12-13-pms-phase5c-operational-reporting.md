@@ -21,7 +21,7 @@
 - **Cost Variance CSV (`com.pms.cost` — `CostReportController`)**:
   - `GET /api/v1/reports/cost-variance.csv` (`REPORT_EXPORT` + `COST_ANALYZE`): exports `ProductionCostService.variances(...)` rows.
 
-## 3. Web UI (`PMS/pms-web/src/features/reports/`) & Navigation
+## 3. Web UI (`pms-web/src/features/reports/`) & Navigation
 - Enabled `Reports` group (`REPORT_VIEW` → `/reports`) in `lib/navigation.ts` and `App.tsx`, updating `lib/navigation.test.ts`.
 - Created `types.ts`, `api.ts` (including blob download helper), `hooks.ts`, `ReportsPage.tsx` (permission-gated tabs for `Inventory`, `Production & WIP`, `OEE-lite`, `Quality`, `Dispatch`, `Cost variance`, KPI cards, OEE `"Insufficient data"` warning chips + reasons, and `REPORT_EXPORT`-gated `Export CSV` button), and `ReportsPage.test.tsx`.
 

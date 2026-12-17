@@ -23,4 +23,4 @@
    - `test/helpers.dart`: Added `qcViewer`, `qcInspector`, `qcOverrider`, `FakePhotoPicker`, and `FakeApi` QC recording methods.
    - `test/pms_api_test.dart`: Added unit tests covering QC read filters, multipart attachment upload, results, defect logging, and `Idempotency-Key` headers.
    - `test/qc_mobile_test.dart`: Added 4 widget tests covering `QC_VIEW` home gating, read-only `QC_VIEW` detail, full `QC_INSPECT` checklist + defect + photo + completion flow, and `QC_OVERRIDE` `CONDITIONAL` + offline photo queue buffering.
-   - Verification (`PMS/pms-mobile`): `flutter analyze --no-pub` passed (0 issues); `flutter test --no-pub` passed (54/54 tests across unit + widget suites). Physical device testing and native `image_picker` binding are deferred.
+   - Verification (`pms-mobile`): `flutter analyze --no-pub` passed (0 issues); `flutter test --no-pub` passed (54/54 tests across unit + widget suites). Physical device testing and native `image_picker` binding are deferred.

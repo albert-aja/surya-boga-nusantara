@@ -22,7 +22,7 @@ Menu visibility only hides UI. Every request is authorised by the backend; a 401
 ## Run
 
 ```powershell
-cd PMS/pms-web
+cd pms-web
 copy .env.example .env      # then fill VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
 npm install
 npm run dev                 # http://localhost:5174 (backend expected at http://localhost:8081)

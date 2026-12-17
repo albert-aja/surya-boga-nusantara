@@ -50,8 +50,8 @@ Not in 2c-1 (deliberate): incoming QC hold / `QUARANTINE` lot status (Phase 4), 
 ### Task 1: Schema and permissions
 
 **Files:**
-- Create: `PMS/pms-backend/src/main/resources/db/migration/V8__procurement.sql`
-- Test: `PMS/pms-backend/src/test/java/com/pms/infrastructure/ProcurementSchemaIT.java`
+- Create: `pms-backend/src/main/resources/db/migration/V8__procurement.sql`
+- Test: `pms-backend/src/test/java/com/pms/infrastructure/ProcurementSchemaIT.java`
 
 **Interfaces:**
 - Produces schema `proc`: `supplier(id, code UNIQUE ≤30, name, contact, payment_terms NULL, active, +audit/version columns)`, `purchase_order(id, no UNIQUE, factory_id, supplier_id→, status, currency NULL, expected_date NULL, note NULL, created_by, submitted_by NULL, approved_by NULL, decided_at NULL, decision_note NULL, +audit/version)`, `purchase_order_line(id, po_id→, line_no, item_id, qty numeric(18,4) > 0, uom, received_qty numeric(18,4) ≥ 0 default 0, UNIQUE(po_id, line_no))`, `goods_receipt(id, no UNIQUE, factory_id, warehouse_id, po_id NULL→, supplier_id→, status, delivery_note_no NULL, created_by, posted_by NULL, posted_at NULL, +audit/version)`, `goods_receipt_line(id, receipt_id→, line_no, po_line_id NULL→, item_id, bin_id NULL, lot_no NULL, manufactured_at NULL, expires_at NULL, qty numeric(18,4) ≠ 0 → must be > 0, uom, inventory_class, serials text[] NULL, UNIQUE(receipt_id, line_no))`. CHECKs on status values and `qty > 0`. The 4 permissions + role grants. Mirror the style of `V6__inventory_core.sql` (read it first).
@@ -129,7 +129,7 @@ Not in 2c-1 (deliberate): incoming QC hold / `QUARANTINE` lot status (Phase 4), 
 ### Task 6: Web — API layer and suppliers page
 
 **Files:**
-- Create: `PMS/pms-web/src/features/procurement/{types,api,hooks}.ts`, `SupplierListPage.tsx`, `SupplierFormDialog.tsx` + tests
+- Create: `pms-web/src/features/procurement/{types,api,hooks}.ts`, `SupplierListPage.tsx`, `SupplierFormDialog.tsx` + tests
 - Modify: nav (`Procurement` group: Suppliers, Purchase orders, Goods receipts; permission `PROC_VIEW`), `App.tsx` routes
 
 - [ ] **Step 1: Write failing tests** — list renders and filters active/inactive; "New supplier" only with org-wide `PROC_MANAGE`; form validation (code required ≤30, name required), duplicate code shows server message; deactivate/activate.
@@ -153,7 +153,7 @@ Not in 2c-1 (deliberate): incoming QC hold / `QUARANTINE` lot status (Phase 4), 
 
 ### Task 9: Docs and verification
 
-- [ ] Update `docs/architecture/04-pms-database-design.md` §7 ("Phase 2c-1 decisions"), `05-roadmap-and-base-code-plan.md` (2c-1 done, 2c-2/2c-3 pending, counts), `PMS/README.md`, `PMS/pms-web/README.md`.
+- [ ] Update `docs/architecture/04-pms-database-design.md` §7 ("Phase 2c-1 decisions"), `05-roadmap-and-base-code-plan.md` (2c-1 done, 2c-2/2c-3 pending, counts), `README.md`, `pms-web/README.md`.
 - [ ] Verify: backend `./mvnw -q test`; web `npm test && npm run lint && npm run build`; `git diff --stat main -- SMS` empty; `grep -rEln "com\.sms|sms-web" PMS` only the ArchUnit test.
 - [ ] Commit `docs(pms): mark phase 2c-1 complete`.
 

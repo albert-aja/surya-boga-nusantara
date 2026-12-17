@@ -25,10 +25,10 @@
    - `CostEffectivityJobService`: advisory-locked hourly job transitioning due `APPROVED` rows to `EFFECTIVE`.
    - Exposed `StandardCostQuery` for Phase 4e actual costing & variance.
 
-4. **Web Costing UI (`PMS/pms-web`)**
+4. **Web Costing UI (`pms-web`)**
    - Replaced item `standardCost` field with `Cost granularity` selector in `ItemFormDialog` and added `Unit costing` chip in `ItemDetailPage`.
    - Built `CostRatesPage` (`/costing/rates`), `OverheadPoolsPage` (`/costing/overhead`), `StandardCostListPage` (`/costing/standards`), `StandardCostDetailPage` (`/costing/standards/:id`), and enabled the `Costing` navigation group gated by `COST_VIEW`.
 
 5. **Verification**
-   - Backend (`PMS/pms-backend`): `.\mvnw.cmd test "-Dtest=!*IT,!SsccTest"` passed **93/93 tests** (`StandaloneArchitectureTest` 27/27, `CostOwnershipTest`, `CostValidationUnitTest`, `MigrationFilesTest`); `.\mvnw.cmd test-compile` compiled **237 main + 95 test files** cleanly. Testcontainers `*IT` (`CostApiIT`, `CostIsolationIT`) compiled and await Docker Desktop.
-   - Web (`PMS/pms-web`): `npx vitest run --testTimeout=30000 --maxWorkers=2` passed **60 files / 267 tests** (`CostingPages.test.tsx`, `ItemFormDialog.test.tsx`, `navigation.test.ts`, etc.); `npm run lint` passed (0 errors); `npm run build` succeeded (`1296` modules).
+   - Backend (`pms-backend`): `.\mvnw.cmd test "-Dtest=!*IT,!SsccTest"` passed **93/93 tests** (`StandaloneArchitectureTest` 27/27, `CostOwnershipTest`, `CostValidationUnitTest`, `MigrationFilesTest`); `.\mvnw.cmd test-compile` compiled **237 main + 95 test files** cleanly. Testcontainers `*IT` (`CostApiIT`, `CostIsolationIT`) compiled and await Docker Desktop.
+   - Web (`pms-web`): `npx vitest run --testTimeout=30000 --maxWorkers=2` passed **60 files / 267 tests** (`CostingPages.test.tsx`, `ItemFormDialog.test.tsx`, `navigation.test.ts`, etc.); `npm run lint` passed (0 errors); `npm run build` succeeded (`1296` modules).

@@ -30,16 +30,16 @@ Vertical slice **6a** of **Phase 6 (Optional SMS ⇄ PMS Integration)** locks do
    - `IntegrationInboundService` & `IntegrationPartnerInboundController` (`/integration/v1/**`).
    - `IntegrationAdminService` & `IntegrationAdminController` (`/api/v1/integration/partners`, `/outbox`, `/outbox/{id}/replay`, `/reconciliations`, `/reconciliations/{id}/resolve`, all gated by `ScopeContext.isOrgWide`).
 
-4. **PMS Web Admin UI (`PMS/pms-web/src/features/integration/`)**
+4. **PMS Web Admin UI (`pms-web/src/features/integration/`)**
    - Added `IntegrationPage` under `Admin → Integration` (`/admin/integration`, guarded by `INTEG_VIEW` & `orgWide: true`) displaying Partners, Outbox events with dead-letter replay (`INTEG_MANAGE`), and Shipment reconciliations with variance resolution (`INTEG_MANAGE`).
    - Registered routes and navigation tests (`navigation.test.ts`, `IntegrationPage.test.tsx`).
 
 ## Verification
 
-- **PMS Backend (`PMS/pms-backend`):**
+- **PMS Backend (`pms-backend`):**
   - `.\mvnw.cmd test "-Dtest=!*IT,!SsccTest"` → **111 tests run, 0 failures, 0 errors, 0 skipped** (`BUILD SUCCESS`, includes `StandaloneArchitectureTest` 27/27, all `*OwnershipTest`, `MigrationFilesTest`, `HmacIntegrationAuthUnitTest`, `ContractSchemasUnitTest`).
   - `.\mvnw.cmd test-compile` → **288 main + 113 test source files** compiled cleanly (`BUILD SUCCESS`; `IntegrationApiIT` and existing `*IT` await Docker Desktop).
-- **PMS Web (`PMS/pms-web`):**
+- **PMS Web (`pms-web`):**
   - `npm run lint` → **0 errors**.
   - `npm run build` (`tsc -b && vite build`) → **1319 modules transformed**, clean build.
   - `npx vitest run --testTimeout=30000 --maxWorkers=2` → **66 test files passed, 286 tests passed**.

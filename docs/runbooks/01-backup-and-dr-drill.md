@@ -12,11 +12,11 @@ Reference: `docs/architecture/11-non-functional-and-security.md` §2.
 Linux/macOS:
 ```bash
 PMS_DB_HOST=localhost PMS_DB_PORT=5433 PMS_DB_NAME=pms PMS_DB_USER=postgres \
-  ./PMS/ops/backup-postgres.sh
+  ./ops/backup-postgres.sh
 ```
 Windows (`pwsh`):
 ```powershell
-./PMS/ops/backup-postgres.ps1 -BackupDir ./backups -RetentionDays 35
+./ops/backup-postgres.ps1 -BackupDir ./backups -RetentionDays 35
 ```
 Verify both `<file>.dump` and `<file>.dump.sha256` are created before archiving off-host.
 
@@ -25,11 +25,11 @@ A successful restore drill into an isolated database is mandatory **before pilot
 
 Linux/macOS:
 ```bash
-./PMS/ops/restore-drill.sh ./backups/pms-YYYYMMDDTHHMMSSZ.dump
+./ops/restore-drill.sh ./backups/pms-YYYYMMDDTHHMMSSZ.dump
 ```
 Windows (`pwsh`):
 ```powershell
-./PMS/ops/restore-drill.ps1 -DumpFile ./backups/pms-YYYYMMDDTHHMMSSZ.dump
+./ops/restore-drill.ps1 -DumpFile ./backups/pms-YYYYMMDDTHHMMSSZ.dump
 ```
 
 What the drill checks automatically:

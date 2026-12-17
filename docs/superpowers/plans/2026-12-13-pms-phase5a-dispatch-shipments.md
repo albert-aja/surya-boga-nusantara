@@ -20,7 +20,7 @@
   - `/api/v1/ship-to-parties`: Org-wide ship-to party management (`SHIP_VIEW` read, `SHIP_MANAGE` mutations).
   - `/api/v1/shipments`: Factory-scoped `create`, `pick`, `stage`, `load` (pallet & serial loading verification), `dispatch` (mandatory `Idempotency-Key`, `DISPATCH_OUT` + `DISPATCH_CONFIRM` posting to `IN_TRANSIT_OUT`, dormant `pms.shipment.dispatched` outbox event with zero valuation fields), `acknowledge-intercompany` (`SHIP_INTERCOMPANY`), `confirm-receipt` (mandatory `Idempotency-Key`, derecognizes `IN_TRANSIT_OUT` and transitions serials to `DISPATCHED`), `close`, and `cancel`.
 
-## 3. Web UI (`PMS/pms-web/src/features/shipping/`)
+## 3. Web UI (`pms-web/src/features/shipping/`)
 - Added `types.ts`, `api.ts`, `hooks.ts`, `ShipToPartyListPage.tsx` (`/shipping/parties`), `ShipmentListPage.tsx` (`/shipping/shipments`), `ShipmentDetailPage.tsx` (`/shipping/shipments/:id`), and `ShippingPages.test.tsx`.
 - Added `Shipping` navigation group (`SHIP_VIEW`) in `lib/navigation.ts` and routes in `App.tsx` (with test coverage in `lib/navigation.test.ts`).
 

@@ -1,6 +1,6 @@
 # Runbook 04 — Cross-System Integration Onboarding, Chaos & Replay Drill (Phase 6d)
 
-References: `docs/architecture/03-integration-contracts.md`, `contracts/openapi/integration-v1.yaml`, `PMS/ops/integration-verify-drill.ps1` / `.sh`.
+References: `docs/architecture/03-integration-contracts.md`, `contracts/openapi/integration-v1.yaml`, `ops/integration-verify-drill.ps1` / `.sh`.
 
 ---
 
@@ -27,13 +27,13 @@ Run once both staging instances are reachable:
 $env:PMS_BASE_URL = "http://localhost:8081"
 $env:SMS_BASE_URL = "http://localhost:8080"
 $env:INTEG_SHARED_SECRET = "<shared-secret>"
-./PMS/ops/integration-verify-drill.ps1
+./ops/integration-verify-drill.ps1
 ```
 
 Linux/macOS:
 ```bash
 PMS_BASE_URL=http://localhost:8081 SMS_BASE_URL=http://localhost:8080 \
-  INTEG_SHARED_SECRET="<shared-secret>" ./PMS/ops/integration-verify-drill.sh
+  INTEG_SHARED_SECRET="<shared-secret>" ./ops/integration-verify-drill.sh
 ```
 
 Verified checks:
@@ -58,6 +58,6 @@ Verified checks:
 ---
 
 ## 4. Coordinated Backup/Restore & Pre-Cutover Gate
-1. Execute `PMS/ops/backup-postgres.ps1` and `PMS/ops/restore-drill.ps1` (Runbook 01) plus SMS database restore drill in staging; confirm post-restore integration outbox/inbox counts and ledger zero-mismatch reconciliation.
+1. Execute `ops/backup-postgres.ps1` and `ops/restore-drill.ps1` (Runbook 01) plus SMS database restore drill in staging; confirm post-restore integration outbox/inbox counts and ledger zero-mismatch reconciliation.
 2. Run full Testcontainers integration suites (`.\mvnw.cmd test`) on CI/staging with Docker running.
 3. Archive clean external penetration test sign-off covering staff JWT boundaries, `/integration/v1/**` HMAC enforcement, and `COST_*`/`MARGIN_*` redaction before pilot cutover.

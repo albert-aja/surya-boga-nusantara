@@ -25,9 +25,9 @@
      - Post-finalization `cost_adjustment` approval (`COST_ADJUST_APPROVE`, approver ≠ preparer) creates `cost_version + 1` (`FINAL`), supersedes prior version (`SUPERSEDED`), recomputes variances, and emits `pms.cost.correction_published`.
      - `/api/v1/cost/variances` gated by `COST_ANALYZE`.
 
-4. **Web UI (`PMS/pms-web`)**
+4. **Web UI (`pms-web`)**
    - Added `ProductionCostListPage` (`/costing/production`), `ProductionCostDetailPage` (`/costing/production/:id`), and `VarianceAnalyticsPage` (`/costing/variance`), wired in `navigation.ts` and `App.tsx` under `COST_VIEW` and `COST_ANALYZE`.
 
 5. **Verification**
-   - Backend (`PMS/pms-backend`): `.\mvnw.cmd test "-Dtest=!*IT,!SsccTest"` passed **95/95 tests** (`StandaloneArchitectureTest` 27/27, `CostOwnershipTest`, `WorkOrderOwnershipTest`, `CostValidationUnitTest`, `ActualCostCalculationUnitTest`, `MigrationFilesTest`); `.\mvnw.cmd test-compile` compiled **250 main + 97 test files** cleanly. `ProductionCostApiIT` (Testcontainers) compiled and awaits Docker Desktop.
-   - Web (`PMS/pms-web`): `npm run lint` clean (0 errors); `npm run build` clean (`1299` modules); `npx vitest run --testTimeout=30000 --maxWorkers=2` passed **61 files / 270 tests** (incl. `ProductionCostPages.test.tsx`).
+   - Backend (`pms-backend`): `.\mvnw.cmd test "-Dtest=!*IT,!SsccTest"` passed **95/95 tests** (`StandaloneArchitectureTest` 27/27, `CostOwnershipTest`, `WorkOrderOwnershipTest`, `CostValidationUnitTest`, `ActualCostCalculationUnitTest`, `MigrationFilesTest`); `.\mvnw.cmd test-compile` compiled **250 main + 97 test files** cleanly. `ProductionCostApiIT` (Testcontainers) compiled and awaits Docker Desktop.
+   - Web (`pms-web`): `npm run lint` clean (0 errors); `npm run build` clean (`1299` modules); `npx vitest run --testTimeout=30000 --maxWorkers=2` passed **61 files / 270 tests** (incl. `ProductionCostPages.test.tsx`).

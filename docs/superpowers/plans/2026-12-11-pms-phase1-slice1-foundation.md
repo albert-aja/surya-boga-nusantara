@@ -4,7 +4,7 @@
 
 **Goal:** A standalone, runnable `pms-backend` that authenticates staff via identity-only JWTs, resolves local staff profiles, and enforces organization/legal-entity/factory/warehouse scope on a first org API — proven by scope-isolation tests.
 
-**Architecture:** New Spring Boot modular monolith in `PMS/pms-backend` (package `com.pms`), own PostgreSQL database and Flyway history, no dependency on SMS code/DB. Modules in this slice: `platform` (errors, audit, identity, scope), `org`, `iam`. Scope is enforced in the data layer, not only controllers.
+**Architecture:** New Spring Boot modular monolith in `pms-backend` (package `com.pms`), own PostgreSQL database and Flyway history, no dependency on SMS code/DB. Modules in this slice: `platform` (errors, audit, identity, scope), `org`, `iam`. Scope is enforced in the data layer, not only controllers.
 
 **Tech Stack:** Java 21, Spring Boot 4.1.1 (same parent as `SMS/core-backend`), Spring Data JPA, Flyway, Spring Security OAuth2 resource server, springdoc, Lombok, JUnit 5, Testcontainers PostgreSQL 1.20.4, ArchUnit.
 
@@ -38,20 +38,20 @@
 ### Task 1: Project scaffold and compose
 
 **Files:**
-- Create: `PMS/pms-backend/pom.xml`, `PMS/pms-backend/mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties` (copy from `SMS/core-backend`), `PMS/pms-backend/.gitignore`, `Dockerfile` (same pattern as SMS, user `pmsuser`)
-- Create: `PMS/pms-backend/src/main/java/com/pms/PmsApplication.java`
-- Create: `PMS/pms-backend/src/main/resources/application.yml`
-- Create: `PMS/docker-compose.yml` (service `pms-postgres`, image `postgres:16-alpine`, port `${PMS_POSTGRES_PORT:-5433}`, db `pms`, volume `pms-postgres-data`), `PMS/.env.example`
-- Test: `PMS/pms-backend/src/test/java/com/pms/support/PostgresIT.java`, `.../PmsApplicationIT.java`
+- Create: `pms-backend/pom.xml`, `pms-backend/mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties` (copy from `SMS/core-backend`), `pms-backend/.gitignore`, `Dockerfile` (same pattern as SMS, user `pmsuser`)
+- Create: `pms-backend/src/main/java/com/pms/PmsApplication.java`
+- Create: `pms-backend/src/main/resources/application.yml`
+- Create: `docker-compose.yml` (service `pms-postgres`, image `postgres:16-alpine`, port `${PMS_POSTGRES_PORT:-5433}`, db `pms`, volume `pms-postgres-data`), `PMS/.env.example`
+- Test: `pms-backend/src/test/java/com/pms/support/PostgresIT.java`, `.../PmsApplicationIT.java`
 
 **Interfaces:**
 - Produces: `abstract class PostgresIT` — Spring Boot test base (`@SpringBootTest`, `@Testcontainers`, static `PostgreSQLContainer<?>` `postgres:16-alpine` wired via `@DynamicPropertySource` to `spring.datasource.*`, plus a test JWKS-free security setup left to later tasks). All DB-backed tests extend it.
 - Produces: `application.yml` keys `pms.identity.issuers[]`, `pms.identity.allowed-principal-types`, `pms.bootstrap.admin-issuer`, `pms.bootstrap.admin-subject` (empty by default).
 
 - [ ] **Step 1: Write failing test** `PmsApplicationIT.contextLoads()` extending `PostgresIT`; asserts the `ApplicationContext` starts and `GET /actuator/health` returns 200 with status `UP`.
-- [ ] **Step 2: Run** `./mvnw -q -Dtest=PmsApplicationIT test` in `PMS/pms-backend`. Expected: FAIL (no pom/app).
+- [ ] **Step 2: Run** `./mvnw -q -Dtest=PmsApplicationIT test` in `pms-backend`. Expected: FAIL (no pom/app).
 - [ ] **Step 3: Create the scaffold.** Dependencies = SMS's minus Redis, mail, POI; plus `archunit-junit5` (test). `spring.jpa.hibernate.ddl-auto=validate`, `open-in-view=false`, JPA auditing enabled in a `JpaAuditingConfig`. Actuator exposes `health,info`. Temporary security config permits `/actuator/health` and requires auth elsewhere (replaced in Task 4).
-- [ ] **Step 4: Run** the same command. Expected: PASS. Also `docker compose -f PMS/docker-compose.yml config -q` exits 0.
+- [ ] **Step 4: Run** the same command. Expected: PASS. Also `docker compose -f docker-compose.yml config -q` exits 0.
 - [ ] **Step 5: Commit** `feat(pms): scaffold pms-backend with own postgres compose`.
 
 ### Task 2: Platform commons (base entity, errors)
@@ -144,8 +144,8 @@
 ### Task 7: Standalone guard rails and docs
 
 **Files:**
-- Create: `com/pms/architecture/StandaloneArchitectureTest.java`, `PMS/pms-backend/README.md`
-- Modify: `PMS/README.md` (status: Phase 1 slice 1 done), `docs/architecture/05-roadmap-and-base-code-plan.md` (mark slice 1 progress)
+- Create: `com/pms/architecture/StandaloneArchitectureTest.java`, `pms-backend/README.md`
+- Modify: `README.md` (status: Phase 1 slice 1 done), `docs/architecture/05-roadmap-and-base-code-plan.md` (mark slice 1 progress)
 
 **Interfaces:**
 - Produces ArchUnit rules: no class in `com.pms..` depends on `com.sms..`; `com.pms.org` and `com.pms.iam` do not access each other's repositories (only through services); entities in `com.pms.org` and `com.pms.iam` are not accessed by `controller` classes of other modules.

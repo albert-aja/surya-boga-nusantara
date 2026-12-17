@@ -7,8 +7,8 @@ Reference: `docs/architecture/12-go-live-and-pilot.md` §4.
 |---|---|
 | **T-14 d** | Freeze master data templates (items, UoMs, BOMs, routings, warehouses, bins, workstations, shifts); run rehearsal import & validation. |
 | **T-7 d** | Complete staff profile bindings, role/scope grants, printer/scanner hardware validation, and role-based operator training. |
-| **T-2 d** | Execute backup & restore drill (`PMS/ops/restore-drill.*`), confirm zero reconciliation mismatches, hold Go/No-Go meeting #1. |
-| **T-0** | Freeze legacy entries; complete physical stock count; post opening stock; tie out `/api/v1/inventory/reconcile` (`0` mismatches); run `PMS/ops/smoke-test.*`. |
+| **T-2 d** | Execute backup & restore drill (`ops/restore-drill.*`), confirm zero reconciliation mismatches, hold Go/No-Go meeting #1. |
+| **T-0** | Freeze legacy entries; complete physical stock count; post opening stock; tie out `/api/v1/inventory/reconcile` (`0` mismatches); run `ops/smoke-test.*`. |
 | **T+1 h** | Execute smoke transactions: 1 goods receipt (quarantine → QC pass), 1 transfer/putaway, 1 WO issue/output. |
 | **T+14 d** | Two-week hypercare: daily stand-up, daily `/api/v1/inventory/reconcile` + `/api/v1/ops/health-summary` review, weekly `pg_stat_statements` slow-query audit & backup verification. |
 

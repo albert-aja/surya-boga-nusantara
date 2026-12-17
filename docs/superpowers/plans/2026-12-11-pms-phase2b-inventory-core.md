@@ -50,7 +50,7 @@ Pallets move from 2b to 2c: they exist to serve receiving/putaway/dispatch flows
 ### Task 1: Schema, permissions and platform interfaces
 
 **Files:**
-- Create: `PMS/pms-backend/src/main/resources/db/migration/V6__inventory_core.sql`
+- Create: `pms-backend/src/main/resources/db/migration/V6__inventory_core.sql`
 - Modify: `.../platform/scope/LocationDirectory.java`, `.../org/OrgScopeCatalog.java`; Create `.../platform/scope/FactoryDirectory.java`
 - Test: `.../infrastructure/InventorySchemaIT.java`
 
@@ -59,7 +59,7 @@ Pallets move from 2b to 2c: they exist to serve receiving/putaway/dispatch flows
 - Produces `FactoryDirectory` (platform.scope): `record FactoryRef(UUID id, String code, String timezone)` and `Optional<FactoryRef> find(UUID factoryId)`; `LocationDirectory` gains `Optional<UUID> warehouseOfBin(UUID binId)`. Both implemented by `OrgScopeCatalog`.
 
 - [ ] **Step 1: Write failing tests** (`InventorySchemaIT`, extends `PostgresIT`, SQL fixtures): UPDATE and DELETE on `inv.stock_ledger` raise; duplicate idempotency key rejected; `qty_delta = 0` rejected; negative `qty_on_hand` rejected; duplicate `(item_id, serial_no)` rejected; `INV_*` permissions exist and `SUPER_ADMIN`/`FACTORY_MANAGER`/`VIEWER` grants are as specified.
-- [ ] **Step 2: Run** `./mvnw -q -Dtest=InventorySchemaIT test` in `PMS/pms-backend`. Expected: FAIL.
+- [ ] **Step 2: Run** `./mvnw -q -Dtest=InventorySchemaIT test` in `pms-backend`. Expected: FAIL.
 - [ ] **Step 3: Implement** migration and the two platform interface changes (OrgScopeCatalog queries `org.factory` for code/timezone and `org.bin` for the warehouse).
 - [ ] **Step 4: Run** the test plus `MigrationFilesTest`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(pms): add inventory schema and permissions`.
@@ -169,7 +169,7 @@ Pallets move from 2b to 2c: they exist to serve receiving/putaway/dispatch flows
 ### Task 8: Architecture rules, isolation sweep, ADR-017 and backend docs
 
 **Files:**
-- Modify: `.../architecture/StandaloneArchitectureTest.java`, `PMS/pms-backend/README.md`, `docs/architecture/02-architecture.md` (ADR-017), `docs/architecture/04-pms-database-design.md` (§6 notes), `docs/architecture/05-roadmap-and-base-code-plan.md`
+- Modify: `.../architecture/StandaloneArchitectureTest.java`, `pms-backend/README.md`, `docs/architecture/02-architecture.md` (ADR-017), `docs/architecture/04-pms-database-design.md` (§6 notes), `docs/architecture/05-roadmap-and-base-code-plan.md`
 - Test: `.../inventory/InventoryIsolationIT.java`
 
 **Interfaces:**
@@ -184,14 +184,14 @@ Pallets move from 2b to 2c: they exist to serve receiving/putaway/dispatch flows
 
 ### Task 9: Web — stock overview and navigation
 
-**Files (under `PMS/pms-web/src/`):** Create `features/inventory/{types,api,hooks}.ts`, `StockPage.tsx`; Modify `lib/navigation.ts`, `App.tsx`; Test `features/inventory/StockPage.test.tsx`, `lib/navigation.test.ts`.
+**Files (under `pms-web/src/`):** Create `features/inventory/{types,api,hooks}.ts`, `StockPage.tsx`; Modify `lib/navigation.ts`, `App.tsx`; Test `features/inventory/StockPage.test.tsx`, `lib/navigation.test.ts`.
 
 **Interfaces:**
 - Types/API mirror Task 6/7 DTOs (`StockRow`, `LedgerRow`, `Adjustment`, …). Navigation: group **Warehouse** gets enabled entries `/warehouse/stock` ("Stock"), `/warehouse/ledger` ("Ledger"), `/warehouse/adjustments` ("Adjustments"), all `permission: "INV_VIEW"` (scoped permission, not org-wide).
 - `StockPage`: filters Factory (from `/factories`), Warehouse (loaded for the chosen factory), Item (search select from `/items?q=`), Class; table (item code/name, warehouse, bin, lot + expiry, class, qty on hand + base unit); empty state; a "Reconcile" button (visible with `INV_VIEW`) calling `/stock/reconcile` for the chosen factory and showing "No mismatches" or the list.
 
 - [ ] **Step 1: Write failing tests:** nav shows the three entries with `INV_VIEW` and hides them without; stock rows render with lot/expiry; changing factory reloads warehouses and clears the warehouse filter; filters are passed to the API; empty state; reconcile shows both outcomes.
-- [ ] **Step 2: Run** `npm test` in `PMS/pms-web`. Expected: FAIL.
+- [ ] **Step 2: Run** `npm test` in `pms-web`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `npm test && npm run lint && npm run build`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(pms-web): add stock overview`.
@@ -235,7 +235,7 @@ Pallets move from 2b to 2c: they exist to serve receiving/putaway/dispatch flows
 
 ### Task 13: Documentation and verification
 
-- [ ] **Step 1: Update** `PMS/pms-web/README.md`, `PMS/README.md`, `docs/architecture/05-roadmap-and-base-code-plan.md` (2b complete with test counts).
+- [ ] **Step 1: Update** `pms-web/README.md`, `README.md`, `docs/architecture/05-roadmap-and-base-code-plan.md` (2b complete with test counts).
 - [ ] **Step 2: Full verification:** backend `./mvnw -q test` (all `*Test` + `*IT`), web `npm test && npm run lint && npm run build`, `git diff --stat <base> -- SMS` empty, `grep -rE "com\.sms|sms-web" PMS --include=*.java --include=*.ts --include=*.tsx` only matches the ArchUnit test.
 - [ ] **Step 3: Commit** `docs(pms): mark phase 2b complete`.
 

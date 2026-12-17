@@ -75,7 +75,7 @@ Not in 2c-2: pallets on receipt lines (a received quantity is put on a pallet af
 - [ ] Label payload + log row + optional-key idempotency; isolation matrix (factory A/B, warehouse-only, no-permission) across pallets, contents, tasks, labels incl. foreign ids in bodies; reconcile after a random sequence of putaways; ArchUnit: `procurement`/`item` do not depend on pallet classes (existing rules cover direction; add the pallet-specific source-grep for `inv.pallet` outside inventory). Mutation-check the new rules. Full backend suite green. Commit.
 
 ### Task 7: Web — pallets
-**Files:** `PMS/pms-web/src/features/pallets/{types,api,hooks}.ts`, `PalletListPage`, `PalletDetailPage` (contents editor, close/reopen, print label dialog with barcode text), `PalletCreateDialog`, tests; nav entries under Warehouse (`Pallets`, `Putaway`, permission `INV_VIEW`), routes.
+**Files:** `pms-web/src/features/pallets/{types,api,hooks}.ts`, `PalletListPage`, `PalletDetailPage` (contents editor, close/reopen, print label dialog with barcode text), `PalletCreateDialog`, tests; nav entries under Warehouse (`Pallets`, `Putaway`, permission `INV_VIEW`), routes.
 - [ ] Tests first: list/filter by status and code search, create (warehouse/bin), detail shows contents + consistency warning, contents editor validation (qty, lot, serial count), edit hidden unless `INV_PALLET` and pallet OPEN, label dialog calls the API and shows payload. RED → implement → `npm test && npm run lint && npm run build` → commit.
 
 ### Task 8: Web — putaway

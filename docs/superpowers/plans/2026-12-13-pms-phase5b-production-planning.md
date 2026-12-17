@@ -25,7 +25,7 @@
 - Added `ProductionPlanValidationUnitTest.java` and `ShiftNetMinutesUnitTest.java`.
 - Added Testcontainers ITs `ProductionPlanApiIT.java` and `ProductionPlanIsolationIT.java`.
 
-## 5. Web UI (`PMS/pms-web/src/features/planning/`)
+## 5. Web UI (`pms-web/src/features/planning/`)
 - Added `types.ts`, `api.ts`, `hooks.ts`, `ProductionPlanListPage.tsx` (`/planning/plans`), `ProductionPlanDetailPage.tsx` (`/planning/plans/:id`), `ScheduleBoardPage.tsx` (`/planning/schedule`), and `PlanningPages.test.tsx`.
 - Enabled `Planning` group (`PLAN_VIEW`) in `lib/navigation.ts`, added routes in `App.tsx`, and updated `lib/navigation.test.ts`.
 

@@ -36,7 +36,7 @@
 ### Task 1: Document numbering
 
 **Files:**
-- Create: `PMS/pms-backend/src/main/resources/db/migration/V3__document_counter.sql`
+- Create: `pms-backend/src/main/resources/db/migration/V3__document_counter.sql`
 - Create: `.../com/pms/platform/numbering/NumberingService.java`, `.../platform/config/ClockConfig.java`
 - Test: `.../com/pms/platform/numbering/NumberingServiceIT.java`
 
@@ -45,7 +45,7 @@
 - Produces: `@Service NumberingService` with `String next(UUID scopeId, String scopeCode, String docType)` (public, `@Transactional(propagation = MANDATORY)` — the counter increment must join the caller's transaction) and a `java.time.Clock` bean (`ClockConfig`, UTC system clock) used for the year.
 
 - [ ] **Step 1: Write failing tests** (`NumberingServiceIT`, extends `PostgresIT`, inject a fixed `Clock` via `@TestConfiguration` `@Primary` set to 2026-06-01T00:00:00Z): first call (clock 2026-06-01) returns `WO/F1/06/2026/0001`, second `…/0002`; a call after the clock moves to 2026-07-15 returns `WO/F1/07/2026/0003` (month changes, count continues); different `docType` and different `scopeId` have independent sequences; year rollover (clock moved to 2027-01-02) returns `WO/F1/01/2027/0001`; calling outside a transaction throws `IllegalTransactionStateException`; **rollback test:** inside a `TransactionTemplate` that throws after `next`, the following call returns the same number again (no leak); **concurrency test:** 16 threads × 25 calls each in their own transactions on one scope yield 400 distinct numbers `0001…0400`.
-- [ ] **Step 2: Run** `./mvnw -q -Dtest=NumberingServiceIT test` in `PMS/pms-backend`. Expected: FAIL (compilation).
+- [ ] **Step 2: Run** `./mvnw -q -Dtest=NumberingServiceIT test` in `pms-backend`. Expected: FAIL (compilation).
 - [ ] **Step 3: Implement.** Single atomic statement `insert … values (?,?,?,1) on conflict (scope_id, doc_type, year) do update set last_value = platform.document_counter.last_value + 1 returning last_value` via `JdbcTemplate`; format with `String.format("%s/%s/%02d/%d/%04d", docType, scopeCode, month, year, n)` using month and year from the `Clock`.
 - [ ] **Step 4: Run** the test. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(pms): add transactional document numbering`.
@@ -107,7 +107,7 @@
 
 ### Task 5: pms-web scaffold, auth and session
 
-**Files (all under `PMS/pms-web/`):**
+**Files (all under `pms-web/`):**
 - Create: `package.json`, `tsconfig*.json`, `vite.config.ts` (port 5174, Vitest jsdom config like `SMS/sms-web/vite.config.ts`), `eslint.config.js`, `index.html`, `.gitignore`, `.env.example`, `Dockerfile` + `nginx.conf` (same static-SPA pattern as `SMS/sms-web/Dockerfile`), `README.md`
 - Create: `src/main.tsx`, `src/App.tsx`, `src/theme.ts`, `src/lib/{apiClient,supabaseClient,queryClient}.ts`, `src/store/authStore.ts`, `src/hooks/useSessionBootstrap.ts`, `src/components/ProtectedRoute.tsx`, `src/pages/LoginPage.tsx`, `src/test/setup.ts`
 - Test: `src/store/authStore.test.ts`, `src/components/ProtectedRoute.test.tsx`, `src/lib/apiClient.test.ts`, `src/pages/LoginPage.test.tsx`
@@ -119,7 +119,7 @@
 - Produces: `<ProtectedRoute requiredPermission?>` redirecting to `/login` when no profile and to `/` when the permission is missing; `LoginPage` doing Supabase email/password sign-in and navigating to `/` (error message shown on failure).
 
 - [ ] **Step 1: Write failing tests:** store `hasPermission` true/false and `clear`; `ProtectedRoute` renders spinner while `!loaded`, redirects without profile, redirects when permission missing, renders children when allowed; `apiClient` request interceptor adds the bearer token and the 401 response interceptor signs out and clears the store (mock `supabaseClient`); `LoginPage` calls `signInWithPassword` with the form values, shows the error text on failure, navigates on success.
-- [ ] **Step 2: Run** `npm install` then `npm test` in `PMS/pms-web`. Expected: tests FAIL (modules missing).
+- [ ] **Step 2: Run** `npm install` then `npm test` in `pms-web`. Expected: tests FAIL (modules missing).
 - [ ] **Step 3: Implement** the scaffold; dependencies = the `sms-web` set limited to those listed in Tech Stack (no maps, charts, xlsx, flow, mammoth); scripts `dev` (`vite --port 5174`), `build` (`tsc -b && vite build`), `lint`, `test` (`vitest run`).
 - [ ] **Step 4: Run** `npm test && npm run build && npm run lint`. Expected: all PASS / exit 0.
 - [ ] **Step 5: Commit** `feat(pms-web): scaffold app with supabase login and /me session bootstrap`.
@@ -179,11 +179,11 @@
 ### Task 9: Compose, docs and verification
 
 **Files:**
-- Modify: `PMS/docker-compose.yml` (add `pms-backend` and `pms-web` services built from their folders; `pms-backend` depends on healthy `pms-postgres`), `PMS/.env.example`, `PMS/README.md`, `PMS/pms-backend/README.md`, `docs/architecture/05-roadmap-and-base-code-plan.md` (Phase 1 marked complete with the test counts), `docs/architecture/02-architecture.md` §11 note if ports/services changed
-- Create: `PMS/pms-web/README.md` (if not already complete)
+- Modify: `docker-compose.yml` (add `pms-backend` and `pms-web` services built from their folders; `pms-backend` depends on healthy `pms-postgres`), `PMS/.env.example`, `README.md`, `pms-backend/README.md`, `docs/architecture/05-roadmap-and-base-code-plan.md` (Phase 1 marked complete with the test counts), `docs/architecture/02-architecture.md` §11 note if ports/services changed
+- Create: `pms-web/README.md` (if not already complete)
 
 - [ ] **Step 1: Update compose and docs.** `pms-web` exposed on host port 5174; document env vars and the bootstrap-admin flow end to end (create Supabase user → set `PMS_BOOTSTRAP_ADMIN_SUBJECT` → log in → create factories/staff).
-- [ ] **Step 2: Verify config:** `docker compose -f PMS/docker-compose.yml config -q` exits 0.
+- [ ] **Step 2: Verify config:** `docker compose -f docker-compose.yml config -q` exits 0.
 - [ ] **Step 3: Run full verification:** backend `./mvnw -q test` (all `*Test` and `*IT` pass), frontend `npm test && npm run build && npm run lint`; confirm `git diff --stat <base> -- SMS` is empty and `grep -r "com.sms\|sms-web" PMS --include=*.java --include=*.ts --include=*.tsx` finds nothing.
 - [ ] **Step 4: Commit** `docs(pms): mark phase 1 complete; compose and readme for pms-web`.
 

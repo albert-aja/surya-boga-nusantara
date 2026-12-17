@@ -5,7 +5,7 @@ TATA Production mobile app (Flutter). **Phase 3d + 3e complete** across stacked 
 ## Run
 
 ```powershell
-cd PMS/pms-mobile
+cd pms-mobile
 flutter pub get
 flutter run `
   --dart-define=SUPABASE_URL=https://<project>.supabase.co `

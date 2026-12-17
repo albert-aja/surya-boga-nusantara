@@ -45,7 +45,7 @@
 ### Task 1: Schema, UoM and conversions
 
 **Files:**
-- Create: `PMS/pms-backend/src/main/resources/db/migration/V5__item_master.sql`
+- Create: `pms-backend/src/main/resources/db/migration/V5__item_master.sql`
 - Create: `.../com/pms/item/{Uom,UomConversion,UomRepositories,UomService,UomController,UomDtos}.java`
 - Test: `.../com/pms/item/UomConversionServiceIT.java`, `.../com/pms/item/UomApiIT.java`
 
@@ -55,7 +55,7 @@
 - Endpoints (`/api/v1`): `GET /uoms`, `POST /uoms`, `GET /uom-conversions?itemId=`, `POST /uom-conversions` (body `{itemId?, fromUom, toUom, factor}`), all `ITEM_VIEW` for reads.
 
 - [ ] **Step 1: Write failing tests.** `UomConversionServiceIT`: `factor(null,"KG","G")` = `1000`; `factor(null,"G","KG")` = `0.001000` (compare with `compareTo`); same unit → `1`; item-specific `CTN→PCS 12` for item X resolves for X, inverse `PCS→CTN` = `0.083333`, and fails (422) for another item Y; an item-specific `KG→G 999` overrides the global one for that item only; unknown pair → 422. `UomApiIT` (MockMvc, tokens via `TestUsers`): create global conversion `KG→L` → 422 (different dimension); factor `0` and `-1` → 400/422; duplicate pair → 409; unknown UoM → 404; ORG-scope manager creates a UoM → 201; a factory-scoped `ITEM_MANAGE` user → 403; viewer reads `/uoms` → 200.
-- [ ] **Step 2: Run** `./mvnw -q -Dtest='Uom*' test` in `PMS/pms-backend`. Expected: FAIL.
+- [ ] **Step 2: Run** `./mvnw -q -Dtest='Uom*' test` in `pms-backend`. Expected: FAIL.
 - [ ] **Step 3: Implement** migration, entities (extend `BaseEntity` except `Uom` which is keyed by code), services and controllers per the interface block; admin check uses `ScopeGuard.orgWide("ITEM_MANAGE")`; audit `UOM_CREATED`, `CONVERSION_CREATED`.
 - [ ] **Step 4: Run** the tests. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(pms): add item schema, units of measure and conversions`.
@@ -115,7 +115,7 @@
 ### Task 5: Architecture rules, `/me` and docs for the backend
 
 **Files:**
-- Modify: `.../architecture/StandaloneArchitectureTest.java`, `PMS/pms-backend/README.md`, `docs/architecture/04-pms-database-design.md` (§4: note Phase 2a decisions: global master, permissions, immutable code/kind/baseUom, no multi-hop conversions), `docs/architecture/05-roadmap-and-base-code-plan.md` (Phase 2 slices table + 2a progress)
+- Modify: `.../architecture/StandaloneArchitectureTest.java`, `pms-backend/README.md`, `docs/architecture/04-pms-database-design.md` (§4: note Phase 2a decisions: global master, permissions, immutable code/kind/baseUom, no multi-hop conversions), `docs/architecture/05-roadmap-and-base-code-plan.md` (Phase 2 slices table + 2a progress)
 
 **Interfaces:**
 - Produces ArchUnit rules: `com.pms.item..` must not depend on `com.pms.org..` or `com.pms.iam..`; item repositories (`com.pms.item..Repository` subtypes) may only be used from classes in `com.pms.item..` named `*Service`.
@@ -127,7 +127,7 @@
 
 ### Task 6: Web — API layer, navigation and item list
 
-**Files (under `PMS/pms-web/src/`):**
+**Files (under `pms-web/src/`):**
 - Create: `features/items/{types,api,hooks}.ts`, `features/items/ItemListPage.tsx`
 - Modify: `lib/navigation.ts`, `App.tsx`
 - Test: `features/items/ItemListPage.test.tsx`, `lib/navigation.test.ts`
@@ -138,7 +138,7 @@
 - `ItemListPage`: table (code, name, kind, base UoM, tracking chips *Lot* / *Serial*, status), search box (`q`), kind filter, "New item" button visible with **org-wide** `ITEM_MANAGE`, rows link to `/items/:id`.
 
 - [ ] **Step 1: Write failing tests:** nav shows Items and Units & categories with `ITEM_VIEW` and hides them without; list shows rows with tracking chips and status; typing in search calls `api.list` with `q`; kind filter passes `kind`; "New item" hidden without org-wide `ITEM_MANAGE` (also when only held at one factory); empty state text.
-- [ ] **Step 2: Run** `npm test` in `PMS/pms-web`. Expected: FAIL.
+- [ ] **Step 2: Run** `npm test` in `pms-web`. Expected: FAIL.
 - [ ] **Step 3: Implement** (debounce search by 300 ms using a small hook; no new dependency).
 - [ ] **Step 4: Run** `npm test && npm run lint && npm run build`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(pms-web): add item list and navigation`.
@@ -183,7 +183,7 @@
 
 ### Task 10: Documentation and verification
 
-- [ ] **Step 1: Update** `PMS/pms-web/README.md` (new pages), `PMS/README.md` (status), `docs/architecture/05-roadmap-and-base-code-plan.md` (Phase 2a marked complete with test counts).
+- [ ] **Step 1: Update** `pms-web/README.md` (new pages), `README.md` (status), `docs/architecture/05-roadmap-and-base-code-plan.md` (Phase 2a marked complete with test counts).
 - [ ] **Step 2: Run full verification:** backend `./mvnw -q test` (all `*Test` and `*IT`), web `npm test && npm run lint && npm run build`, `git diff --stat <base> -- SMS` empty, `grep -rE "com\.sms|sms-web" PMS --include=*.java --include=*.ts --include=*.tsx` only matches the ArchUnit test.
 - [ ] **Step 3: Commit** `docs(pms): mark phase 2a complete`.
 

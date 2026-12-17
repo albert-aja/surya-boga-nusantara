@@ -3,7 +3,7 @@
 > Status: **Implemented on `main`** (2026-12-15) · Spec: [09-approval-foundation.md](../../architecture/09-approval-foundation.md)
 
 ## Scope Delivered
-1. **Flyway Migration (`PMS/pms-backend/src/main/resources/db/migration/V29__approval_foundation.sql`):**
+1. **Flyway Migration (`pms-backend/src/main/resources/db/migration/V29__approval_foundation.sql`):**
    - Created `approval` schema tables: `policy`, `policy_step`, `policy_step_approver`, `request` (with partial unique index preventing duplicate `PENDING` requests per `(doc_type, doc_id)`), `request_step`, `decision`, and `history` (protected by append-only trigger `trg_approval_history_immutable`).
    - Added permissions `APPROVAL_VIEW` and `APPROVAL_POLICY_MANAGE` (`SUPER_ADMIN`).
    - Seeded default active v1 `ORG`-scoped policies for `ADJUSTMENT`, `PURCHASE_ORDER`, `BOM_VERSION`, `ROUTING_VERSION`, and `STOCK_COUNT` so all migrated workflows operate with zero manual setup.
@@ -21,5 +21,5 @@
    - `RoutingService` + `RoutingApprovalHandler` (`ROUTING_VERSION`)
    - `StockCountService` + `StockCountApprovalHandler` (`STOCK_COUNT`)
 5. **Web & Mobile Approval Inbox UIs:**
-   - `PMS/pms-web`: `/approvals` (`ApprovalsPage.tsx` with Inbox, All requests, and org-wide `APPROVAL_POLICY_MANAGE`-gated Policies tabs, wired in `navigation.ts` and `App.tsx`, tested by `ApprovalsPage.test.tsx`).
-   - `PMS/pms-mobile`: `/approvals` (`ApprovalsScreen` with `Card -> Padding -> Column -> Row` actions, `_DecisionDialog`, `CommandQueue` offline handlers `approval.approve`/`approval.reject`, `QueueScreen` labels, `HomeScreen` entry, tested by `approvals_test.dart`).
+   - `pms-web`: `/approvals` (`ApprovalsPage.tsx` with Inbox, All requests, and org-wide `APPROVAL_POLICY_MANAGE`-gated Policies tabs, wired in `navigation.ts` and `App.tsx`, tested by `ApprovalsPage.test.tsx`).
+   - `pms-mobile`: `/approvals` (`ApprovalsScreen` with `Card -> Padding -> Column -> Row` actions, `_DecisionDialog`, `CommandQueue` offline handlers `approval.approve`/`approval.reject`, `QueueScreen` labels, `HomeScreen` entry, tested by `approvals_test.dart`).

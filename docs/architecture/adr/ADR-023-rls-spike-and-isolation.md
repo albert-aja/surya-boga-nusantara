@@ -7,8 +7,8 @@
 Decision **T-2** / **A8** required a time-boxed RLS spike validating real access isolation and security boundaries across the 10-point acceptance list in doc 11 §4.2, rather than merely checking whether RLS can be enabled. Meanwhile, PMS Phases 1–6 have shipped on `main` using service-layer scope enforcement (`ScopeGuard`, `ScopeService`, `ScopedSpec`, and per-module `*IsolationIT` suites).
 
 Artifacts produced by this spike:
-- Standalone SQL policy & role prototype: `PMS/ops/rls-spike/rls_spike.sql`
-- Automated Testcontainers + HikariCP verification: `PMS/pms-backend/src/test/java/com/pms/security/RlsSpikeIT.java`
+- Standalone SQL policy & role prototype: `ops/rls-spike/rls_spike.sql`
+- Automated Testcontainers + HikariCP verification: `pms-backend/src/test/java/com/pms/security/RlsSpikeIT.java`
 
 ## 2. Decision: **Conditional Go**
 

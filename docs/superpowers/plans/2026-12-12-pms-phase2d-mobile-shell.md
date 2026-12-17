@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (native, this session). Steps use checkbox syntax.
 
-**Goal:** Flutter app `PMS/pms-mobile` with login, `/me` session, scan + stock lookup, and an offline command queue proven by a stock-adjustment draft command.
+**Goal:** Flutter app `pms-mobile` with login, `/me` session, scan + stock lookup, and an offline command queue proven by a stock-adjustment draft command.
 
 **Architecture:** Riverpod providers over a `PmsApi` (dio + Supabase token), a `CommandQueue` over a `CommandStore` interface (drift impl + in-memory fake for tests), go_router with auth redirect. No backend or pms-web changes.
 
@@ -11,7 +11,7 @@
 **Spec:** `docs/superpowers/specs/2026-12-12-pms-phase2d-mobile-shell-design.md`
 
 ## Global Constraints
-- Touch only `PMS/pms-mobile/**` and README lines. Do not edit `pms-backend` or `pms-web` (Phase 2c agent works there).
+- Touch only `pms-mobile/**` and README lines. Do not edit `pms-backend` or `pms-web` (Phase 2c agent works there).
 - No `package:sms*`/SMS code import. Config only via `--dart-define` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `API_BASE_URL` default `http://10.0.2.2:8081`). No secrets committed.
 - Every queued command carries client `command_id` (UUID v4). States: PENDING → SENDING → DONE | REJECTED.
 - Server errors 4xx (not 401/408/429) = REJECTED, never retried. Network error / 5xx / 408 / 429 = stays PENDING with backoff 30s, 2m, 10m, 1h. 401 = stop and sign out.
@@ -27,7 +27,7 @@
 ---
 
 ### Task 1: Scaffold, config, brand
-**Files:** Create `PMS/pms-mobile/` via `flutter create --org com.pms --project-name pms_mobile --platforms android,ios .`; `lib/core/config/app_config.dart`; `lib/core/theme/app_theme.dart`; `test/app_config_test.dart`.
+**Files:** Create `pms-mobile/` via `flutter create --org com.pms --project-name pms_mobile --platforms android,ios .`; `lib/core/config/app_config.dart`; `lib/core/theme/app_theme.dart`; `test/app_config_test.dart`.
 **Produces:** `AppConfig { static const supabaseUrl, supabaseAnonKey, apiBaseUrl }`; `buildTheme() -> ThemeData`.
 - [ ] Test `apiBaseUrl` default equals `http://10.0.2.2:8081`.
 - [ ] Scaffold, add dependencies, copy TATA symbol from `assets/tata-logo-symbol.jpeg` to `pms-mobile/assets/`, declare in pubspec.
@@ -71,6 +71,6 @@
 - [ ] Pass; commit.
 
 ### Task 7: Docs and final check
-**Files:** `PMS/pms-mobile/README.md`; one-line edit in `PMS/README.md` status.
+**Files:** `pms-mobile/README.md`; one-line edit in `README.md` status.
 - [ ] README: run with dart-defines, test command, queue behaviour, **deferred: SQLCipher encryption, receive/putaway/transfer/count/labels (2d-flows after 2c)**, and note to verify adjustment `commandId` support in backend.
 - [ ] Run `flutter analyze`, `flutter test`, and `flutter build apk --debug` if Android SDK exists; report what ran. Commit `docs(pms-mobile): readme and status`.

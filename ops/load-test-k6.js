@@ -2,7 +2,7 @@ import http from "k6/http";
 import { check, sleep } from "k6";
 
 // Pilot load test aligned with docs/architecture/11-non-functional-and-security.md §1.1
-// Usage: k6 run -e PMS_BASE_URL=http://localhost:8081 -e PMS_TOKEN=<jwt> PMS/ops/load-test-k6.js
+// Usage: k6 run -e PMS_BASE_URL=http://localhost:8081 -e PMS_TOKEN=<jwt> ops/load-test-k6.js
 export const options = {
   stages: [
     { duration: "30s", target: 20 },

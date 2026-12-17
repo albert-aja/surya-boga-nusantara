@@ -20,11 +20,11 @@
   - Auto-snapshots `inv.stock_balance` quantities at creation (`CYCLE`/`FULL`/`SPOT`), records counted quantities & variances via `PUT /{id}/lines`, submits (`ApprovalRequestedEvent`), and enforces strict four-eyes peer approval (`INV_COUNT_APPROVE`, `approver != submitter`) with mandatory `Idempotency-Key` posting non-zero variances via `MovementKind.COUNT_ADJUST`.
 - Updated `InventoryOwnershipTest` regex and added `TransferValidationUnitTest`, `StockCountValidationUnitTest`, and `TransferAndStockCountApiIT`.
 
-### 1.3 Phase 2c-3 — PMS Web UI (`PMS/pms-web`)
+### 1.3 Phase 2c-3 — PMS Web UI (`pms-web`)
 - Enabled `Warehouse → Transfers` (`/warehouse/transfers`, `TransfersPage`) and `Warehouse → Stock counts` (`/warehouse/counts`, `StockCountsPage`), sending `Idempotency-Key` on transfer create/post and count create/save/approve actions.
 - Updated `features/inventory/{types.ts,api.ts}`, `lib/navigation.ts`, `lib/navigation.test.ts`, and `App.tsx`, with `TransfersPage.test.tsx` and `StockCountsPage.test.tsx`.
 
-### 1.4 Phase 2d-flows — PMS Mobile (`PMS/pms-mobile`)
+### 1.4 Phase 2d-flows — PMS Mobile (`pms-mobile`)
 - **Offline Queue & Conflict Recovery (`command_queue.dart`, `providers.dart`, `queue_screen.dart`):**
   - Added `CommandQueue.updateAndRetry(...)`, human-readable operator statuses (`Waiting to send`, `Sending`, `Synchronized`, `Rejected by server`), and **Edit & resend** modal recovery on rejected commands.
   - Wired 9 idempotent warehouse queue handlers (`receipt.create`, `receipt.post`, `putaway.create`, `putaway.complete`, `pallet.label`, `transfer.create`, `transfer.post`, `count.lines`, `count.submit`).
@@ -38,8 +38,8 @@
 ---
 
 ## 2. Verification Summary
-- **PMS Backend (`PMS/pms-backend`):** `.\mvnw.cmd test "-Dtest=!*IT,!SsccTest"` -> **Tests run: 117, Failures: 0, Errors: 0, Skipped: 0 (`BUILD SUCCESS`)**; `.\mvnw.cmd test-compile` -> **296 main + 117 test files compiled cleanly** (`*IT` & `SsccTest` await Docker Desktop).
-- **PMS Web (`PMS/pms-web`):** `npm run lint` (0 errors), `npx tsc --noEmit` (0 errors), `npm run build` (**1,321 modules transformed cleanly**), `npx vitest run` (**68 files passed, 288 tests passed**).
-- **PMS Mobile (`PMS/pms-mobile`):** `flutter analyze --no-pub` (**No issues found!**), `flutter test --no-pub` (**58/58 passed**).
+- **PMS Backend (`pms-backend`):** `.\mvnw.cmd test "-Dtest=!*IT,!SsccTest"` -> **Tests run: 117, Failures: 0, Errors: 0, Skipped: 0 (`BUILD SUCCESS`)**; `.\mvnw.cmd test-compile` -> **296 main + 117 test files compiled cleanly** (`*IT` & `SsccTest` await Docker Desktop).
+- **PMS Web (`pms-web`):** `npm run lint` (0 errors), `npx tsc --noEmit` (0 errors), `npm run build` (**1,321 modules transformed cleanly**), `npx vitest run` (**68 files passed, 288 tests passed**).
+- **PMS Mobile (`pms-mobile`):** `flutter analyze --no-pub` (**No issues found!**), `flutter test --no-pub` (**58/58 passed**).
 
 **Remaining outside 2c-3 / 2d-flows software scope:** encrypted offline storage (`A7`) and physical Android device / scanner verification prior to warehouse production floor rollout.

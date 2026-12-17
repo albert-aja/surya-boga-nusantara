@@ -106,7 +106,7 @@ Acceptance for A1/A2: a policy with two steps (amount threshold on the second) a
 
 ## 8. Implementation Status (2026-12-15)
 
-- **Implemented (`V29__approval_foundation.sql`, `com.pms.approval`, `PMS/pms-web`, `PMS/pms-mobile`):**
+- **Implemented (`V29__approval_foundation.sql`, `com.pms.approval`, `pms-web`, `pms-mobile`):**
   - Core engine, append-only `approval.history` trigger, condition evaluator, versioned policy management (`/api/v1/approval-policies`), approval inbox & decisions (`/api/v1/approvals/*` with mandatory `Idempotency-Key`), `APPROVAL_VIEW` + `APPROVAL_POLICY_MANAGE`, ArchUnit rules, and `ApprovalOwnershipTest`.
   - Migrated behind thin REST facades with seeded active v1 default policies: `ADJUSTMENT`, `PURCHASE_ORDER`, `BOM_VERSION`, `ROUTING_VERSION`, and `STOCK_COUNT`.
   - Web Inbox + Policy Builder (`/approvals`) and Mobile Inbox with offline `CommandQueue` fallback (`approval.approve`, `approval.reject`) delivered and unit/widget tested.
