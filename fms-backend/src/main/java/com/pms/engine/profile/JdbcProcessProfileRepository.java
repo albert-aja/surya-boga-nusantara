@@ -1,6 +1,8 @@
 package com.pms.engine.profile;
 
 import java.sql.Date;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,7 +27,21 @@ class JdbcProcessProfileRepository implements ProcessProfileRepository {
     public Optional<ProcessProfile> findById(UUID id) {
         return jdbc.query("""
                 select id, factory_id, rule_code, item_id, version, effective_from, status, params::text as params
-                  from engine.process_profile where id = ?""", (rs, n) -> {
+                  from engine.process_profile where id = ?""", this::map, id).stream().findFirst();
+    }
+
+    @Override
+    public List<ProcessProfile> findActive(UUID factoryId, String ruleCode, UUID itemId, LocalDate onDate) {
+        return jdbc.query("""
+                select id, factory_id, rule_code, item_id, version, effective_from, status, params::text as params
+                  from engine.process_profile
+                 where factory_id = ? and rule_code = ? and status = 'ACTIVE' and effective_from <= ?
+                   and (item_id is null or item_id = ?)""", this::map,
+                factoryId, ruleCode, Date.valueOf(onDate), itemId);
+    }
+
+    private ProcessProfile map(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        {
             ProcessProfile p = new ProcessProfile();
             p.setId(rs.getObject("id", UUID.class));
             p.setFactoryId(rs.getObject("factory_id", UUID.class));
@@ -38,7 +54,7 @@ class JdbcProcessProfileRepository implements ProcessProfileRepository {
             Map<String, Object> params = json.readValue(rs.getString("params"), Map.class);
             p.setParams(params);
             return p;
-        }, id).stream().findFirst();
+        }
     }
 
     @Override

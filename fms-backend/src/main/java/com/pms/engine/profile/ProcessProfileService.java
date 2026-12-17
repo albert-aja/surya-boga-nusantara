@@ -2,7 +2,9 @@ package com.pms.engine.profile;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,21 @@ public class ProcessProfileService implements ProfileLookup {
             throw new IllegalStateException("Profile " + id + " is not yet effective (from " + p.getEffectiveFrom() + ")");
         }
         return p;
+    }
+
+    /** Best ACTIVE profile for the rule on a date: item-specific first, then latest effective date, then highest version. */
+    @Transactional(readOnly = true)
+    public Optional<ProcessProfile> resolveActive(UUID factoryId, String ruleCode, UUID itemId, LocalDate onDate) {
+        return repo.findActive(factoryId, ruleCode, itemId, onDate).stream().max(
+                Comparator.comparing((ProcessProfile p) -> p.getItemId() != null)
+                        .thenComparing(ProcessProfile::getEffectiveFrom)
+                        .thenComparingInt(ProcessProfile::getVersion));
+    }
+
+    @Transactional(readOnly = true)
+    public ProcessProfile getFor(UUID factoryId, String ruleCode, UUID itemId, LocalDate onDate) {
+        return resolveActive(factoryId, ruleCode, itemId, onDate)
+                .orElseThrow(() -> new IllegalStateException("No active profile for rule " + ruleCode));
     }
 
     /** New DRAFT profile; version = highest existing for (factory, rule, item) + 1. */

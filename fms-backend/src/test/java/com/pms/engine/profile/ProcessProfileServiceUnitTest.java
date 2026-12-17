@@ -32,6 +32,11 @@ class ProcessProfileServiceUnitTest {
                             && java.util.Objects.equals(p.getItemId(), itemId))
                     .mapToInt(ProcessProfile::getVersion).max().orElse(0);
         }
+        @Override public List<ProcessProfile> findActive(UUID f, String r, UUID i, java.time.LocalDate on) {
+            return rows.stream().filter(p -> p.getFactoryId().equals(f) && p.getRuleCode().equals(r)
+                    && p.getStatus() == ProfileStatus.ACTIVE && !p.getEffectiveFrom().isAfter(on)
+                    && (p.getItemId() == null || p.getItemId().equals(i))).toList();
+        }
         @Override public void insert(ProcessProfile p) { rows.add(p); }
         @Override public void updateStatus(UUID id, ProfileStatus status) {
             findById(id).orElseThrow().setStatus(status);

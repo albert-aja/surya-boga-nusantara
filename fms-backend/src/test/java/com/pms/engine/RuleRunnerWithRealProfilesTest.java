@@ -38,6 +38,7 @@ class RuleRunnerWithRealProfilesTest {
             return rows.stream().filter(p -> p.getFactoryId().equals(f) && p.getRuleCode().equals(r) && Objects.equals(p.getItemId(), i))
                     .mapToInt(ProcessProfile::getVersion).max().orElse(0);
         }
+        public List<ProcessProfile> findActive(UUID f, String r, UUID i, LocalDate on) { return List.of(); }
         public void insert(ProcessProfile p) { rows.add(p); }
         public void updateStatus(UUID id, ProfileStatus s) { findById(id).orElseThrow().setStatus(s); }
     };
