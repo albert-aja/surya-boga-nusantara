@@ -51,8 +51,13 @@ class ReceivingComplianceGateService implements ReceivingComplianceGate {
                 .orElseThrow(() -> new BusinessRuleException("HALAL_PROFILE_MISSING",
                         "No active " + rule.code() + " profile for this factory; activate one before receiving Halal items"));
         HalalCertInput input = new HalalCertInput(receiptDate, certs.activeCertWindows(supplierId, itemId));
-        CalculationTrace trace = runner.run(rule, profile.getId(), input, Instant.now(clock),
-                new TraceContext(factoryId, "RECEIPT_LINE", receiptLineId, null, null));
+        CalculationTrace trace;
+        try {
+            trace = runner.run(rule, profile.getId(), input, Instant.now(clock),
+                    new TraceContext(factoryId, "RECEIPT_LINE", receiptLineId, null, null));
+        } catch (IllegalArgumentException e) {
+            throw new BusinessRuleException("PROFILE_PARAMS_INVALID", "Halal gate profile is misconfigured: " + e.getMessage());
+        }
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> flags = json.readValue(trace.getFlagsJson(), List.class);
         List<String> codes = new ArrayList<>();

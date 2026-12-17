@@ -1,5 +1,6 @@
 package com.pms.compliance;
 
+import com.pms.inventory.LotQuery;
 import com.pms.inventory.LotStatusService;
 import com.pms.platform.qc.IncomingQcGate;
 import org.springframework.context.annotation.Bean;
@@ -16,7 +17,8 @@ class PlatformAdapters {
     }
 
     @Bean
-    OpenInspectionCheck openInspectionCheck(IncomingQcGate qcGate) {
-        return qcGate::hasOpenIncomingInspection;
+    ReleaseEligibility releaseEligibility(LotQuery lots, IncomingQcGate qcGate) {
+        return lotId -> lots.find(lotId).map(l -> "QUARANTINE".equals(l.status())).orElse(false)
+                && !qcGate.hasOpenIncomingInspection(lotId) && !qcGate.hasFailedIncomingInspection(lotId);
     }
 }

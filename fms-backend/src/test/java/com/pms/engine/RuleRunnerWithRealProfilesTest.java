@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.pms.engine.profile.ProcessProfile;
 import com.pms.engine.profile.ProcessProfileRepository;
 import com.pms.engine.profile.ProcessProfileService;
+import com.pms.engine.profile.ProfileTestSupport;
 import com.pms.engine.profile.ProfileStatus;
 import com.pms.engine.rules.AqlInput;
 import com.pms.engine.rules.AqlSamplingRule;
@@ -49,7 +50,7 @@ class RuleRunnerWithRealProfilesTest {
 
     private ProcessProfile active(LocalDate from) {
         ProcessProfile p = profiles.create(FACTORY, "AQL_SAMPLING", null, from, PARAMS);
-        profiles.activate(p.getId());
+        ProfileTestSupport.activate(profiles, p.getId());
         return p;
     }
 

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.pms.engine.RuleRunner;
 import com.pms.engine.profile.ProcessProfile;
 import com.pms.engine.profile.ProcessProfileService;
+import com.pms.engine.profile.ProfileTestSupport;
 import com.pms.engine.trace.CalculationTrace;
 import com.pms.item.ItemInfo;
 import com.pms.item.ItemQuery;
@@ -50,7 +51,7 @@ class ReceivingComplianceGateServiceUnitTest {
     @BeforeEach
     void profile() {
         ProcessProfile p = profiles.create(FACTORY, "HALAL_CERT_GATE", null, LocalDate.of(2026, 1, 1), Map.of("expiringSoonDays", 30));
-        profiles.activate(p.getId());
+        ProfileTestSupport.activate(profiles, p.getId());
     }
 
     private void cert(String from, String to) {
@@ -116,5 +117,15 @@ class ReceivingComplianceGateServiceUnitTest {
         UUID lot = UUID.randomUUID();
         gate.openHold(FACTORY, lot, LINE, d);
         assertThat(holdStore.findByLot(lot)).isPresent();
+    }
+
+    @Test
+    void badProfileParamsGiveACoded422NotAnUncheckedError() {
+        UUID otherFactory = UUID.randomUUID();
+        ProcessProfile bad = profiles.create(otherFactory, "HALAL_CERT_GATE", null, LocalDate.of(2026, 1, 1), Map.of("expiringSoonDay", 30));
+        ProfileTestSupport.activate(profiles, bad.getId());
+        certs.setHalalRequired(ITEM, true);
+        assertThatThrownBy(() -> gate.check(otherFactory, ITEM, SUPPLIER, LINE, TODAY))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("PROFILE_PARAMS_INVALID");
     }
 }

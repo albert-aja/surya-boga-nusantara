@@ -63,4 +63,9 @@ class WaterActivityRuleTest {
         assertThatThrownBy(() -> rule.evaluate(in("0.5", null), Map.of("moldRiskMax", 0.8)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("shelfStableBelow");
     }
+
+    @Test
+    void bothBandAndMoistureFailingRaisesRedryingOnce() {
+        assertThat(codes(rule.evaluate(in("0.90", "14"), params))).containsExactly("REQUIRES_REDRYING");
+    }
 }

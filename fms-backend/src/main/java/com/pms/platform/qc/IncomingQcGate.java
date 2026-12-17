@@ -11,5 +11,8 @@ public interface IncomingQcGate {
     /** True while the lot has an OPEN incoming inspection (so it must stay quarantined until QC decides). */
     boolean hasOpenIncomingInspection(UUID lotId);
 
+    /** True when the lot has a FAILED incoming inspection (QC rejected it). */
+    boolean hasFailedIncomingInspection(UUID lotId);
+
     UUID openIncomingInspection(UUID factoryId, UUID receiptLineId, UUID itemId, UUID lotId, String lotNo, BigDecimal qty, String uom);
 }

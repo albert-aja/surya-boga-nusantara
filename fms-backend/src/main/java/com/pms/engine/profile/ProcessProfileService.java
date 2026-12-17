@@ -68,7 +68,7 @@ public class ProcessProfileService implements ProfileLookup {
     }
 
     @Transactional
-    public void activate(UUID id) {
+    void activate(UUID id) {
         ProcessProfile p = repo.findById(id).orElseThrow(() -> new IllegalArgumentException("Profile not found: " + id));
         if (p.getStatus() != ProfileStatus.DRAFT) {
             throw new IllegalStateException("Only a DRAFT profile can be activated (status " + p.getStatus() + ")");

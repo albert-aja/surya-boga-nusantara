@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.pms.engine.RuleRunner;
 import com.pms.engine.profile.ProcessProfile;
 import com.pms.engine.profile.ProcessProfileService;
+import com.pms.engine.profile.ProfileTestSupport;
 import com.pms.engine.rules.AqlInput;
 import com.pms.engine.rules.WaterActivityInput;
 import com.pms.engine.trace.CalculationTrace;
@@ -53,7 +54,7 @@ class IntakeCheckServiceUnitTest {
 
     private void profile(String rule, Map<String, Object> params) {
         ProcessProfile p = profiles.create(FACTORY, rule, null, LocalDate.of(2026, 1, 1), params);
-        profiles.activate(p.getId());
+        ProfileTestSupport.activate(profiles, p.getId());
     }
 
     @BeforeEach

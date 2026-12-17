@@ -10,6 +10,9 @@ interface LotHoldStore {
 
     void insert(LotHold hold);
 
+    /** A new receipt reused a lot number whose earlier hold was overridden: make the hold OPEN again. */
+    void reopen(UUID lotId, UUID receiptLineId, String flagCodes, UUID traceId);
+
     void markOverridden(UUID lotId, String reason, UUID by, Instant at);
 
     List<LotHold> list(UUID factoryId, String status);

@@ -64,7 +64,11 @@ public class HalalCertificateService {
 
     @Transactional
     void setHalalRequired(UUID itemId, boolean required) {
-        if (items.find(itemId).isEmpty()) throw new NotFoundException("Item not found");
+        com.pms.item.ItemInfo item = items.find(itemId).orElseThrow(() -> new NotFoundException("Item not found"));
+        if (required && !item.lotTracked()) {
+            throw new BusinessRuleException("HALAL_NEEDS_LOT_TRACKING",
+                    "Item " + item.code() + " is not lot tracked; turn on lot tracking first so a failed Halal check can hold the lot");
+        }
         store.upsertHalalRequired(itemId, required);
     }
 

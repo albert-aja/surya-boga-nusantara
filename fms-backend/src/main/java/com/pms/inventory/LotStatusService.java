@@ -1,7 +1,6 @@
 package com.pms.inventory;
 
 import com.pms.platform.audit.AuditService;
-import com.pms.platform.compliance.LotReleaseBlocker;
 import com.pms.platform.web.BusinessRuleException;
 import com.pms.platform.web.NotFoundException;
 import java.sql.Timestamp;
@@ -10,10 +9,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -33,13 +30,13 @@ public class LotStatusService {
     private final JdbcTemplate jdbc;
     private final AuditService audit;
     private final Clock clock;
-    private final ObjectProvider<LotReleaseBlocker> blockers;
+    private final LotReleaseGuard releaseGuard;
 
-    LotStatusService(JdbcTemplate jdbc, AuditService audit, Clock clock, ObjectProvider<LotReleaseBlocker> blockers) {
+    LotStatusService(JdbcTemplate jdbc, AuditService audit, Clock clock, LotReleaseGuard releaseGuard) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.clock = clock;
-        this.blockers = blockers;
+        this.releaseGuard = releaseGuard;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -60,9 +57,7 @@ public class LotStatusService {
                     "Expired lot " + lotNo + " cannot be released to AVAILABLE without extending its expiry date");
         }
         if ("AVAILABLE".equals(normalized) && !previous.equals(normalized)) {
-            blockers.orderedStream().map(b -> b.blockReason(lotId)).flatMap(Optional::stream).findFirst().ifPresent(holdReason -> {
-                throw new BusinessRuleException("LOT_ON_COMPLIANCE_HOLD", holdReason);
-            });
+            releaseGuard.requireReleasable(lotId);
         }
         if (!previous.equals(normalized)) {
             jdbc.update("update inv.lot set status = ?, updated_at = now() where id = ?", normalized, lotId);
@@ -89,6 +84,9 @@ public class LotStatusService {
         Timestamp oldExpTs = (Timestamp) lot.get("expires_at");
         Instant oldExpiresAt = oldExpTs == null ? null : oldExpTs.toInstant();
         String nextStatus = ("EXPIRED".equals(previous) || "QUARANTINE".equals(previous)) ? "AVAILABLE" : previous;
+        if ("AVAILABLE".equals(nextStatus) && !previous.equals(nextStatus)) {
+            releaseGuard.requireReleasable(lotId);
+        }
 
         jdbc.update("update inv.lot set expires_at = ?, status = ?, updated_at = now() where id = ?",
                 Timestamp.from(newExpiresAt), nextStatus, lotId);

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pms.engine.profile.ProcessProfile;
 import com.pms.engine.profile.ProcessProfileService;
+import com.pms.engine.profile.ProfileTestSupport;
 import com.pms.support.PostgresIT;
 import com.pms.support.TestUsers;
 import com.pms.support.TestUsers.User;
@@ -46,7 +47,7 @@ class EngineApiIT extends PostgresIT {
         viewer = TestUsers.create(jdbc, "VIEWER", "FACTORY", fa);
         profile = profiles.create(fa, "AQL_SAMPLING", null, LocalDate.now().minusDays(1),
                 Map.of("acceptMaxDefectPct", 2.0, "conditionalMaxDefectPct", 4.0));
-        profiles.activate(profile.getId());
+        ProfileTestSupport.activate(profiles, profile.getId());
     }
 
     private String body(int sample, int defective) {

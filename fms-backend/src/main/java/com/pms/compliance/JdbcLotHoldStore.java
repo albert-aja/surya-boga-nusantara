@@ -40,6 +40,13 @@ class JdbcLotHoldStore implements LotHoldStore {
     }
 
     @Override
+    public void reopen(UUID lotId, UUID receiptLineId, String flagCodes, UUID traceId) {
+        jdbc.update("update compliance.lot_hold set status = 'OPEN', receipt_line_id = ?, flag_codes = ?, trace_id = ?, "
+                + "override_reason = null, overridden_by = null, overridden_at = null where lot_id = ?",
+                receiptLineId, flagCodes, traceId, lotId);
+    }
+
+    @Override
     public void markOverridden(UUID lotId, String reason, UUID by, Instant at) {
         jdbc.update("update compliance.lot_hold set status = 'OVERRIDDEN', override_reason = ?, overridden_by = ?, overridden_at = ? "
                 + "where lot_id = ? and status = 'OPEN'", reason, by, Timestamp.from(at), lotId);

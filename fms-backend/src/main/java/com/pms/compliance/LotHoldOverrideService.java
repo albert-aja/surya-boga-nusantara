@@ -17,13 +17,13 @@ class LotHoldOverrideService {
 
     private final LotHoldStore store;
     private final LotReleaser releaser;
-    private final OpenInspectionCheck openInspections;
+    private final ReleaseEligibility eligibility;
     private final Clock clock;
 
-    LotHoldOverrideService(LotHoldStore store, LotReleaser releaser, OpenInspectionCheck openInspections, Clock clock) {
+    LotHoldOverrideService(LotHoldStore store, LotReleaser releaser, ReleaseEligibility eligibility, Clock clock) {
         this.store = store;
         this.releaser = releaser;
-        this.openInspections = openInspections;
+        this.eligibility = eligibility;
         this.clock = clock;
     }
 
@@ -38,10 +38,15 @@ class LotHoldOverrideService {
         LotHold hold = store.findByLot(lotId).orElseThrow(() -> new NotFoundException("No compliance hold for this lot"));
         if (!"OPEN".equals(hold.status())) return hold;
         store.markOverridden(lotId, why, actor, Instant.now(clock));
-        if (!openInspections.hasOpenInspection(lotId)) {
+        if (eligibility.canRelease(lotId)) {
             releaser.release(lotId, hold.factoryId(), "Halal hold overridden: " + why);
         }
         return store.findByLot(lotId).orElse(hold);
+    }
+
+    @Transactional(readOnly = true)
+    LotHold find(UUID lotId) {
+        return store.findByLot(lotId).orElseThrow(() -> new NotFoundException("No compliance hold for this lot"));
     }
 
     @Transactional(readOnly = true)

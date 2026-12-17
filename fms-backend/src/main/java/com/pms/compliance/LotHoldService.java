@@ -19,7 +19,13 @@ class LotHoldService implements LotReleaseBlocker {
 
     @Transactional
     void open(UUID factoryId, UUID lotId, UUID receiptLineId, ComplianceDecision decision) {
-        if (store.findByLot(lotId).isPresent()) return;
+        java.util.Optional<LotHold> existing = store.findByLot(lotId);
+        if (existing.isPresent()) {
+            if (!"OPEN".equals(existing.get().status())) {
+                store.reopen(lotId, receiptLineId, String.join(",", decision.flagCodes()), decision.traceId());
+            }
+            return;
+        }
         store.insert(new LotHold(UUID.randomUUID(), factoryId, lotId, receiptLineId,
                 String.join(",", decision.flagCodes()), decision.traceId(), "OPEN", null, null, null));
     }

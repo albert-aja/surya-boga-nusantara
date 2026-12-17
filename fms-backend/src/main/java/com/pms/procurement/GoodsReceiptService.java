@@ -223,7 +223,7 @@ class GoodsReceiptService {
 
         IncomingQcGate qcGate = incomingQcGate.getIfAvailable();
         ReceivingComplianceGate compliance = complianceGate.getIfAvailable();
-        java.time.LocalDate receiptDate = java.time.LocalDate.ofInstant(Instant.now(clock), java.time.ZoneOffset.UTC);
+        java.time.LocalDate receiptDate = java.time.LocalDate.ofInstant(Instant.now(clock), factoryZone(g.getFactoryId()));
         List<Line> ordered = new ArrayList<>(lines);
         ordered.sort(postingOrder()); // global lock order over balance keys, as in adjustments
         for (Line l : ordered) {
@@ -234,7 +234,8 @@ class GoodsReceiptService {
                         : compliance.check(g.getFactoryId(), l.itemId(), g.getSupplierId(), l.id(), receiptDate);
                 if (cd.blocked() && (l.lotNo() == null || l.lotNo().isBlank())) {
                     throw new BusinessRuleException("HALAL_BLOCK_NEEDS_LOT",
-                            "Compliance check failed (" + String.join(",", cd.flagCodes()) + "); receive this line with a lot number so it can be held");
+                            "Compliance check failed (" + String.join(",", cd.flagCodes())
+                                    + "); this line cannot be received until a valid certificate is on file");
                 }
                 PostingResult pr = posting.post(command(g.getFactoryId(), g.getWarehouseId(), id, l,
                         needsQc || cd.blocked() ? "QUARANTINE" : "AVAILABLE"));
@@ -248,7 +249,7 @@ class GoodsReceiptService {
                     qcGate.openIncomingInspection(g.getFactoryId(), l.id(), l.itemId(), pr.lotId(), l.lotNo(), l.qty(), l.uom());
                 }
             } catch (BusinessRuleException e) {
-                throw new BusinessRuleException("Line " + l.lineNo() + ": " + e.getMessage());
+                throw new BusinessRuleException(e.code(), "Line " + l.lineNo() + ": " + e.getMessage(), e.details());
             }
         }
         if (po != null) {
@@ -262,6 +263,16 @@ class GoodsReceiptService {
         ReceiptResponse res = toResponse(g);
         audit.record("GOODS_RECEIPT_POSTED", "goods_receipt", id, g.getFactoryId(), null, res);
         return res;
+    }
+
+    /** The factory's own calendar decides whether a certificate is still valid today. */
+    private java.time.ZoneId factoryZone(UUID factoryId) {
+        String tz = factories.find(factoryId).map(FactoryDirectory.FactoryRef::timezone).orElse(null);
+        try {
+            return tz == null || tz.isBlank() ? java.time.ZoneOffset.UTC : java.time.ZoneId.of(tz);
+        } catch (java.time.DateTimeException e) {
+            return java.time.ZoneOffset.UTC;
+        }
     }
 
     // ------------------------------------------------------------ rules

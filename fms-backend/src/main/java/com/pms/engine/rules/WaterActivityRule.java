@@ -43,7 +43,9 @@ public class WaterActivityRule implements Rule<WaterActivityInput> {
         if (in.moisturePct() != null && params.containsKey("moistureMaxPct")) {
             BigDecimal max = RuleParams.number(params, "moistureMaxPct");
             if (in.moisturePct().compareTo(max) > 0) {
-                flags.add(new Flag("REQUIRES_REDRYING", Severity.BLOCK));
+                if (flags.stream().noneMatch(f -> f.code().equals("REQUIRES_REDRYING"))) {
+                    flags.add(new Flag("REQUIRES_REDRYING", Severity.BLOCK));
+                }
                 steps.add("moisture " + in.moisturePct() + "% > " + max + "%");
             }
         }

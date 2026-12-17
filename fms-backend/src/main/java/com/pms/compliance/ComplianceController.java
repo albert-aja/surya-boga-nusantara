@@ -95,6 +95,7 @@ class ComplianceController {
     @PreAuthorize("hasAuthority('HALAL_OVERRIDE')")
     ResponseEntity<LotHoldResponse> override(@PathVariable UUID lotId, @RequestHeader("Idempotency-Key") UUID key,
                                              @Valid @RequestBody OverrideRequest req) {
+        if (!scope.can("HALAL_OVERRIDE", overrides.find(lotId).factoryId())) throw new NotFoundException("No compliance hold for this lot");
         return idempotency.execute("halal.override", key, req, 200, "lot_hold", LotHoldResponse::id, LotHoldResponse.class, () -> {
             LotHoldResponse res = LotHoldResponse.of(overrides.override(lotId, currentStaff(), req.reason()));
             audit.record("HALAL_HOLD_OVERRIDDEN", "lot_hold", res.id(), res.factoryId(), null, res);

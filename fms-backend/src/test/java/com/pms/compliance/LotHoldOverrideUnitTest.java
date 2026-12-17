@@ -21,12 +21,12 @@ class LotHoldOverrideUnitTest {
     private final MemHoldStore store = new MemHoldStore();
     private final LotHoldService holds = new LotHoldService(store);
     private final List<UUID> released = new ArrayList<>();
-    private final Set<UUID> openQc = new java.util.HashSet<>();
+    private final Set<UUID> notReleasable = new java.util.HashSet<>();
     private final LotHoldOverrideService service = new LotHoldOverrideService(store, (lot, factory, reason) -> {
         // the hold must already be overridden when inventory is asked to release
         assertThat(holds.blockReason(lot)).isEmpty();
         released.add(lot);
-    }, openQc::contains, Clock.fixed(Instant.parse("2026-12-17T00:00:00Z"), ZoneOffset.UTC));
+    }, lot -> !notReleasable.contains(lot), Clock.fixed(Instant.parse("2026-12-17T00:00:00Z"), ZoneOffset.UTC));
 
     private UUID heldLot() {
         UUID lot = UUID.randomUUID();
@@ -69,9 +69,9 @@ class LotHoldOverrideUnitTest {
     }
 
     @Test
-    void lotWaitingForQcStaysQuarantined() {
+    void lotNotEligibleForReleaseStaysWhereItIs() {
         UUID lot = heldLot();
-        openQc.add(lot);
+        notReleasable.add(lot); // e.g. waiting for QC, QC-rejected, or no longer in quarantine
         LotHold h = service.override(lot, ACTOR, "QA manager accepted supplier letter");
         assertThat(h.status()).isEqualTo("OVERRIDDEN");
         assertThat(released).isEmpty();

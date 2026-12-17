@@ -43,9 +43,11 @@ class HalalCertificateServiceUnitTest {
 
     private static final UUID SUPPLIER = UUID.randomUUID();
     private static final UUID ITEM = UUID.randomUUID();
+    private static final UUID NOT_LOT_TRACKED = UUID.randomUUID();
     private final MemStore store = new MemStore();
     private final ItemQuery items = new ItemQuery() {
         public Optional<ItemInfo> find(UUID id) {
+            if (id.equals(NOT_LOT_TRACKED)) return Optional.of(new ItemInfo(id, "BOX", "Box", "PCS", false, false, null, true, "PACKAGING"));
             return id.equals(ITEM) ? Optional.of(new ItemInfo(ITEM, "FLOUR", "Flour", "KG", true, false, 365, true, "RAW_MATERIAL")) : Optional.empty();
         }
         public Optional<CategoryInfo> findCategory(UUID id) { return Optional.empty(); }
@@ -97,5 +99,12 @@ class HalalCertificateServiceUnitTest {
         service.setHalalRequired(ITEM, true);
         assertThat(service.isHalalRequired(ITEM)).isTrue();
         assertThatThrownBy(() -> service.setHalalRequired(UUID.randomUUID(), true)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void halalFlagIsRefusedForItemsThatAreNotLotTracked() {
+        assertThatThrownBy(() -> service.setHalalRequired(NOT_LOT_TRACKED, true))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("HALAL_NEEDS_LOT_TRACKING");
+        service.setHalalRequired(NOT_LOT_TRACKED, false); // clearing the flag is always fine
     }
 }

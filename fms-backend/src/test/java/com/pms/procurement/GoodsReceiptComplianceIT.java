@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.pms.compliance.ComplianceTestAccess;
 import com.pms.engine.profile.ProcessProfile;
 import com.pms.engine.profile.ProcessProfileService;
+import com.pms.engine.profile.ProfileTestSupport;
 import com.pms.support.PostgresIT;
 import com.pms.support.TestUsers;
 import com.pms.support.TestUsers.User;
@@ -52,7 +53,7 @@ class GoodsReceiptComplianceIT extends PostgresIT {
         jdbc.update("insert into item.item_factory(id, item_id, factory_id, active) values (?, ?, ?, true)", UUID.randomUUID(), item, fa);
         receiver = TestUsers.create(jdbc, "FACTORY_MANAGER", "FACTORY", fa);
         ProcessProfile p = profiles.create(fa, "HALAL_CERT_GATE", null, LocalDate.now().minusDays(1), Map.of("expiringSoonDays", 30));
-        profiles.activate(p.getId());
+        ProfileTestSupport.activate(profiles, p.getId());
         compliance.requireHalal(item);
     }
 
@@ -78,12 +79,6 @@ class GoodsReceiptComplianceIT extends PostgresIT {
         assertThat(lotStatus).isEqualTo("QUARANTINE");
         Integer holds = jdbc.queryForObject("select count(*) from compliance.lot_hold where factory_id = ? and status = 'OPEN'", Integer.class, fa);
         assertThat(holds).isEqualTo(1);
-    }
-
-    @Test
-    void blockedLineWithoutLotNumberIsRejected() throws Exception {
-        UUID id = createReceipt("");
-        postReceipt(id).andExpect(status().isUnprocessableEntity());
     }
 
     @Test

@@ -41,4 +41,17 @@ class LotHoldServiceUnitTest {
         service.open(FACTORY, lot, UUID.randomUUID(), blocked);
         assertThat(store.rows).hasSize(1);
     }
+
+    @Test
+    void reusedLotNumberReopensAnOverriddenHold() {
+        UUID lot = UUID.randomUUID();
+        service.open(FACTORY, lot, UUID.randomUUID(), blocked);
+        store.markOverridden(lot, "approved by QA manager", UUID.randomUUID(), java.time.Instant.now());
+        assertThat(service.blockReason(lot)).isEmpty();
+        UUID newLine = UUID.randomUUID();
+        service.open(FACTORY, lot, newLine, blocked);
+        assertThat(service.blockReason(lot)).isPresent();
+        assertThat(store.findByLot(lot).orElseThrow().receiptLineId()).isEqualTo(newLine);
+        assertThat(store.rows).hasSize(1);
+    }
 }

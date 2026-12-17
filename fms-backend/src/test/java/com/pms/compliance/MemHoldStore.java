@@ -16,6 +16,10 @@ class MemHoldStore implements LotHoldStore {
         rows.set(rows.indexOf(h), new LotHold(h.id(), h.factoryId(), h.lotId(), h.receiptLineId(), h.flagCodes(), h.traceId(),
                 "OVERRIDDEN", reason, by, at));
     }
+    public void reopen(UUID lotId, UUID receiptLineId, String flagCodes, UUID traceId) {
+        LotHold h = findByLot(lotId).orElseThrow();
+        rows.set(rows.indexOf(h), new LotHold(h.id(), h.factoryId(), h.lotId(), receiptLineId, flagCodes, traceId, "OPEN", null, null, null));
+    }
     public List<LotHold> list(UUID factoryId, String status) {
         return rows.stream().filter(h -> h.factoryId().equals(factoryId) && (status == null || h.status().equals(status))).toList();
     }

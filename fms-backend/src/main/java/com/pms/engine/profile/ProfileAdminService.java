@@ -38,8 +38,13 @@ class ProfileAdminService {
     @Transactional
     ProfileResponse create(ProfileRequest req) {
         requireManage();
-        ProcessProfile p = profiles.create(req.factoryId(), req.ruleCode().trim().toUpperCase(), req.itemId(),
-                req.effectiveFrom(), req.params());
+        String ruleCode = req.ruleCode().trim().toUpperCase();
+        try {
+            ProfileParamValidator.validate(ruleCode, req.params());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessRuleException("PROFILE_PARAMS_INVALID", e.getMessage());
+        }
+        ProcessProfile p = profiles.create(req.factoryId(), ruleCode, req.itemId(), req.effectiveFrom(), req.params());
         ProfileResponse res = ProfileResponse.of(p);
         audit.record("PROCESS_PROFILE_CREATED", "process_profile", p.getId(), p.getFactoryId(), null, res);
         return res;
