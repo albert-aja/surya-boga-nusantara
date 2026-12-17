@@ -34,4 +34,23 @@ class ProfileParamValidatorTest {
         assertThatThrownBy(() -> ProfileParamValidator.validate("NO_SUCH_RULE", Map.of()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("NO_SUCH_RULE");
     }
+
+    @Test
+    void bakingRulesAreKnown() {
+        assertThatCode(() -> ProfileParamValidator.validate("BAKERS_PERCENT", Map.of("mixerMaxKg", 20))).doesNotThrowAnyException();
+        assertThatCode(() -> ProfileParamValidator.validate("BAKERS_PERCENT",
+                Map.of("mixerMaxKg", 20, "hydrationMinPct", 60, "hydrationMaxPct", 70))).doesNotThrowAnyException();
+        assertThatCode(() -> ProfileParamValidator.validate("MOISTURE_CURVE",
+                Map.of("targetLossPct", 12, "overDryMarginPct", 3, "maxRatePctPerHour", 8))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void bakingRulesRejectMissingOrWrongTypedParams() {
+        assertThatThrownBy(() -> ProfileParamValidator.validate("BAKERS_PERCENT", Map.of("hydrationMinPct", 60)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("mixerMaxKg");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("BAKERS_PERCENT", Map.of("mixerMaxKg", 20, "hydrationMinPct", "sixty")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("hydrationMinPct");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("MOISTURE_CURVE", Map.of("targetLossPct", 12, "overDryMarginPct", 3)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxRatePctPerHour");
+    }
 }
