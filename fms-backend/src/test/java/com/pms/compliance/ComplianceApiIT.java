@@ -1,0 +1,57 @@
+package com.pms.compliance;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.pms.support.PostgresIT;
+import com.pms.support.TestUsers;
+import com.pms.support.TestUsers.User;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+
+/** Needs Docker (Testcontainers). */
+@AutoConfigureMockMvc
+class ComplianceApiIT extends PostgresIT {
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+
+    User admin, viewer;
+    UUID supplier = UUID.randomUUID();
+
+    @BeforeEach
+    void fixture() {
+        admin = TestUsers.create(jdbc, "SUPER_ADMIN", "ORG", null);
+        viewer = TestUsers.create(jdbc, "VIEWER", "ORG", null);
+    }
+
+    private String body(String no) {
+        return """
+                {"supplierId":"%s","certNo":"%s","issuer":"LPPOM","validFrom":"2026-01-01","validTo":"2027-12-31"}""".formatted(supplier, no);
+    }
+
+    @Test
+    void createThenList() throws Exception {
+        mvc.perform(post("/api/v1/compliance/halal-certificates").header("Authorization", admin.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content(body("C-" + UUID.randomUUID())))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("ACTIVE"));
+        mvc.perform(get("/api/v1/compliance/halal-certificates").param("supplierId", supplier.toString())
+                        .header("Authorization", viewer.bearer()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].supplierId").value(supplier.toString()));
+    }
+
+    @Test
+    void viewerCannotCreate() throws Exception {
+        mvc.perform(post("/api/v1/compliance/halal-certificates").header("Authorization", viewer.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content(body("C-X")))
+                .andExpect(status().isForbidden());
+    }
+}
