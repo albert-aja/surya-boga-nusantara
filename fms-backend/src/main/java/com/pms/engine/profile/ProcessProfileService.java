@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Creates, activates and loads process profiles. Rules only ever run against a profile fetched by id. */
 @Service
-public class ProcessProfileService {
+public class ProcessProfileService implements ProfileLookup {
 
     private final ProcessProfileRepository repo;
     private final Clock clock;
@@ -19,6 +19,7 @@ public class ProcessProfileService {
         this.clock = clock;
     }
 
+    @Override
     /** Returns the profile only if it is ACTIVE and already effective; otherwise fails clearly. */
     @Transactional(readOnly = true)
     public ProcessProfile get(UUID id) {
