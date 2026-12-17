@@ -18,12 +18,11 @@ class OpsHealthSummaryUnitTest {
         JobRunEntry oldFailedThenRecovered = new JobRunEntry(
                 UUID.randomUUID(), "EXPIRY", "host-1", Instant.now().minusSeconds(60), Instant.now(), "FAILED", 0, "old");
 
-        assertThat(OpsHealthService.deriveOverallStatus(false, true, 0, List.of())).isEqualTo("DOWN");
-        assertThat(OpsHealthService.deriveOverallStatus(true, false, 0, List.of())).isEqualTo("DEGRADED");
-        assertThat(OpsHealthService.deriveOverallStatus(true, true, 2, List.of())).isEqualTo("DEGRADED");
-        assertThat(OpsHealthService.deriveOverallStatus(true, true, 0, List.of(failedJob))).isEqualTo("DEGRADED");
+        assertThat(OpsHealthService.deriveOverallStatus(false, true, List.of())).isEqualTo("DOWN");
+        assertThat(OpsHealthService.deriveOverallStatus(true, false, List.of())).isEqualTo("DEGRADED");
+        assertThat(OpsHealthService.deriveOverallStatus(true, true, List.of(failedJob))).isEqualTo("DEGRADED");
         // Latest EXPIRY run succeeded -> healthy even if older run failed
-        assertThat(OpsHealthService.deriveOverallStatus(true, true, 0, List.of(okJob, oldFailedThenRecovered)))
+        assertThat(OpsHealthService.deriveOverallStatus(true, true, List.of(okJob, oldFailedThenRecovered)))
                 .isEqualTo("HEALTHY");
     }
 }

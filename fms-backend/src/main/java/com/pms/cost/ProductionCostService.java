@@ -5,8 +5,6 @@ import com.pms.item.ItemQuery;
 import com.pms.platform.audit.AuditService;
 import com.pms.platform.cost.WorkOrderCostPort;
 import com.pms.platform.events.ApprovalRequestedEvent;
-import com.pms.platform.integration.OutboxMessage;
-import com.pms.platform.integration.OutboxService;
 import com.pms.platform.scope.FactoryDirectory;
 import com.pms.platform.scope.ScopeGuard;
 import com.pms.platform.web.BusinessRuleException;
@@ -57,7 +55,6 @@ class ProductionCostService {
     private final FactoryDirectory factories;
     private final CostSupportService support;
     private final ScopeGuard scope;
-    private final OutboxService outbox;
     private final AuditService audit;
     private final ApplicationEventPublisher events;
     private final JsonMapper json;
@@ -71,7 +68,7 @@ class ProductionCostService {
             OverheadPoolRepository poolRepo, OverheadAllocationRuleRepository ohRuleRepo,
             StandardCostQuery standardQuery, WorkOrderCostPort woPort, ItemQuery items,
             FactoryDirectory factories, CostSupportService support, ScopeGuard scope,
-            OutboxService outbox, AuditService audit, ApplicationEventPublisher events,
+            AuditService audit, ApplicationEventPublisher events,
             JsonMapper json, Clock clock) {
         this.ledgerRepo = ledgerRepo;
         this.prodRepo = prodRepo;
@@ -89,7 +86,6 @@ class ProductionCostService {
         this.factories = factories;
         this.support = support;
         this.scope = scope;
-        this.outbox = outbox;
         this.audit = audit;
         this.events = events;
         this.json = json;
@@ -525,7 +521,6 @@ class ProductionCostService {
             }
         }
 
-        publishProductionOutbox(pc, elements, units, varianceTotal, "pms.cost.production_finalized", null, null);
         ProductionCostDetailResponse detail = toDetail(pc);
         audit.record("PRODUCTION_COST_FINALIZED", "production_cost", pc.getId(), pc.getFactoryId(), null, detail);
         return detail;
@@ -743,9 +738,6 @@ class ProductionCostService {
         adj.setResultingCostVersion(nextPc.getCostVersion());
         adj = adjRepo.saveAndFlush(adj);
 
-        publishProductionOutbox(nextPc, savedElements, savedUnits, varianceTotal,
-                "pms.cost.correction_published", adj, oldPc.getCostVersion());
-
         CostAdjustmentResponse res = toAdjDto(adj);
         audit.record("COST_ADJUSTMENT_APPROVED", "cost_adjustment", adj.getId(), adj.getFactoryId(), null, res);
         return res;
@@ -811,64 +803,6 @@ class ProductionCostService {
     }
 
     // ------------------------------------------------------------ Helpers
-    private void publishProductionOutbox(ProductionCost pc, List<ProductionCostElement> elements,
-                                         List<ProductionCostUnit> units, BigDecimal varianceTotal,
-                                         String eventType, CostAdjustment adj, Integer supersedesVersion) {
-        FactoryDirectory.FactoryRef factory = factories.find(pc.getFactoryId()).orElse(null);
-        ItemInfo item = items.find(pc.getItemId()).orElse(null);
-
-        List<Map<String, Object>> elementPayload = elements.stream()
-                .map(e -> Map.<String, Object>of(
-                        "element", e.getCostElement().name(),
-                        "amount_total", e.getAmountTotal(),
-                        "amount_per_base_uom", e.getAmountPerBaseUom()))
-                .toList();
-
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("cost_ref", pc.getWoId());
-        payload.put("production_cost_id", pc.getId());
-        payload.put("cost_version", pc.getCostVersion());
-        if (adj != null) {
-            payload.put("target_type", "PRODUCTION_COST");
-            payload.put("supersedes_version", supersedesVersion);
-            payload.put("reason_code", adj.getReasonCode());
-            payload.put("adjustment_ref", adj.getId());
-            payload.put("corrected_at", pc.getFinalizedAt());
-        }
-        payload.put("scope", pc.getScope().name());
-        payload.put("legal_entity_ref", factory == null ? null : factory.legalEntityCode());
-        payload.put("factory_ref", factory == null ? null : factory.code());
-        payload.put("pms_item_code", item == null ? null : item.code());
-        payload.put("gtin", item == null ? null : item.gtin());
-        payload.put("lot_no", pc.getLotNo());
-        payload.put("manufactured_at", pc.getManufacturedAt());
-        payload.put("qty_good", pc.getQtyGood());
-        payload.put("base_uom", pc.getBaseUom());
-        payload.put("currency", pc.getCurrency());
-        payload.put("elements", elementPayload);
-        payload.put("cost_per_base_uom", pc.getCostPerBaseUom());
-        payload.put("standard_revision_ref", pc.getStandardRevisionId());
-        if (pc.getScope() == ProductionCostScope.UNIT && !units.isEmpty()) {
-            payload.put("units", units.stream()
-                    .map(u -> Map.<String, Object>of("serial_no", u.getSerialNo(), "unit_cost", u.getUnitCost()))
-                    .toList());
-        }
-        payload.put("content_hash", pc.getContentHash());
-        payload.put("completeness", "COMPLETE");
-        payload.put("variance_total", CostValidation.scaled(varianceTotal));
-
-        outbox.publish(new OutboxMessage(
-                UUID.randomUUID(),
-                eventType,
-                1,
-                "PRODUCTION_COST",
-                pc.getWoId(),
-                pc.getCostVersion(),
-                pc.getId(),
-                null,
-                json.writeValueAsString(payload)));
-    }
-
     private CostLedgerEntry saveAutoLedger(UUID factoryId, UUID legalEntityId, UUID itemId, UUID lotId,
                                            UUID movementLedgerId, UUID woId, String sourceRef, BigDecimal qty,
                                            BigDecimal unitCost, ActualCostElement element, InventoryCostState state,

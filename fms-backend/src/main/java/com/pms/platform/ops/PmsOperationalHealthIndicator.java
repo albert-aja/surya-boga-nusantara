@@ -22,8 +22,6 @@ class PmsOperationalHealthIndicator implements HealthIndicator {
         return builder
                 .withDetail("databaseUp", snap.databaseUp())
                 .withDetail("storageWritable", snap.storageWritable())
-                .withDetail("deadOutboxEvents", snap.deadOutbox())
-                .withDetail("pendingOutboxEvents", snap.pendingOutbox())
                 .build();
     }
 }

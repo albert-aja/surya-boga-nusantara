@@ -18,13 +18,13 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Aggregates database, Flyway schema, attachment storage, outbox, and scheduled job health. */
+/** Aggregates database, Flyway schema, attachment storage, and scheduled job health. */
 @Service
 class OpsHealthService {
 
     private static final String OPS_VIEW = "OPS_VIEW";
 
-    record ProbeSnapshot(boolean databaseUp, boolean storageWritable, long pendingOutbox, long deadOutbox) { }
+    record ProbeSnapshot(boolean databaseUp, boolean storageWritable) { }
 
     private final JdbcTemplate jdbc;
     private final ScopeGuard scope;
@@ -50,7 +50,6 @@ class OpsHealthService {
         boolean writable = isStorageWritable();
         String flywayVersion = null;
         String flywayDesc = null;
-        OutboxMetrics outbox = new OutboxMetrics(0, 0, 0, 0);
         List<JobRunEntry> jobs = List.of();
 
         if (dbUp) {
@@ -64,7 +63,6 @@ class OpsHealthService {
                 flywayVersion = (String) flyway.get(0).get("version");
                 flywayDesc = (String) flyway.get(0).get("description");
             }
-            outbox = readOutboxMetrics();
             jobs = jdbc.query("""
                     select id, job_name, instance_id, started_at, finished_at, status, items_processed, error_message
                       from platform.job_run_log
@@ -81,30 +79,23 @@ class OpsHealthService {
                             rs.getString("error_message")));
         }
 
-        String overall = deriveOverallStatus(dbUp, writable, outbox.deadCount(), jobs);
+        String overall = deriveOverallStatus(dbUp, writable, jobs);
         return new OpsHealthSummaryResponse(
                 overall, dbUp, flywayVersion, flywayDesc, writable, storageDir,
-                outbox, jobs, Instant.now(clock));
+                jobs, Instant.now(clock));
     }
 
     ProbeSnapshot probe() {
         boolean dbUp = isDatabaseUp();
         boolean writable = isStorageWritable();
-        long pending = 0;
-        long dead = 0;
-        if (dbUp) {
-            OutboxMetrics m = readOutboxMetrics();
-            pending = m.pendingCount();
-            dead = m.deadCount();
-        }
-        return new ProbeSnapshot(dbUp, writable, pending, dead);
+        return new ProbeSnapshot(dbUp, writable);
     }
 
-    static String deriveOverallStatus(boolean dbUp, boolean storageWritable, long deadOutboxCount, List<JobRunEntry> recentJobs) {
+    static String deriveOverallStatus(boolean dbUp, boolean storageWritable, List<JobRunEntry> recentJobs) {
         if (!dbUp) {
             return "DOWN";
         }
-        if (!storageWritable || deadOutboxCount > 0 || anyLatestJobFailed(recentJobs)) {
+        if (!storageWritable || anyLatestJobFailed(recentJobs)) {
             return "DEGRADED";
         }
         return "HEALTHY";
@@ -140,18 +131,6 @@ class OpsHealthService {
         } catch (Exception e) {
             return false;
         }
-    }
-
-    private OutboxMetrics readOutboxMetrics() {
-        Map<String, Long> counts = new HashMap<>();
-        jdbc.query("select status, count(*) as cnt from integ.outbox_event group by status", rs -> {
-            counts.put(rs.getString("status"), rs.getLong("cnt"));
-        });
-        return new OutboxMetrics(
-                counts.getOrDefault("PENDING", 0L),
-                counts.getOrDefault("FAILED", 0L),
-                counts.getOrDefault("DEAD", 0L),
-                counts.getOrDefault("SENT", 0L));
     }
 
     private static Instant instant(Timestamp ts) {

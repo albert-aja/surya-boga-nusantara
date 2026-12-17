@@ -28,22 +28,3 @@ record InventoryReportResponse(
         BigDecimal totalQuarantinedBase,
         BigDecimal totalExpiredBase,
         List<InventorySummaryRow> rows) { }
-
-record DispatchBreakdownRow(
-        String transferType,
-        String status,
-        int shipmentCount,
-        BigDecimal dispatchedQtyBase,
-        BigDecimal receivedQtyBase) { }
-
-record DispatchReportResponse(
-        UUID factoryId,
-        LocalDate from,
-        LocalDate to,
-        int totalShipments,
-        int dispatchedShipments,
-        int closedShipments,
-        int totalPallets,
-        BigDecimal totalDispatchedQtyBase,
-        BigDecimal totalReceivedQtyBase,
-        List<DispatchBreakdownRow> breakdown) { }

@@ -6,8 +6,6 @@ import com.pms.item.ItemQuery;
 import com.pms.item.UomService;
 import com.pms.platform.audit.AuditService;
 import com.pms.platform.events.ApprovalRequestedEvent;
-import com.pms.platform.integration.OutboxMessage;
-import com.pms.platform.integration.OutboxService;
 import com.pms.platform.scope.FactoryDirectory;
 import com.pms.platform.web.BusinessRuleException;
 import com.pms.platform.web.NotFoundException;
@@ -45,7 +43,6 @@ class StandardCostService implements StandardCostQuery {
     private final RoutingQuery routings;
     private final FactoryDirectory factories;
     private final CostSupportService support;
-    private final OutboxService outbox;
     private final AuditService audit;
     private final ApplicationEventPublisher events;
     private final JsonMapper json;
@@ -55,7 +52,7 @@ class StandardCostService implements StandardCostQuery {
                         StandardCostElementRepository elRepo, CostRateRepository rateRepo,
                         OverheadPoolRepository poolRepo, OverheadAllocationRuleRepository ruleRepo,
                         ItemQuery items, UomService uoms, BomQuery boms, RoutingQuery routings,
-                        FactoryDirectory factories, CostSupportService support, OutboxService outbox,
+                        FactoryDirectory factories, CostSupportService support,
                         AuditService audit, ApplicationEventPublisher events, JsonMapper json, Clock clock) {
         this.seriesRepo = seriesRepo;
         this.revRepo = revRepo;
@@ -69,7 +66,6 @@ class StandardCostService implements StandardCostQuery {
         this.routings = routings;
         this.factories = factories;
         this.support = support;
-        this.outbox = outbox;
         this.audit = audit;
         this.events = events;
         this.json = json;
@@ -369,7 +365,6 @@ class StandardCostService implements StandardCostQuery {
                     CostLifecycleStatus.SUBMITTED, CostLifecycleStatus.APPROVED, actor, null);
         }
 
-        publishStandardOutbox(series, rev, stored);
         StandardCostDetailResponse detail = toDetail(rev, series);
         audit.record("STANDARD_COST_APPROVED", "standard_cost_revision", rev.getId(), series.getFactoryId(), null, detail);
         return detail;
@@ -405,60 +400,6 @@ class StandardCostService implements StandardCostQuery {
             activated++;
         }
         return activated;
-    }
-
-    private void publishStandardOutbox(StandardCostSeries series, StandardCostRevision rev,
-                                       List<StandardCostElement> stored) {
-        FactoryDirectory.FactoryRef factory = factories.find(series.getFactoryId()).orElse(null);
-        ItemInfo item = items.find(series.getItemId()).orElse(null);
-        boolean correction = rev.getKind() == StandardRevisionKind.CORRECTION;
-        String eventType = correction ? "pms.cost.correction_published" : "pms.cost.standard_revision.published";
-
-        Map<String, BigDecimal> byElement = new LinkedHashMap<>();
-        for (StandardCostElement el : stored) {
-            byElement.merge(el.getCostElement().name(), el.getAmountPerBaseUom(), BigDecimal::add);
-        }
-        List<Map<String, Object>> elementPayload = byElement.entrySet().stream()
-                .map(e -> Map.<String, Object>of("element", e.getKey(), "amount_per_base_uom", e.getValue()))
-                .toList();
-
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("cost_ref", series.getId());
-        payload.put("revision_id", rev.getId());
-        payload.put("revision_no", rev.getRevisionNo());
-        if (correction) {
-            payload.put("target_type", "STANDARD_REVISION");
-            payload.put("reason_code", rev.getReason());
-            if (rev.getCorrectsRevisionId() != null) {
-                revRepo.findById(rev.getCorrectsRevisionId())
-                        .ifPresent(orig -> payload.put("supersedes_version", orig.getRevisionNo()));
-            }
-            payload.put("corrected_at", rev.getApprovedAt());
-        }
-        payload.put("legal_entity_ref", factory == null ? null : factory.legalEntityCode());
-        payload.put("factory_ref", factory == null ? null : factory.code());
-        payload.put("pms_item_code", item == null ? null : item.code());
-        payload.put("gtin", item == null ? null : item.gtin());
-        payload.put("base_uom", series.getBaseUom());
-        payload.put("currency", series.getCurrency());
-        payload.put("effective_from", rev.getEffectiveFrom().toString());
-        payload.put("costing_basis", rev.getCostingBasis().name());
-        payload.put("elements", elementPayload);
-        payload.put("total_per_base_uom", rev.getTotalPerBaseUom());
-        payload.put("bom_version_ref", rev.getBomVersionId());
-        payload.put("routing_version_ref", rev.getRoutingVersionId());
-        payload.put("content_hash", rev.getContentHash());
-
-        outbox.publish(new OutboxMessage(
-                UUID.randomUUID(),
-                eventType,
-                1,
-                "STANDARD_COST_SERIES",
-                series.getId(),
-                rev.getRevisionNo(),
-                rev.getId(),
-                null,
-                json.writeValueAsString(payload)));
     }
 
     private void supersedeCurrentEffective(StandardCostRevision activating, UUID actor) {

@@ -154,9 +154,6 @@ class NotificationApiIT extends PostgresIT {
         mvc.perform(get("/api/v1/notifications").header("Authorization", mgrA2.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Total-Count", "0"));
-
-        // Confirm zero rows written to integ.outbox_event (remains dormant until Phase 6)
-        assertThat(jdbc.queryForObject("select count(*) from integ.outbox_event", Integer.class)).isZero();
     }
 
     @Test

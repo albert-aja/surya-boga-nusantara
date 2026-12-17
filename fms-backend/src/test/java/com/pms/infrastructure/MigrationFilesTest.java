@@ -38,8 +38,11 @@ class MigrationFilesTest {
     @Test
     void migrationsNeverReferenceSmsOrDropTables() throws IOException {
         Pattern forbidden = Pattern.compile("(?i)\\bsms\\b|core-backend|dblink|postgres_fdw|foreign\\s+server|drop\\s+table");
+        // Approved exception (food pivot spec 2026-12-17): V31 removes dispatch/integration tables. No other drops allowed.
+        Pattern forbiddenNoDrop = Pattern.compile("(?i)\\bsms\\b|core-backend|dblink|postgres_fdw|foreign\\s+server");
         for (Path f : migrations()) {
-            assertThat(forbidden.matcher(Files.readString(f)).find())
+            Pattern p = f.getFileName().toString().equals("V31__drop_dispatch_and_integration.sql") ? forbiddenNoDrop : forbidden;
+            assertThat(p.matcher(Files.readString(f)).find())
                     .as("forbidden reference in %s", f.getFileName()).isFalse();
         }
     }

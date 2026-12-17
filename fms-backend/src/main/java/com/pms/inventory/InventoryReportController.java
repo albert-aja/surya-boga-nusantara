@@ -35,22 +35,4 @@ class InventoryReportController {
             @RequestParam(required = false) String inventoryClass) {
         return service.inventoryCsv(factoryId, inventoryClass);
     }
-
-    @GetMapping("/dispatch")
-    @PreAuthorize("hasAuthority('REPORT_VIEW') and hasAuthority('SHIP_VIEW')")
-    DispatchReportResponse dispatch(
-            @RequestParam(required = false) UUID factoryId,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return service.dispatchReport(factoryId, from, to);
-    }
-
-    @GetMapping("/dispatch.csv")
-    @PreAuthorize("hasAuthority('REPORT_EXPORT') and hasAuthority('SHIP_VIEW')")
-    ResponseEntity<byte[]> dispatchCsv(
-            @RequestParam(required = false) UUID factoryId,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return service.dispatchCsv(factoryId, from, to);
-    }
 }

@@ -157,11 +157,6 @@ class ProductionCostApiIT extends PostgresIT {
         assertThatThrownBy(() -> jdbc.update("update cost.production_cost set total_amount = 1 where id = ?", prodId))
                 .isInstanceOf(DataAccessException.class);
 
-        Integer finEvents = jdbc.queryForObject(
-                "select count(*) from integ.outbox_event where aggregate_id = ? and event_type = 'pms.cost.production_finalized'",
-                Integer.class, woId);
-        assertThat(finEvents).isEqualTo(1);
-
         // 4. Variance endpoint requires COST_ANALYZE
         mvc.perform(get("/api/v1/cost/variances").header("Authorization", costViewer.bearer()))
                 .andExpect(status().isForbidden());
@@ -189,10 +184,5 @@ class ProductionCostApiIT extends PostgresIT {
         mvc.perform(get("/api/v1/cost/production/{id}", prodId).header("Authorization", admin.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUPERSEDED"));
-
-        Integer corrEvents = jdbc.queryForObject(
-                "select count(*) from integ.outbox_event where aggregate_id = ? and event_type = 'pms.cost.correction_published'",
-                Integer.class, woId);
-        assertThat(corrEvents).isEqualTo(1);
     }
 }

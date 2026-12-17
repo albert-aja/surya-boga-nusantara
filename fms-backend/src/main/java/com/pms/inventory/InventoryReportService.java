@@ -31,7 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
 class InventoryReportService {
 
     private static final String INV_VIEW = "INV_VIEW";
-    private static final String SHIP_VIEW = "SHIP_VIEW";
     private static final int MAX_HORIZON_DAYS = 366;
 
     private final NamedParameterJdbcTemplate named;
@@ -134,93 +133,6 @@ class InventoryReportService {
                         r.onHandBase(), r.reservedBase(), r.availableBase(), r.quarantinedBase(), r.expiredBase(), r.lotCount()))
                 .toList();
         return CsvExport.response("inventory-report.csv", headers, rows);
-    }
-
-    DispatchReportResponse dispatchReport(UUID factoryId, LocalDate from, LocalDate to) {
-        ScopeContext ctx = scope.current();
-        if (factoryId != null && !ctx.can(SHIP_VIEW, factoryId)) {
-            throw new NotFoundException("Factory not found");
-        }
-        ZoneId zone = factoryZone(factoryId);
-        LocalDate effectiveTo = to != null ? to : LocalDate.now(clock.withZone(zone));
-        LocalDate effectiveFrom = from != null ? from : effectiveTo.minusDays(30);
-        validateDateRange(effectiveFrom, effectiveTo);
-
-        Instant fromStart = effectiveFrom.atStartOfDay(zone).toInstant();
-        Instant toExclusive = effectiveTo.plusDays(1).atStartOfDay(zone).toInstant();
-
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("fromStart", Timestamp.from(fromStart))
-                .addValue("toExclusive", Timestamp.from(toExclusive));
-        List<String> where = new ArrayList<>();
-        where.add(scopeSql("s", SHIP_VIEW, params));
-        where.add("s.created_at >= :fromStart");
-        where.add("s.created_at < :toExclusive");
-        if (factoryId != null) {
-            where.add("s.factory_id = :factoryId");
-            params.addValue("factoryId", factoryId);
-        }
-        String whereClause = String.join(" and ", where);
-
-        List<DispatchBreakdownRow> breakdown = named.query("""
-                select s.transfer_type,
-                       s.status,
-                       count(distinct s.id) as shipment_count,
-                       coalesce(sum(sl.qty_base), 0) as dispatched_qty_base,
-                       coalesce(sum(sl.received_qty_base), 0) as received_qty_base
-                  from inv.shipment s
-                  left join inv.shipment_line sl on sl.shipment_id = s.id
-                 where """ + whereClause + """
-                 group by s.transfer_type, s.status
-                 order by s.transfer_type, s.status""",
-                params,
-                (rs, n) -> new DispatchBreakdownRow(
-                        rs.getString("transfer_type"),
-                        rs.getString("status"),
-                        rs.getInt("shipment_count"),
-                        rs.getBigDecimal("dispatched_qty_base"),
-                        rs.getBigDecimal("received_qty_base")));
-
-        Integer totalPallets = named.queryForObject("""
-                select count(distinct sp.id)
-                  from inv.shipment s
-                  left join inv.shipment_pallet sp on sp.shipment_id = s.id
-                 where """ + whereClause,
-                params, Integer.class);
-
-        int totalShipments = 0;
-        int dispatchedShipments = 0;
-        int closedShipments = 0;
-        BigDecimal totalDispatchedQty = BigDecimal.ZERO;
-        BigDecimal totalReceivedQty = BigDecimal.ZERO;
-        Set<String> shippedStatuses = Set.of("DISPATCHED", "RECEIVED_PARTIAL", "RECEIVED_FULL", "CLOSED");
-
-        for (DispatchBreakdownRow b : breakdown) {
-            totalShipments += b.shipmentCount();
-            if (shippedStatuses.contains(b.status())) {
-                dispatchedShipments += b.shipmentCount();
-                totalDispatchedQty = totalDispatchedQty.add(b.dispatchedQtyBase());
-            }
-            if ("CLOSED".equals(b.status())) {
-                closedShipments += b.shipmentCount();
-            }
-            totalReceivedQty = totalReceivedQty.add(b.receivedQtyBase());
-        }
-
-        return new DispatchReportResponse(
-                factoryId, effectiveFrom, effectiveTo,
-                totalShipments, dispatchedShipments, closedShipments,
-                totalPallets == null ? 0 : totalPallets,
-                totalDispatchedQty, totalReceivedQty, breakdown);
-    }
-
-    ResponseEntity<byte[]> dispatchCsv(UUID factoryId, LocalDate from, LocalDate to) {
-        DispatchReportResponse report = dispatchReport(factoryId, from, to);
-        List<String> headers = List.of("Transfer Type", "Status", "Shipment Count", "Dispatched Qty Base", "Received Qty Base");
-        List<List<Object>> rows = report.breakdown().stream()
-                .map(r -> List.<Object>of(r.transferType(), r.status(), r.shipmentCount(), r.dispatchedQtyBase(), r.receivedQtyBase()))
-                .toList();
-        return CsvExport.response("dispatch-report.csv", headers, rows);
     }
 
     private ZoneId factoryZone(UUID factoryId) {

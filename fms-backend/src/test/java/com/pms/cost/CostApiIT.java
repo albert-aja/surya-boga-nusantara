@@ -165,12 +165,6 @@ class CostApiIT extends PostgresIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("EFFECTIVE"));
 
-        // Outbox published standard_revision
-        Integer publishedCount = jdbc.queryForObject(
-                "select count(*) from integ.outbox_event where aggregate_id = ? and event_type = 'pms.cost.standard_revision.published'",
-                Integer.class, seriesId);
-        assertThat(publishedCount).isEqualTo(1);
-
         // 4. Correction revision supersedes rev 1 and publishes correction_published
         MvcResult corrRes = mvc.perform(post("/api/v1/cost/standards")
                         .header("Authorization", admin.bearer())
@@ -201,10 +195,5 @@ class CostApiIT extends PostgresIT {
         mvc.perform(get("/api/v1/cost/standards/{id}", revId).header("Authorization", admin.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUPERSEDED"));
-
-        Integer corrPublished = jdbc.queryForObject(
-                "select count(*) from integ.outbox_event where aggregate_id = ? and event_type = 'pms.cost.correction_published'",
-                Integer.class, seriesId);
-        assertThat(corrPublished).isEqualTo(1);
     }
 }

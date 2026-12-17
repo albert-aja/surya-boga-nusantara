@@ -13,7 +13,7 @@ CID="smoke-$(date +%s)"
 curl -fsSI -H "X-Correlation-Id: $CID" "$BASE_URL/actuator/health/readiness" | tr -d '\r' | grep -qi "^X-Correlation-Id: $CID$"
 
 echo "Checking CORS preflight for Idempotency-Key & X-Correlation-Id..."
-curl -fsSI -X OPTIONS "$BASE_URL/api/v1/shipments" \
+curl -fsSI -X OPTIONS "$BASE_URL/api/v1/items" \
   -H "Origin: $ORIGIN" \
   -H "Access-Control-Request-Method: POST" \
   -H "Access-Control-Request-Headers: authorization,content-type,idempotency-key,x-correlation-id" \

@@ -17,7 +17,7 @@ if ($readyJson.status -ne "UP") { throw "Readiness check returned $($readyJson.s
 if ($readyResp.Headers["X-Correlation-Id"] -ne $cid) { throw "Missing or mismatched X-Correlation-Id response header" }
 
 Write-Host "Checking CORS preflight for Idempotency-Key & X-Correlation-Id..."
-$preflight = Invoke-WebRequest -Method Options -Uri "$BaseUrl/api/v1/shipments" -Headers @{
+$preflight = Invoke-WebRequest -Method Options -Uri "$BaseUrl/api/v1/items" -Headers @{
     "Origin" = $WebOrigin
     "Access-Control-Request-Method" = "POST"
     "Access-Control-Request-Headers" = "authorization,content-type,idempotency-key,x-correlation-id"

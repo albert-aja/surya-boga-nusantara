@@ -4,13 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Operational readiness, outbox backlog, and scheduled job run DTOs. */
-record OutboxMetrics(
-        long pendingCount,
-        long failedCount,
-        long deadCount,
-        long sentCount) { }
-
+/** Operational readiness and scheduled job run DTOs. */
 record JobRunEntry(
         UUID id,
         String jobName,
@@ -28,6 +22,5 @@ record OpsHealthSummaryResponse(
         String flywayDescription,
         boolean storageWritable,
         String storagePath,
-        OutboxMetrics outbox,
         List<JobRunEntry> recentJobs,
         Instant checkedAt) { }

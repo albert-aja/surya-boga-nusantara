@@ -54,7 +54,6 @@ class SecurityConfig {
                         "/actuator/health",
                         "/actuator/health/liveness",
                         "/actuator/health/readiness",
-                        "/integration/v1/**",
                         "/v3/api-docs/**",
                         "/swagger-ui/**",
                         "/swagger-ui.html").permitAll()

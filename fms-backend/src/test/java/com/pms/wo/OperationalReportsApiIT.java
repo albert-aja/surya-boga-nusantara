@@ -168,10 +168,6 @@ class OperationalReportsApiIT extends PostgresIT {
                 .andExpect(jsonPath("$.failedInspections").value(1))
                 .andExpect(jsonPath("$.topDefects[0].code").value("DIM-OUT"));
 
-        mvc.perform(get("/api/v1/reports/dispatch").param("factoryId", fa.toString()).header("Authorization", viewerA.bearer()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalShipments").value(0));
-
         // Viewer lacks REPORT_EXPORT -> 403
         mvc.perform(get("/api/v1/reports/inventory.csv").param("factoryId", fa.toString()).header("Authorization", viewerA.bearer()))
                 .andExpect(status().isForbidden());
