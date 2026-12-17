@@ -9,7 +9,7 @@ class QcOwnershipTest {
     void onlyTheQcModuleMentionsQcTables() throws java.io.IOException {
         java.nio.file.Path root = java.nio.file.Path.of("src/main/java/com/pms");
         java.util.regex.Pattern tables = java.util.regex.Pattern.compile(
-                "\\bqc\\.(defect_code|inspection_plan|checklist_item|inspection|inspection_result|defect|attachment|ncr|rework_request|recall|recall_subject|recall_finding|recall_log)\\b");
+                "\\bqc\\.(defect_code|inspection_plan|checklist_item|inspection|inspection_result|defect|attachment|ncr|rework_request|recall|recall_subject|recall_finding|recall_log|inspection_check)\\b");
         try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.walk(root)) {
             java.util.List<String> offenders = files.filter(f -> f.toString().endsWith(".java"))
                     .filter(f -> !f.toString().replace('\\', '/').contains("/com/pms/qc/"))

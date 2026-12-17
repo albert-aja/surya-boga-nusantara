@@ -72,10 +72,12 @@ class InspectionService {
     private final AuditService audit;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final IntakeCheckGuard intakeGuard;
 
     InspectionService(JdbcTemplate jdbc, InspectionPlanService plans, ItemQuery items, LotQuery lots,
                       LotStatusService lotStatuses, FactoryDirectory factories, NumberingService numbering,
-                      ScopeGuard scope, AuditService audit, ApplicationEventPublisher events, Clock clock) {
+                      ScopeGuard scope, AuditService audit, ApplicationEventPublisher events, Clock clock,
+                      IntakeCheckGuard intakeGuard) {
         this.jdbc = jdbc;
         this.named = new NamedParameterJdbcTemplate(jdbc);
         this.plans = plans;
@@ -88,6 +90,7 @@ class InspectionService {
         this.audit = audit;
         this.events = events;
         this.clock = clock;
+        this.intakeGuard = intakeGuard;
     }
 
     @Transactional(readOnly = true)
@@ -401,6 +404,11 @@ class InspectionService {
         String outcome = QcValidation.validateOutcome(req.outcome(), hasCriticalFailure);
 
         String note = blankToNull(req.decisionNote());
+        boolean overrideAllowed = note != null && scope.current().can(OVERRIDE, h.factoryId());
+        if (!intakeGuard.canComplete(id, outcome, overrideAllowed)) {
+            throw new BusinessRuleException("BLOCKING_CHECK_FAILED",
+                    "An engine check on this inspection raised a blocking flag; fail the inspection, or release it with QC_OVERRIDE and a decisionNote");
+        }
         if ("CONDITIONAL".equals(outcome)) {
             if (!scope.current().can(OVERRIDE, h.factoryId())) {
                 throw new AccessDeniedException("Missing " + OVERRIDE + " for conditional QC release");

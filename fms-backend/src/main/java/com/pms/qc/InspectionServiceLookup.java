@@ -1,0 +1,28 @@
+package com.pms.qc;
+
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Adapter: reads the inspection header through {@link InspectionService}. */
+@Component
+class InspectionServiceLookup implements InspectionLookup {
+
+    private final InspectionService inspections;
+
+    InspectionServiceLookup(InspectionService inspections) {
+        this.inspections = inspections;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<InspectionRef> find(UUID inspectionId) {
+        try {
+            InspectionService.InspectionHeader h = inspections.loadHeader(inspectionId);
+            return Optional.of(new InspectionRef(h.id(), h.factoryId(), h.itemId(), h.lotId(), h.subjectId(), h.status()));
+        } catch (com.pms.platform.web.NotFoundException e) {
+            return Optional.empty();
+        }
+    }
+}
