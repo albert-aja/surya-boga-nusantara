@@ -3,7 +3,7 @@ create table engine.calculation_trace (
     id                 uuid primary key,
     factory_id         uuid not null,
     rule_code          text not null,
-    profile_id         uuid not null,
+    profile_id         uuid not null references engine.process_profile(id),
     profile_version    int not null,
     subject_type       text not null,
     subject_id         uuid not null,
@@ -30,3 +30,7 @@ $$;
 create trigger trg_calc_trace_append_only
     before update or delete on engine.calculation_trace
     for each row execute function engine.forbid_trace_mutation();
+
+create trigger trg_calc_trace_no_truncate
+    before truncate on engine.calculation_trace
+    for each statement execute function engine.forbid_trace_mutation();

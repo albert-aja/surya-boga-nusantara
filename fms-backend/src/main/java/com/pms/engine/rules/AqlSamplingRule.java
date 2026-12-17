@@ -26,6 +26,9 @@ public class AqlSamplingRule implements Rule<AqlInput> {
         }
         BigDecimal accept = RuleParams.number(params, "acceptMaxDefectPct");
         BigDecimal conditional = RuleParams.number(params, "conditionalMaxDefectPct");
+        if (accept.compareTo(conditional) > 0) {
+            throw new IllegalArgumentException("acceptMaxDefectPct must not exceed conditionalMaxDefectPct");
+        }
 
         BigDecimal defectPct = BigDecimal.valueOf(in.defectiveUnits()).multiply(BigDecimal.valueOf(100))
                 .divide(BigDecimal.valueOf(in.sampleSize()), 2, RoundingMode.HALF_UP);

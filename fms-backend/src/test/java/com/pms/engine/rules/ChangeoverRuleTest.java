@@ -68,4 +68,18 @@ class ChangeoverRuleTest {
         assertThatThrownBy(() -> rule.evaluate(new ChangeoverInput(Set.of("SOY"), null, false), params(List.of(), List.of())))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void missingIncompatibleParamIsRejectedNotTreatedAsSafe() {
+        assertThatThrownBy(() -> rule.evaluate(new ChangeoverInput(Set.of("PEANUT"), Set.of("WHEAT"), false),
+                Map.of("wetCleanRequiredTags", List.of("PEANUT"))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("incompatible");
+    }
+
+    @Test
+    void explicitEmptyIncompatibleListIsAllowed() {
+        RuleResult r = rule.evaluate(new ChangeoverInput(Set.of(), Set.of("SOY"), false),
+                Map.of("incompatible", List.of()));
+        assertThat(codes(r)).containsExactly("SEQUENCE_OPTIMAL");
+    }
 }

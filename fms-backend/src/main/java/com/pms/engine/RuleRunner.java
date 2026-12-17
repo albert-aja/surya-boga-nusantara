@@ -36,6 +36,9 @@ public class RuleRunner {
             throw new IllegalArgumentException("Rule " + rule.code() + " does not match profile rule "
                     + profile.getRuleCode());
         }
+        if (!profile.getFactoryId().equals(ctx.factoryId())) {
+            throw new IllegalArgumentException("Profile factory does not match the trace factory");
+        }
         RuleResult result = rule.evaluate(input, profile.getParams());
 
         CalculationTrace t = new CalculationTrace();

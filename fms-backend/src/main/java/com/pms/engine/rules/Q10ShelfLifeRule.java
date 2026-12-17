@@ -25,8 +25,18 @@ public class Q10ShelfLifeRule implements TimeSeriesRule<Q10Input> {
         double q10 = RuleParams.number(params, "q10").doubleValue();
         BigDecimal ref = RuleParams.number(params, "refTempC");
         BigDecimal low = RuleParams.number(params, "lowHours");
-        if (in.remainingHours() == null) throw new IllegalArgumentException("remainingHours is required");
+        if (q10 <= 0) throw new IllegalArgumentException("profile param 'q10' must be > 0");
+        if (low.signum() < 0) throw new IllegalArgumentException("profile param 'lowHours' must be >= 0");
+        if (in.remainingHours() == null || in.remainingHours().signum() < 0) {
+            throw new IllegalArgumentException("remainingHours is required and must be >= 0");
+        }
         List<TempReading> readings = in.readings() == null ? List.of() : in.readings();
+
+        for (TempReading r : readings) {
+            if (r == null || r.at() == null || r.tempC() == null) {
+                throw new IllegalArgumentException("every reading needs a time and a temperature");
+            }
+        }
 
         double consumed = 0;
         boolean warm = false;

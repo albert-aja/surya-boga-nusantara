@@ -73,4 +73,31 @@ class Q10ShelfLifeRuleTest {
         assertThat(r.metrics().get("remainingHours")).isEqualByComparingTo("100.00");
         assertThat(codes(r)).isEmpty();
     }
+
+    @Test
+    void nullReadingOrFieldsAreRejectedWithClearMessage() {
+        java.util.ArrayList<TempReading> withNull = new java.util.ArrayList<>(List.of(at(0, "4")));
+        withNull.add(null);
+        assertThatThrownBy(() -> rule.evaluate(new Q10Input(new BigDecimal("100"), withNull), params))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("reading");
+        assertThatThrownBy(() -> rule.evaluate(new Q10Input(new BigDecimal("100"),
+                List.of(new TempReading(null, new BigDecimal("4")), at(1, "4"))), params))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("reading");
+        assertThatThrownBy(() -> rule.evaluate(new Q10Input(new BigDecimal("100"),
+                List.of(new TempReading(T0, null), at(1, "4"))), params))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("reading");
+    }
+
+    @Test
+    void nonPositiveQ10AndNegativeHoursAreRejected() {
+        List<TempReading> two = List.of(at(0, "4"), at(10, "4"));
+        assertThatThrownBy(() -> rule.evaluate(new Q10Input(new BigDecimal("100"), two),
+                Map.of("q10", 0.0, "refTempC", 4.0, "lowHours", 24.0)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("q10");
+        assertThatThrownBy(() -> rule.evaluate(new Q10Input(new BigDecimal("-1"), two), params))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("remainingHours");
+        assertThatThrownBy(() -> rule.evaluate(new Q10Input(new BigDecimal("100"), two),
+                Map.of("q10", 2.0, "refTempC", 4.0, "lowHours", -1.0)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("lowHours");
+    }
 }

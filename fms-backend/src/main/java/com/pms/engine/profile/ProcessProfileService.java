@@ -14,7 +14,7 @@ public class ProcessProfileService implements ProfileLookup {
     private final ProcessProfileRepository repo;
     private final Clock clock;
 
-    ProcessProfileService(ProcessProfileRepository repo, Clock clock) {
+    public ProcessProfileService(ProcessProfileRepository repo, Clock clock) {
         this.repo = repo;
         this.clock = clock;
     }

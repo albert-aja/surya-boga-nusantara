@@ -22,7 +22,7 @@ public class ChangeoverRule implements Rule<ChangeoverInput> {
         if (in.previousTags() == null || in.nextTags() == null) {
             throw new IllegalArgumentException("previousTags and nextTags are required");
         }
-        List<?> incompatible = RuleParams.list(params, "incompatible");
+        List<?> incompatible = RuleParams.requiredList(params, "incompatible");
         List<?> wetCleanTags = RuleParams.list(params, "wetCleanRequiredTags");
 
         for (Object pairObj : incompatible) {

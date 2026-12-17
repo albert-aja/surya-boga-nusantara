@@ -72,4 +72,11 @@ class AqlSamplingRuleTest {
         assertThat(rule.evaluate(new AqlInput(50, 1), params).steps())
                 .anyMatch(s -> s.contains("defect% = defective / sample * 100"));
     }
+
+    @Test
+    void invertedLimitsAreRejected() {
+        assertThatThrownBy(() -> rule.evaluate(new AqlInput(50, 1),
+                Map.of("acceptMaxDefectPct", 4.0, "conditionalMaxDefectPct", 2.0)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("acceptMaxDefectPct");
+    }
 }
