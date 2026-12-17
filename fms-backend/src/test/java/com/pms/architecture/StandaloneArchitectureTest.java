@@ -113,6 +113,12 @@ class StandaloneArchitectureTest {
                     .should().onlyHaveDependentClassesThat().haveSimpleNameEndingWith("Service");
 
     @ArchTest
+    static final ArchRule complianceDoesNotTouchProcurementOrOrg =
+            noClasses().that().resideInAPackage("com.pms.compliance..")
+                    .should().dependOnClassesThat().resideInAnyPackage("com.pms.procurement..", "com.pms.org..", "com.pms.iam..")
+                    .because("compliance is reached from procurement through platform.compliance interfaces, never the reverse");
+
+    @ArchTest
     static final ArchRule bomUsesOnlyPublicItemApis =
             noClasses().that().resideInAPackage("com.pms.bom..")
                     .should().dependOnClassesThat().resideInAnyPackage("com.pms.org..", "com.pms.iam..", "com.pms.inventory..")

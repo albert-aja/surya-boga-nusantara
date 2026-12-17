@@ -14,6 +14,8 @@ import com.pms.platform.audit.AuditablePrincipal;
 import com.pms.platform.idempotency.Idempotency;
 import com.pms.platform.idempotency.IdempotencyService;
 import com.pms.platform.numbering.NumberingService;
+import com.pms.platform.compliance.ComplianceDecision;
+import com.pms.platform.compliance.ReceivingComplianceGate;
 import com.pms.platform.qc.IncomingQcGate;
 import com.pms.platform.scope.FactoryDirectory;
 import com.pms.platform.scope.LocationDirectory;
@@ -70,11 +72,13 @@ class GoodsReceiptService {
     private final Clock clock;
     private final ObjectProvider<IncomingQcGate> incomingQcGate;
     private final IdempotencyService idempotency;
+    private final ObjectProvider<ReceivingComplianceGate> complianceGate;
 
     GoodsReceiptService(GoodsReceiptRepository receipts, PurchaseOrderService orders, SupplierQuery suppliers, JdbcTemplate jdbc, ItemQuery items, UomService uoms,
                         ScopeCatalog catalog, LocationDirectory locations, FactoryDirectory factories, NumberingService numbering,
                         InventoryPostingService posting, ScopeGuard scope, AuditService audit, Clock clock,
-                        ObjectProvider<IncomingQcGate> incomingQcGate, IdempotencyService idempotency) {
+                        ObjectProvider<IncomingQcGate> incomingQcGate, IdempotencyService idempotency,
+                        ObjectProvider<ReceivingComplianceGate> complianceGate) {
         this.receipts = receipts;
         this.orders = orders;
         this.suppliers = suppliers;
@@ -91,6 +95,7 @@ class GoodsReceiptService {
         this.clock = clock;
         this.incomingQcGate = incomingQcGate;
         this.idempotency = idempotency;
+        this.complianceGate = complianceGate;
     }
 
     // ------------------------------------------------------------ queries
@@ -217,15 +222,28 @@ class GoodsReceiptService {
         Map<UUID, BigDecimal> receivedByPoLine = validate(g.getFactoryId(), g.getWarehouseId(), po, lines, true);
 
         IncomingQcGate qcGate = incomingQcGate.getIfAvailable();
+        ReceivingComplianceGate compliance = complianceGate.getIfAvailable();
+        java.time.LocalDate receiptDate = java.time.LocalDate.ofInstant(Instant.now(clock), java.time.ZoneOffset.UTC);
         List<Line> ordered = new ArrayList<>(lines);
         ordered.sort(postingOrder()); // global lock order over balance keys, as in adjustments
         for (Line l : ordered) {
             try {
                 ItemInfo item = items.find(l.itemId()).orElseThrow(() -> new BusinessRuleException("Item not found"));
                 boolean needsQc = item.lotTracked() && qcGate != null && qcGate.requiresIncomingQc(item.id(), item.categoryId());
-                PostingResult pr = posting.post(command(g.getFactoryId(), g.getWarehouseId(), id, l, needsQc ? "QUARANTINE" : "AVAILABLE"));
+                ComplianceDecision cd = compliance == null ? ComplianceDecision.ok()
+                        : compliance.check(g.getFactoryId(), l.itemId(), g.getSupplierId(), l.id(), receiptDate);
+                if (cd.blocked() && (l.lotNo() == null || l.lotNo().isBlank())) {
+                    throw new BusinessRuleException("HALAL_BLOCK_NEEDS_LOT",
+                            "Compliance check failed (" + String.join(",", cd.flagCodes()) + "); receive this line with a lot number so it can be held");
+                }
+                PostingResult pr = posting.post(command(g.getFactoryId(), g.getWarehouseId(), id, l,
+                        needsQc || cd.blocked() ? "QUARANTINE" : "AVAILABLE"));
                 String qcStatus = needsQc ? "PENDING" : "NOT_REQUIRED";
-                jdbc.update("update proc.goods_receipt_line set lot_id = ?, qc_status = ? where id = ?", pr.lotId(), qcStatus, l.id());
+                jdbc.update("update proc.goods_receipt_line set lot_id = ?, qc_status = ?, compliance_flags = ? where id = ?",
+                        pr.lotId(), qcStatus, cd.flagCodes().isEmpty() ? null : String.join(",", cd.flagCodes()), l.id());
+                if (cd.blocked() && pr.lotId() != null) {
+                    compliance.openHold(g.getFactoryId(), pr.lotId(), l.id(), cd);
+                }
                 if (needsQc && pr.lotId() != null) {
                     qcGate.openIncomingInspection(g.getFactoryId(), l.id(), l.itemId(), pr.lotId(), l.lotNo(), l.qty(), l.uom());
                 }

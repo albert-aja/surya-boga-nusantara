@@ -22,7 +22,7 @@ public class RuleRunner {
     private final Clock clock;
     private final JsonMapper json;
 
-    RuleRunner(ProfileLookup profiles, CalculationTraceRepository traces, Clock clock, JsonMapper json) {
+    public RuleRunner(ProfileLookup profiles, CalculationTraceRepository traces, Clock clock, JsonMapper json) {
         this.profiles = profiles;
         this.traces = traces;
         this.clock = clock;

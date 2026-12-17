@@ -1,0 +1,33 @@
+package com.pms.compliance;
+
+import com.pms.platform.compliance.ComplianceDecision;
+import com.pms.platform.compliance.LotReleaseBlocker;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Halal holds on lots. While a hold is OPEN, inventory refuses to release the lot. */
+@Service
+class LotHoldService implements LotReleaseBlocker {
+
+    private final LotHoldStore store;
+
+    LotHoldService(LotHoldStore store) {
+        this.store = store;
+    }
+
+    @Transactional
+    void open(UUID factoryId, UUID lotId, UUID receiptLineId, ComplianceDecision decision) {
+        if (store.findByLot(lotId).isPresent()) return;
+        store.insert(new LotHold(UUID.randomUUID(), factoryId, lotId, receiptLineId,
+                String.join(",", decision.flagCodes()), decision.traceId(), "OPEN", null, null, null));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<String> blockReason(UUID lotId) {
+        return store.findByLot(lotId).filter(h -> "OPEN".equals(h.status()))
+                .map(h -> "Lot is on Halal compliance hold (" + h.flagCodes() + "); a Halal override is required");
+    }
+}
