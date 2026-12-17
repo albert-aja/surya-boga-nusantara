@@ -36,7 +36,11 @@ class StepReadingServiceUnitTest {
     static class MemStore implements StepReadingStore {
         final List<StepReadingStore.WeightRow> weights = new ArrayList<>();
         final List<StepReadingStore.StepCheck> checks = new ArrayList<>();
-        public void insertWeight(UUID woId, int seq, Instant at, BigDecimal kg, UUID by) { weights.add(new WeightRow(at, kg)); }
+        public UUID insertWeight(UUID woId, int seq, Instant at, BigDecimal kg, UUID by) {
+            UUID id = UUID.randomUUID();
+            weights.add(new WeightRow(id, at, kg));
+            return id;
+        }
         public List<WeightRow> weights(UUID woId, int seq) { return weights; }
         public void insertCheck(StepCheck c) { checks.add(c); }
         public List<StepCheck> checks(UUID woId, int seq) { return checks; }
@@ -104,7 +108,7 @@ class StepReadingServiceUnitTest {
         assertThat(traces).hasSize(1);
         assertThat(traces.get(0).getSubjectType()).isEqualTo("WO_OPERATION");
         assertThat(c.traceId()).isEqualTo(traces.get(0).getId());
-        assertThat(store.checks).containsExactly(c);
+        assertThat(store.checks).extracting(StepReadingStore.StepCheck::id).containsExactly(c.id());
     }
 
     @Test
@@ -121,5 +125,35 @@ class StepReadingServiceUnitTest {
         repo.rows.clear();
         assertThatThrownBy(() -> service.runMoistureCheck(WO, 10, T0)).isInstanceOf(BusinessRuleException.class)
                 .extracting("code").isEqualTo("PROFILE_MISSING");
+    }
+
+    @Test
+    void moistureCheckAlsoNeedsAnInProgressWorkOrder() {
+        w(0, "10.000");
+        status = "COMPLETED";
+        assertThatThrownBy(() -> service.runMoistureCheck(WO, 10, T0)).isInstanceOf(ConflictException.class);
+        assertThat(store.checks).isEmpty();
+        assertThat(traces).isEmpty();
+    }
+
+    @Test
+    void readingFromTheFutureIsRejected() {
+        assertThatThrownBy(() -> service.addWeight(WO, 10, new BigDecimal("10.000"), Instant.now(CLOCK).plusSeconds(3600), USER))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("READING_IN_FUTURE");
+        service.addWeight(WO, 10, new BigDecimal("10.000"), Instant.now(CLOCK).plusSeconds(60), USER); // small clock drift is fine
+    }
+
+    @Test
+    void checkResultCarriesTheNumbersNotOnlyFlags() {
+        w(0, "10.000");
+        w(120, "9.000");
+        StepReadingStore.StepCheck c = service.runMoistureCheck(WO, 10, T0.plusSeconds(7300));
+        assertThat(c.metrics()).containsKeys("lossPct", "ratePctPerHour", "projectedMinutesToTarget");
+        assertThat(new BigDecimal(String.valueOf(c.metrics().get("lossPct")))).isEqualByComparingTo("10.00");
+    }
+
+    @Test
+    void addedReadingReturnsItsId() {
+        assertThat(service.addWeight(WO, 10, new BigDecimal("10.000"), T0, USER).id()).isNotNull();
     }
 }

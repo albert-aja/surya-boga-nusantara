@@ -17,6 +17,7 @@ import java.util.Map;
 public class MoistureCurveRule implements TimeSeriesRule<MoistureInput> {
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final BigDecimal NANOS_PER_HOUR = new BigDecimal("3600000000000");
 
     @Override
     public String code() {
@@ -58,13 +59,15 @@ public class MoistureCurveRule implements TimeSeriesRule<MoistureInput> {
         BigDecimal rate = null;
         if (pts.size() >= 2) {
             WeightPoint prev = pts.get(pts.size() - 2);
-            BigDecimal hours = BigDecimal.valueOf(Duration.between(prev.at(), last.at()).toSeconds())
-                    .divide(BigDecimal.valueOf(3600), 10, RoundingMode.HALF_UP);
-            rate = prev.weightKg().subtract(last.weightKg()).multiply(HUNDRED)
-                    .divide(w0, 10, RoundingMode.HALF_UP).divide(hours, 2, RoundingMode.HALF_UP);
-            metrics.put("ratePctPerHour", rate);
-            steps.add("last interval rate = " + rate + " %/h (max " + maxRate + ")");
-            if (rate.compareTo(maxRate) > 0) flags.add(new Flag("CASE_HARDENING_RISK", Severity.WARN));
+            BigDecimal hours = new BigDecimal(Duration.between(prev.at(), last.at()).toNanos())
+                    .divide(NANOS_PER_HOUR, 20, RoundingMode.HALF_UP);
+            if (hours.signum() > 0) {
+                rate = prev.weightKg().subtract(last.weightKg()).multiply(HUNDRED)
+                        .divide(w0, 10, RoundingMode.HALF_UP).divide(hours, 2, RoundingMode.HALF_UP);
+                metrics.put("ratePctPerHour", rate);
+                steps.add("last interval rate = " + rate + " %/h (max " + maxRate + ")");
+                if (rate.compareTo(maxRate) > 0) flags.add(new Flag("CASE_HARDENING_RISK", Severity.WARN));
+            }
         }
         BigDecimal overAt = target.add(margin);
         if (loss.compareTo(overAt) > 0) {

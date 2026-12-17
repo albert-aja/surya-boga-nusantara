@@ -99,4 +99,15 @@ class MoistureCurveRuleTest {
         assertThatThrownBy(() -> rule.evaluate(in, Map.of("targetLossPct", 12, "overDryMarginPct", 3)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxRatePctPerHour");
     }
+
+    @Test
+    void readingsLessThanASecondApartDoNotBlowUp() {
+        WeightPoint a = new WeightPoint(T0, new BigDecimal("10.000"));
+        WeightPoint b = new WeightPoint(T0.plusMillis(200), new BigDecimal("9.990"));
+        RuleResult r = rule.evaluate(new MoistureInput(List.of(a, b)), params);
+        assertThat(r.metrics()).containsKey("ratePctPerHour");
+        assertThat(codes(r)).contains("CASE_HARDENING_RISK");
+        WeightPoint c = new WeightPoint(T0.plusNanos(1), new BigDecimal("9.999"));
+        assertThat(rule.evaluate(new MoistureInput(List.of(a, c)), params).metrics()).containsKey("lossPct");
+    }
 }

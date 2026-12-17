@@ -34,6 +34,8 @@ class StepReadingService {
     private final RuleRunner runner;
     private final JsonMapper json;
     private final Clock clock;
+    private static final java.time.Duration MAX_CLOCK_DRIFT = java.time.Duration.ofMinutes(5);
+
     private final MoistureCurveRule rule = new MoistureCurveRule();
 
     StepReadingService(WorkOrderLookup lookup, StepReadingStore store, ProcessProfileService profiles,
@@ -52,6 +54,9 @@ class StepReadingService {
         if (!"IN_PROGRESS".equals(wo.status())) {
             throw new ConflictException("Readings can only be recorded while the work order is IN_PROGRESS");
         }
+        if (at.isAfter(Instant.now(clock).plus(MAX_CLOCK_DRIFT))) {
+            throw new BusinessRuleException("READING_IN_FUTURE", "The reading time is in the future; check the device clock");
+        }
         List<StepReadingStore.WeightRow> existing = store.weights(woId, seq);
         if (!existing.isEmpty()) {
             StepReadingStore.WeightRow last = existing.get(existing.size() - 1);
@@ -62,13 +67,16 @@ class StepReadingService {
                 throw new BusinessRuleException("WEIGHT_RISES", "Weight must not rise above the first reading (" + existing.get(0).kg() + " kg)");
             }
         }
-        store.insertWeight(woId, seq, at, kg, by);
-        return new StepReadingStore.WeightRow(at, kg);
+        UUID id = store.insertWeight(woId, seq, at, kg, by);
+        return new StepReadingStore.WeightRow(id, at, kg);
     }
 
     @Transactional
     StepReadingStore.StepCheck runMoistureCheck(UUID woId, int seq, Instant deviceTime) {
         WorkOrderRef wo = require(woId, seq);
+        if (!"IN_PROGRESS".equals(wo.status())) {
+            throw new ConflictException("Checks can only be run while the work order is IN_PROGRESS");
+        }
         List<StepReadingStore.WeightRow> rows = store.weights(woId, seq);
         if (rows.isEmpty()) {
             throw new BusinessRuleException("NO_READINGS", "Record at least one weight reading first");
@@ -93,9 +101,11 @@ class StepReadingService {
         List<String> codes = new ArrayList<>();
         for (Map<String, Object> f : flags) codes.add(String.valueOf(f.get("code")));
         StepReadingStore.StepCheck check = new StepReadingStore.StepCheck(UUID.randomUUID(), woId, seq, rule.code(),
-                trace.getId(), String.join(",", codes));
+                trace.getId(), String.join(",", codes), null);
         store.insertCheck(check);
-        return check;
+        @SuppressWarnings("unchecked")
+        Map<String, Object> metrics = json.readValue(trace.getMetricsJson(), Map.class);
+        return new StepReadingStore.StepCheck(check.id(), woId, seq, check.ruleCode(), check.traceId(), check.flagCodes(), metrics);
     }
 
     @Transactional(readOnly = true)

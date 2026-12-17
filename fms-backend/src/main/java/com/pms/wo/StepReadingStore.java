@@ -8,11 +8,14 @@ import java.util.UUID;
 /** Storage port for weight readings and engine step checks (append-only). */
 interface StepReadingStore {
 
-    record WeightRow(Instant at, BigDecimal kg) { }
+    record WeightRow(UUID id, Instant at, BigDecimal kg) { }
 
-    record StepCheck(UUID id, UUID woId, int seq, String ruleCode, UUID traceId, String flagCodes) { }
+    /** {@code metrics} are only filled on the result of a run (they live in the trace); stored rows carry null. */
+    record StepCheck(UUID id, UUID woId, int seq, String ruleCode, UUID traceId, String flagCodes,
+                     java.util.Map<String, Object> metrics) { }
 
-    void insertWeight(UUID woId, int seq, Instant at, BigDecimal kg, UUID by);
+    /** Returns the id of the stored reading. */
+    UUID insertWeight(UUID woId, int seq, Instant at, BigDecimal kg, UUID by);
 
     /** Readings of one operation, oldest first. */
     List<WeightRow> weights(UUID woId, int seq);

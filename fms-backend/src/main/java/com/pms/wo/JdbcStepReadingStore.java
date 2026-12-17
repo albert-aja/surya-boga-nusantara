@@ -18,15 +18,17 @@ class JdbcStepReadingStore implements StepReadingStore {
     }
 
     @Override
-    public void insertWeight(UUID woId, int seq, Instant at, BigDecimal kg, UUID by) {
+    public UUID insertWeight(UUID woId, int seq, Instant at, BigDecimal kg, UUID by) {
+        UUID id = UUID.randomUUID();
         jdbc.update("insert into wo.wo_weight_reading(id, wo_id, operation_seq, measured_at, weight_kg, recorded_by) values (?, ?, ?, ?, ?, ?)",
-                UUID.randomUUID(), woId, seq, Timestamp.from(at), kg, by);
+                id, woId, seq, Timestamp.from(at), kg, by);
+        return id;
     }
 
     @Override
     public List<WeightRow> weights(UUID woId, int seq) {
-        return jdbc.query("select measured_at, weight_kg from wo.wo_weight_reading where wo_id = ? and operation_seq = ? order by measured_at",
-                (rs, n) -> new WeightRow(rs.getTimestamp("measured_at").toInstant(), rs.getBigDecimal("weight_kg")), woId, seq);
+        return jdbc.query("select id, measured_at, weight_kg from wo.wo_weight_reading where wo_id = ? and operation_seq = ? order by measured_at",
+                (rs, n) -> new WeightRow(rs.getObject("id", UUID.class), rs.getTimestamp("measured_at").toInstant(), rs.getBigDecimal("weight_kg")), woId, seq);
     }
 
     @Override
@@ -40,6 +42,6 @@ class JdbcStepReadingStore implements StepReadingStore {
         return jdbc.query("select id, wo_id, operation_seq, rule_code, trace_id, flag_codes from wo.wo_step_check "
                 + "where wo_id = ? and operation_seq = ? order by created_at", (rs, n) -> new StepCheck(
                 rs.getObject("id", UUID.class), rs.getObject("wo_id", UUID.class), rs.getInt("operation_seq"),
-                rs.getString("rule_code"), rs.getObject("trace_id", UUID.class), rs.getString("flag_codes")), woId, seq);
+                rs.getString("rule_code"), rs.getObject("trace_id", UUID.class), rs.getString("flag_codes"), null), woId, seq);
     }
 }

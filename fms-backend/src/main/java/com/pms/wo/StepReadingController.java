@@ -42,9 +42,11 @@ class StepReadingController {
                                              @RequestHeader("Idempotency-Key") UUID key,
                                              @Valid @RequestBody WeightRequest req) {
         requireScope(id, "WO_EXECUTE");
-        return idempotency.execute("wo.weight.add", key, req, 201, "wo_weight_reading", WeightResponse::woId, WeightResponse.class, () -> {
+        return idempotency.execute("wo.weight.add", key,
+                java.util.Map.of("woId", id, "seq", seq, "weightKg", req.weightKg(), "measuredAt", req.measuredAt()),
+                201, "wo_weight_reading", WeightResponse::readingId, WeightResponse.class, () -> {
             StepReadingStore.WeightRow r = service.addWeight(id, seq, req.weightKg(), req.measuredAt(), currentStaff());
-            return new WeightResponse(id, seq, r.at(), r.kg());
+            return new WeightResponse(r.id(), id, seq, r.at(), r.kg());
         });
     }
 
