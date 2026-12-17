@@ -14,6 +14,9 @@ public interface ProcessProfileRepository {
     /** ACTIVE profiles effective on {@code onDate} for the rule, either for this item or factory-wide (item null). */
     List<ProcessProfile> findActive(UUID factoryId, String ruleCode, UUID itemId, LocalDate onDate);
 
+    /** All profiles of a factory, newest first; {@code ruleCode} may be null for every rule. */
+    List<ProcessProfile> list(UUID factoryId, String ruleCode);
+
     void insert(ProcessProfile profile);
 
     void updateStatus(UUID id, ProfileStatus status);

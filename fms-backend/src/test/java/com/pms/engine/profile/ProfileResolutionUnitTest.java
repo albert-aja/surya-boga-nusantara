@@ -29,6 +29,7 @@ class ProfileResolutionUnitTest {
             return rows.stream().filter(p -> p.getFactoryId().equals(f) && p.getRuleCode().equals(r) && Objects.equals(p.getItemId(), i))
                     .mapToInt(ProcessProfile::getVersion).max().orElse(0);
         }
+        public List<ProcessProfile> list(UUID f, String r) { return rows; }
         public void insert(ProcessProfile p) { rows.add(p); }
         public void updateStatus(UUID id, ProfileStatus s) { findById(id).orElseThrow().setStatus(s); }
         public List<ProcessProfile> findActive(UUID f, String r, UUID i, LocalDate on) {

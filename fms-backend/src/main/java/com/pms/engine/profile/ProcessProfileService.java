@@ -76,6 +76,24 @@ public class ProcessProfileService implements ProfileLookup {
         repo.updateStatus(id, ProfileStatus.ACTIVE);
     }
 
+    /** Called by the approval handler. Activates a DRAFT; an already ACTIVE profile is left alone (idempotent). */
+    @Transactional
+    void completeActivation(UUID id) {
+        ProcessProfile p = repo.findById(id).orElseThrow(() -> new IllegalArgumentException("Profile not found: " + id));
+        if (p.getStatus() == ProfileStatus.ACTIVE) return;
+        activate(id);
+    }
+
+    @Transactional(readOnly = true)
+    public ProcessProfile find(UUID id) {
+        return repo.findById(id).orElseThrow(() -> new IllegalArgumentException("Profile not found: " + id));
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<ProcessProfile> list(UUID factoryId, String ruleCode) {
+        return repo.list(factoryId, ruleCode);
+    }
+
     @Transactional
     public void retire(UUID id) {
         ProcessProfile p = repo.findById(id).orElseThrow(() -> new IllegalArgumentException("Profile not found: " + id));

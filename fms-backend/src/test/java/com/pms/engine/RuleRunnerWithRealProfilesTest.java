@@ -39,6 +39,7 @@ class RuleRunnerWithRealProfilesTest {
                     .mapToInt(ProcessProfile::getVersion).max().orElse(0);
         }
         public List<ProcessProfile> findActive(UUID f, String r, UUID i, LocalDate on) { return List.of(); }
+        public List<ProcessProfile> list(UUID f, String r) { return rows; }
         public void insert(ProcessProfile p) { rows.add(p); }
         public void updateStatus(UUID id, ProfileStatus s) { findById(id).orElseThrow().setStatus(s); }
     };

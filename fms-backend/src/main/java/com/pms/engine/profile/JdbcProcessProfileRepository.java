@@ -40,6 +40,15 @@ class JdbcProcessProfileRepository implements ProcessProfileRepository {
                 factoryId, ruleCode, Date.valueOf(onDate), itemId);
     }
 
+    @Override
+    public List<ProcessProfile> list(UUID factoryId, String ruleCode) {
+        return jdbc.query("""
+                select id, factory_id, rule_code, item_id, version, effective_from, status, params::text as params
+                  from engine.process_profile
+                 where factory_id = ? and (?::text is null or rule_code = ?)
+                 order by rule_code, version desc""", this::map, factoryId, ruleCode, ruleCode);
+    }
+
     private ProcessProfile map(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         {
             ProcessProfile p = new ProcessProfile();

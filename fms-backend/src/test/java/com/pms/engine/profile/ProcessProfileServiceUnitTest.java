@@ -37,6 +37,7 @@ class ProcessProfileServiceUnitTest {
                     && p.getStatus() == ProfileStatus.ACTIVE && !p.getEffectiveFrom().isAfter(on)
                     && (p.getItemId() == null || p.getItemId().equals(i))).toList();
         }
+        @Override public List<ProcessProfile> list(UUID f, String r) { return rows; }
         @Override public void insert(ProcessProfile p) { rows.add(p); }
         @Override public void updateStatus(UUID id, ProfileStatus status) {
             findById(id).orElseThrow().setStatus(status);
