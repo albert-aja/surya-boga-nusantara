@@ -178,6 +178,11 @@ class InspectionService {
 
     /** Called by procurement goods-receipt posting inside the posting transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
+    boolean hasOpenInspectionForLot(UUID lotId) {
+        Integer n = jdbc.queryForObject("select count(*) from qc.inspection where lot_id = ? and status = 'OPEN'", Integer.class, lotId);
+        return n != null && n > 0;
+    }
+
     UUID createSystemIncomingInspection(UUID factoryId, UUID receiptLineId, UUID itemId, UUID lotId,
                                         String lotNo, BigDecimal qty, String uom) {
         ItemInfo item = items.find(itemId).orElseThrow(() -> new BusinessRuleException("Item not found"));

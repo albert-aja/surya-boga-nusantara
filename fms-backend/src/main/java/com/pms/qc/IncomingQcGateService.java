@@ -26,6 +26,12 @@ class IncomingQcGateService implements IncomingQcGate {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public boolean hasOpenIncomingInspection(UUID lotId) {
+        return inspections.hasOpenInspectionForLot(lotId);
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID openIncomingInspection(UUID factoryId, UUID receiptLineId, UUID itemId, UUID lotId,
                                        String lotNo, BigDecimal qty, String uom) {

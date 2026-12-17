@@ -1,6 +1,9 @@
 package com.pms.compliance;
 
 import com.pms.platform.audit.AuditService;
+import com.pms.platform.audit.AuditablePrincipal;
+import com.pms.platform.idempotency.IdempotencyService;
+import com.pms.platform.web.NotFoundException;
 import com.pms.platform.scope.ScopeGuard;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -14,6 +17,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,11 +32,16 @@ class ComplianceController {
     private final HalalCertificateService service;
     private final ScopeGuard scope;
     private final AuditService audit;
+    private final LotHoldOverrideService overrides;
+    private final IdempotencyService idempotency;
 
-    ComplianceController(HalalCertificateService service, ScopeGuard scope, AuditService audit) {
+    ComplianceController(HalalCertificateService service, ScopeGuard scope, AuditService audit,
+                         LotHoldOverrideService overrides, IdempotencyService idempotency) {
         this.service = service;
         this.scope = scope;
         this.audit = audit;
+        this.overrides = overrides;
+        this.idempotency = idempotency;
     }
 
     @GetMapping("/halal-certificates")
@@ -71,6 +82,30 @@ class ComplianceController {
         ItemFlagResponse res = new ItemFlagResponse(itemId, req.halalRequired());
         audit.record("ITEM_HALAL_FLAG_SET", "item_compliance", itemId, null, null, res);
         return res;
+    }
+
+    @GetMapping("/lot-holds")
+    @PreAuthorize("hasAuthority('HALAL_VIEW')")
+    List<LotHoldResponse> holds(@RequestParam UUID factoryId, @RequestParam(required = false) String status) {
+        if (!scope.can("HALAL_VIEW", factoryId)) throw new NotFoundException("Factory not found");
+        return overrides.list(factoryId, status).stream().map(LotHoldResponse::of).toList();
+    }
+
+    @PostMapping("/lot-holds/{lotId}/override")
+    @PreAuthorize("hasAuthority('HALAL_OVERRIDE')")
+    ResponseEntity<LotHoldResponse> override(@PathVariable UUID lotId, @RequestHeader("Idempotency-Key") UUID key,
+                                             @Valid @RequestBody OverrideRequest req) {
+        return idempotency.execute("halal.override", key, req, 200, "lot_hold", LotHoldResponse::id, LotHoldResponse.class, () -> {
+            LotHoldResponse res = LotHoldResponse.of(overrides.override(lotId, currentStaff(), req.reason()));
+            audit.record("HALAL_HOLD_OVERRIDDEN", "lot_hold", res.id(), res.factoryId(), null, res);
+            return res;
+        });
+    }
+
+    private static UUID currentStaff() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof AuditablePrincipal p) return p.auditId();
+        throw new AccessDeniedException("Not authenticated");
     }
 
     private void requireOrgWide() {

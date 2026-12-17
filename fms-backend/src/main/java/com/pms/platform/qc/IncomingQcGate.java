@@ -8,5 +8,8 @@ public interface IncomingQcGate {
 
     boolean requiresIncomingQc(UUID itemId, UUID categoryId);
 
+    /** True while the lot has an OPEN incoming inspection (so it must stay quarantined until QC decides). */
+    boolean hasOpenIncomingInspection(UUID lotId);
+
     UUID openIncomingInspection(UUID factoryId, UUID receiptLineId, UUID itemId, UUID lotId, String lotNo, BigDecimal qty, String uom);
 }

@@ -18,3 +18,13 @@ record CertResponse(UUID id, UUID supplierId, UUID itemId, String certNo, String
 record ItemFlagRequest(boolean halalRequired) { }
 
 record ItemFlagResponse(UUID itemId, boolean halalRequired) { }
+
+record OverrideRequest(@NotBlank String reason) { }
+
+record LotHoldResponse(UUID id, UUID factoryId, UUID lotId, String flagCodes, String status, String overrideReason,
+                       UUID overriddenBy, java.time.Instant overriddenAt) {
+    static LotHoldResponse of(LotHold h) {
+        return new LotHoldResponse(h.id(), h.factoryId(), h.lotId(), h.flagCodes(), h.status(), h.overrideReason(),
+                h.overriddenBy(), h.overriddenAt());
+    }
+}

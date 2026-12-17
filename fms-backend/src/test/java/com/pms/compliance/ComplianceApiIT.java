@@ -54,4 +54,17 @@ class ComplianceApiIT extends PostgresIT {
                         .contentType(MediaType.APPLICATION_JSON).content(body("C-X")))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void overrideNeedsHalalOverrideAndAReason() throws Exception {
+        UUID lot = UUID.randomUUID();
+        mvc.perform(post("/api/v1/compliance/lot-holds/{lot}/override", lot).header("Authorization", viewer.bearer())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"long enough reason\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/compliance/lot-holds/{lot}/override", lot).header("Authorization", admin.bearer())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"short\"}"))
+                .andExpect(status().isUnprocessableEntity());
+    }
 }
