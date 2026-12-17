@@ -80,13 +80,6 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Shipping",
-    items: [
-      { path: "/shipping/shipments", label: "Shipments", permission: "SHIP_VIEW", enabled: true },
-      { path: "/shipping/parties", label: "Ship-to parties", permission: "SHIP_VIEW", enabled: true },
-    ],
-  },
-  {
     label: "Costing",
     items: [
       { path: "/costing/standards", label: "Standard costs", permission: "COST_VIEW", enabled: true },
@@ -106,7 +99,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { path: "/admin/factories", label: "Factories", permission: "ORG_VIEW", enabled: true },
       { path: "/admin/staff", label: "Staff", permission: "STAFF_VIEW", orgWide: true, enabled: true },
       { path: "/admin/roles", label: "Roles & scopes", permission: "STAFF_VIEW", orgWide: true, enabled: true },
-      { path: "/admin/integration", label: "Integration", permission: "INTEG_VIEW", orgWide: true, enabled: true },
       { path: "/admin/ops", label: "System health", permission: "OPS_VIEW", orgWide: true, enabled: true },
     ],
   },

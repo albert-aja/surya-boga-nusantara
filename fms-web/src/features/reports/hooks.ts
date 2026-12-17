@@ -9,14 +9,6 @@ export function useInventoryReport(factoryId?: string, inventoryClass?: string, 
   });
 }
 
-export function useDispatchReport(factoryId?: string, from?: string, to?: string, enabled = true) {
-  return useQuery({
-    queryKey: ["report-dispatch", factoryId, from, to],
-    queryFn: () => reportsApi.dispatch({ factoryId, from, to }),
-    enabled,
-  });
-}
-
 export function useProductionReport(factoryId?: string, from?: string, to?: string, enabled = true) {
   return useQuery({
     queryKey: ["report-production", factoryId, from, to],

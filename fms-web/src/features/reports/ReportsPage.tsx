@@ -9,14 +9,13 @@ import { orgApi } from "../org/api";
 import { reportsApi } from "./api";
 import {
   useCostVarianceReport,
-  useDispatchReport,
   useInventoryReport,
   useOeeReport,
   useProductionReport,
   useQualityReport,
 } from "./hooks";
 
-type TabId = "inventory" | "production" | "oee" | "quality" | "dispatch" | "cost";
+type TabId = "inventory" | "production" | "oee" | "quality" | "cost";
 
 const isoDateOffset = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
 
@@ -41,7 +40,6 @@ export default function ReportsPage() {
     { id: "production", label: "Production & WIP", enabled: hasPermission("WO_VIEW") },
     { id: "oee", label: "OEE-lite", enabled: hasPermission("WO_VIEW") },
     { id: "quality", label: "Quality", enabled: hasPermission("QC_VIEW") },
-    { id: "dispatch", label: "Dispatch", enabled: hasPermission("SHIP_VIEW") },
     { id: "cost", label: "Cost variance", enabled: hasPermission("COST_ANALYZE") },
   ];
   const visibleTabs = tabs.filter((t) => t.enabled);
@@ -64,7 +62,6 @@ export default function ReportsPage() {
   const prodQ = useProductionReport(factoryFilter, from || undefined, to || undefined, activeTab === "production");
   const oeeQ = useOeeReport(factoryFilter, from || undefined, to || undefined, activeTab === "oee");
   const qcQ = useQualityReport(factoryFilter, from || undefined, to || undefined, activeTab === "quality");
-  const shipQ = useDispatchReport(factoryFilter, from || undefined, to || undefined, activeTab === "dispatch");
   const costQ = useCostVarianceReport(factoryFilter, activeTab === "cost");
 
   const handleExport = async () => {
@@ -100,13 +97,6 @@ export default function ReportsPage() {
             "quality-report.csv",
           );
           break;
-        case "dispatch":
-          await reportsApi.downloadCsv(
-            "/api/v1/reports/dispatch.csv",
-            { factoryId: factoryFilter, from: from || undefined, to: to || undefined },
-            "dispatch-report.csv",
-          );
-          break;
         case "cost":
           await reportsApi.downloadCsv(
             "/api/v1/reports/cost-variance.csv",
@@ -124,7 +114,7 @@ export default function ReportsPage() {
     return (
       <Box>
         <Typography variant="h5" sx={{ mb: 2 }}>Operational reports</Typography>
-        <Alert severity="info">You have `REPORT_VIEW` without domain permissions (`INV_VIEW`, `WO_VIEW`, `QC_VIEW`, `SHIP_VIEW`, or `COST_ANALYZE`).</Alert>
+        <Alert severity="info">You have `REPORT_VIEW` without domain permissions (`INV_VIEW`, `WO_VIEW`, `QC_VIEW`, or `COST_ANALYZE`).</Alert>
       </Box>
     );
   }
@@ -159,7 +149,7 @@ export default function ReportsPage() {
           </TextField>
         )}
 
-        {(activeTab === "production" || activeTab === "oee" || activeTab === "quality" || activeTab === "dispatch") && (
+        {(activeTab === "production" || activeTab === "oee" || activeTab === "quality") && (
           <>
             <TextField
               size="small"
@@ -379,46 +369,6 @@ export default function ReportsPage() {
                 ))}
                 {qcQ.data.topDefects.length === 0 && (
                   <TableRow><TableCell colSpan={5}>No defects recorded in period.</TableCell></TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </Box>
-      )}
-
-      {activeTab === "dispatch" && shipQ.data && (
-        <Box>
-          <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: "wrap" }}>
-            <KpiCard label="Total shipments" value={shipQ.data.totalShipments} />
-            <KpiCard label="Dispatched+" value={shipQ.data.dispatchedShipments} />
-            <KpiCard label="Closed" value={shipQ.data.closedShipments} />
-            <KpiCard label="Pallets" value={shipQ.data.totalPallets} />
-            <KpiCard label="Dispatched qty" value={shipQ.data.totalDispatchedQtyBase} />
-            <KpiCard label="Received qty" value={shipQ.data.totalReceivedQtyBase} />
-          </Stack>
-          <TableContainer component={Paper}>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Transfer type</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell align="right">Shipments</TableCell>
-                  <TableCell align="right">Dispatched qty</TableCell>
-                  <TableCell align="right">Received qty</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {shipQ.data.breakdown.map((b) => (
-                  <TableRow key={`${b.transferType}-${b.status}`}>
-                    <TableCell>{b.transferType}</TableCell>
-                    <TableCell>{b.status}</TableCell>
-                    <TableCell align="right">{b.shipmentCount}</TableCell>
-                    <TableCell align="right">{b.dispatchedQtyBase}</TableCell>
-                    <TableCell align="right">{b.receivedQtyBase}</TableCell>
-                  </TableRow>
-                ))}
-                {shipQ.data.breakdown.length === 0 && (
-                  <TableRow><TableCell colSpan={5}>No shipments in selected period.</TableCell></TableRow>
                 )}
               </TableBody>
             </Table>

@@ -8,7 +8,6 @@ import ReportsPage from "./ReportsPage";
 
 const mockReportsApi = vi.hoisted(() => ({
   inventory: vi.fn(),
-  dispatch: vi.fn(),
   production: vi.fn(),
   oee: vi.fn(),
   quality: vi.fn(),

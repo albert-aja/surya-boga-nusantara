@@ -54,9 +54,6 @@ const StandardCostDetailPage = lazy(() => import("./features/cost/StandardCostDe
 const ProductionCostListPage = lazy(() => import("./features/cost/ProductionCostListPage"));
 const ProductionCostDetailPage = lazy(() => import("./features/cost/ProductionCostDetailPage"));
 const VarianceAnalyticsPage = lazy(() => import("./features/cost/VarianceAnalyticsPage"));
-const ShipmentListPage = lazy(() => import("./features/shipping/ShipmentListPage"));
-const ShipmentDetailPage = lazy(() => import("./features/shipping/ShipmentDetailPage"));
-const ShipToPartyListPage = lazy(() => import("./features/shipping/ShipToPartyListPage"));
 const ProductionPlanListPage = lazy(() => import("./features/planning/ProductionPlanListPage"));
 const ProductionPlanDetailPage = lazy(() => import("./features/planning/ProductionPlanDetailPage"));
 const ScheduleBoardPage = lazy(() => import("./features/planning/ScheduleBoardPage"));
@@ -66,7 +63,6 @@ const SupplierReturnDetailPage = lazy(() => import("./features/procurement/Suppl
 const StaffListPage = lazy(() => import("./features/staff/StaffListPage"));
 const RolesPage = lazy(() => import("./features/roles/RolesPage"));
 const OpsHealthPage = lazy(() => import("./features/ops/OpsHealthPage"));
-const IntegrationPage = lazy(() => import("./features/integration/IntegrationPage"));
 
 export default function App() {
   useSessionBootstrap();
@@ -125,16 +121,12 @@ export default function App() {
           <Route path="costing/production" element={<ProtectedRoute requiredPermission="COST_VIEW"><ProductionCostListPage /></ProtectedRoute>} />
           <Route path="costing/production/:id" element={<ProtectedRoute requiredPermission="COST_VIEW"><ProductionCostDetailPage /></ProtectedRoute>} />
           <Route path="costing/variance" element={<ProtectedRoute requiredPermission="COST_ANALYZE"><VarianceAnalyticsPage /></ProtectedRoute>} />
-          <Route path="shipping/shipments" element={<ProtectedRoute requiredPermission="SHIP_VIEW"><ShipmentListPage /></ProtectedRoute>} />
-          <Route path="shipping/shipments/:id" element={<ProtectedRoute requiredPermission="SHIP_VIEW"><ShipmentDetailPage /></ProtectedRoute>} />
-          <Route path="shipping/parties" element={<ProtectedRoute requiredPermission="SHIP_VIEW"><ShipToPartyListPage /></ProtectedRoute>} />
           <Route path="planning/plans" element={<ProtectedRoute requiredPermission="PLAN_VIEW"><ProductionPlanListPage /></ProtectedRoute>} />
           <Route path="planning/plans/:id" element={<ProtectedRoute requiredPermission="PLAN_VIEW"><ProductionPlanDetailPage /></ProtectedRoute>} />
           <Route path="planning/schedule" element={<ProtectedRoute requiredPermission="PLAN_VIEW"><ScheduleBoardPage /></ProtectedRoute>} />
           <Route path="reports" element={<ProtectedRoute requiredPermission="REPORT_VIEW"><ReportsPage /></ProtectedRoute>} />
           <Route path="admin/staff" element={<ProtectedRoute requiredPermission="STAFF_VIEW" requireOrgWide="STAFF_VIEW"><StaffListPage /></ProtectedRoute>} />
           <Route path="admin/roles" element={<ProtectedRoute requiredPermission="STAFF_VIEW" requireOrgWide="STAFF_VIEW"><RolesPage /></ProtectedRoute>} />
-          <Route path="admin/integration" element={<ProtectedRoute requiredPermission="INTEG_VIEW" requireOrgWide="INTEG_VIEW"><IntegrationPage /></ProtectedRoute>} />
           <Route path="admin/ops" element={<ProtectedRoute requiredPermission="OPS_VIEW" requireOrgWide="OPS_VIEW"><OpsHealthPage /></ProtectedRoute>} />
         </Route>
         <Route path="/station" element={<ProtectedRoute requiredPermission="WO_VIEW"><StationPage /></ProtectedRoute>} />

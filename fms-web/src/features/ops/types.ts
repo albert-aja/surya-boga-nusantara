@@ -1,10 +1,3 @@
-export interface OutboxMetrics {
-  pendingCount: number;
-  failedCount: number;
-  deadCount: number;
-  sentCount: number;
-}
-
 export interface JobRunEntry {
   id: string;
   jobName: string;
@@ -23,7 +16,6 @@ export interface OpsHealthSummary {
   flywayDescription: string | null;
   storageWritable: boolean;
   storagePath: string;
-  outbox: OutboxMetrics;
   recentJobs: JobRunEntry[];
   checkedAt: string;
 }

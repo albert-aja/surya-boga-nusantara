@@ -26,11 +26,6 @@ describe("navigation", () => {
     expect(paths(["OPS_VIEW"], [])).toEqual(["/"]);
   });
 
-  it("shows Integration only when INTEG_VIEW is held organization-wide", () => {
-    expect(paths(["INTEG_VIEW"])).toEqual(["/", "/admin/integration"]);
-    expect(paths(["INTEG_VIEW"], [])).toEqual(["/"]);
-  });
-
   it("hides Staff and Roles when STAFF_VIEW is held only for part of the organization", () => {
     expect(paths(["STAFF_VIEW", "ORG_VIEW"], [])).toEqual(["/", "/admin/factories"]);
   });
@@ -67,11 +62,6 @@ describe("navigation", () => {
     expect(paths(["ORG_VIEW"])).not.toContain("/costing/standards");
   });
 
-  it("shows the shipping pages with SHIP_VIEW", () => {
-    expect(paths(["SHIP_VIEW"], [])).toEqual(["/", "/shipping/shipments", "/shipping/parties"]);
-    expect(paths(["ORG_VIEW"])).not.toContain("/shipping/shipments");
-  });
-
   it("shows the planning pages with PLAN_VIEW", () => {
     expect(paths(["PLAN_VIEW"], [])).toEqual(["/", "/planning/plans", "/planning/schedule"]);
     expect(paths(["ORG_VIEW"])).not.toContain("/planning/plans");
@@ -90,6 +80,6 @@ describe("navigation", () => {
 
   it("keeps the planned groups defined for later phases", () => {
     const labels = NAV_GROUPS.map((g) => g.label);
-    expect(labels).toEqual(expect.arrayContaining(["Home", "Planning", "Work Orders", "Items & BOM", "Warehouse", "Quality", "Shipping", "Costing", "Reports", "Admin"]));
+    expect(labels).toEqual(expect.arrayContaining(["Home", "Planning", "Work Orders", "Items & BOM", "Warehouse", "Quality", "Costing", "Reports", "Admin"]));
   });
 });

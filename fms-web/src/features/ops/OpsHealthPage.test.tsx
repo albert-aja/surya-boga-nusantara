@@ -23,7 +23,6 @@ describe("Phase 5d OpsHealthPage", () => {
       flywayDescription: "pilot hardening",
       storageWritable: true,
       storagePath: "/var/lib/pms/attachments",
-      outbox: { pendingCount: 4, failedCount: 0, deadCount: 1, sentCount: 12 },
       recentJobs: [
         {
           id: "j1",
@@ -48,7 +47,6 @@ describe("Phase 5d OpsHealthPage", () => {
 
     expect(await screen.findByText("DEGRADED")).toBeTruthy();
     expect(screen.getByText("Flyway V25")).toBeTruthy();
-    expect(screen.getByText("Dead: 1")).toBeTruthy();
     expect(screen.getByText("EXPIRY")).toBeTruthy();
     expect(screen.getByText("SUCCEEDED")).toBeTruthy();
   });

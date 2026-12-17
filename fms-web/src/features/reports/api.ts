@@ -1,7 +1,6 @@
 import { apiClient } from "../../lib/apiClient";
 import type {
   CostVarianceReport,
-  DispatchReport,
   InventoryReport,
   OeeReport,
   ProductionReport,
@@ -12,8 +11,6 @@ import type {
 export const reportsApi = {
   inventory: (params: { factoryId?: string; inventoryClass?: string } = {}) =>
     apiClient.get<InventoryReport>("/api/v1/reports/inventory", { params }).then((r) => r.data),
-  dispatch: (params: ReportFilterParams = {}) =>
-    apiClient.get<DispatchReport>("/api/v1/reports/dispatch", { params }).then((r) => r.data),
   production: (params: ReportFilterParams = {}) =>
     apiClient.get<ProductionReport>("/api/v1/reports/production", { params }).then((r) => r.data),
   oee: (params: ReportFilterParams = {}) =>

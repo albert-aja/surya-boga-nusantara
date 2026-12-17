@@ -30,27 +30,6 @@ export interface InventoryReport {
   rows: InventorySummaryRow[];
 }
 
-export interface DispatchBreakdownRow {
-  transferType: string;
-  status: string;
-  shipmentCount: number;
-  dispatchedQtyBase: number;
-  receivedQtyBase: number;
-}
-
-export interface DispatchReport {
-  factoryId: string | null;
-  from: string;
-  to: string;
-  totalShipments: number;
-  dispatchedShipments: number;
-  closedShipments: number;
-  totalPallets: number;
-  totalDispatchedQtyBase: number;
-  totalReceivedQtyBase: number;
-  breakdown: DispatchBreakdownRow[];
-}
-
 export interface ItemYieldRow {
   itemId: string;
   itemCode: string;

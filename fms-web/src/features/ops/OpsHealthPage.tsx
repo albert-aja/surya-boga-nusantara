@@ -53,13 +53,6 @@ export default function OpsHealthPage() {
               <Typography variant="h6">{data.storageWritable ? "Writable" : "Not writable"}</Typography>
               <Typography variant="body2" color="text.secondary">{data.storagePath}</Typography>
             </Paper>
-            <Paper variant="outlined" sx={{ p: 2, minWidth: 220 }}>
-              <Typography variant="caption" color="text.secondary">Integration outbox</Typography>
-              <Typography variant="h6">Dead: {data.outbox.deadCount}</Typography>
-              <Typography variant="body2" color="text.secondary">
-                Pending: {data.outbox.pendingCount} · Failed: {data.outbox.failedCount} · Sent: {data.outbox.sentCount}
-              </Typography>
-            </Paper>
           </Stack>
 
           <Typography variant="h6" sx={{ mb: 1 }}>Recent background job runs</Typography>
