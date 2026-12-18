@@ -104,4 +104,11 @@ class RapidCoolingRuleTest {
         assertThat(res.metrics().get("stage2Minutes")).isEqualByComparingTo("0.0");
         assertThat(codes(res)).containsExactly("COOLING_ON_TRACK");
     }
+
+    @Test
+    void theClockStartsWhenTheDropFromHotBeginsNotAtTheFirstHotReading() {
+        RuleResult res = rule.evaluate(new CoolingInput(List.of(r(0, "75"), r(60, "75"), r(120, "74"), r(150, "20"), r(200, "4")), at(200)), params);
+        assertThat(codes(res)).containsExactly("COOLING_ON_TRACK");
+        assertThat(res.metrics().get("stage1Minutes")).isEqualByComparingTo("30.0");
+    }
 }

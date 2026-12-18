@@ -90,7 +90,7 @@ class ProcessCheckService {
 
     @Transactional(readOnly = true)
     List<TraceResponse> list(UUID factoryId, String subjectType, UUID subjectId, int limit) {
-        return reader.forSubject(factoryId, subjectType, subjectId, Math.max(1, Math.min(100, limit))).stream()
+        return reader.forSubject(factoryId, subjectType, subjectId, registry.codes(), Math.max(1, Math.min(100, limit))).stream()
                 .map(v -> new TraceResponse(v.id(), v.ruleCode(), v.profileId(), v.profileVersion(), v.subjectType(), v.subjectId(),
                         json.readValue(v.inputsJson(), Object.class), json.readValue(v.metricsJson(), Object.class),
                         json.readValue(v.flagsJson(), Object.class), v.deviceTime(), v.serverReceivedAt()))

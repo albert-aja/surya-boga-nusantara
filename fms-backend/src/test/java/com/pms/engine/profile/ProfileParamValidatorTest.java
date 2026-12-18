@@ -239,4 +239,14 @@ class ProfileParamValidatorTest {
         assertThatThrownBy(() -> ProfileParamValidator.validate("CIP_VERIFY", with(VALID.get("CIP_VERIFY"), "sanitizeConcMinPct", 0.5)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("sanitizeConcMinPct");
     }
+
+    @Test
+    void optionalLimitsMustNotBeNegative() {
+        assertThatThrownBy(() -> ProfileParamValidator.validate("FRYING_OIL", with(VALID.get("FRYING_OIL"), "maxHours", -1)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxHours");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("FRYING_OIL", with(VALID.get("FRYING_OIL"), "maxBatches", -1)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxBatches");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("BRINE", with(VALID.get("BRINE"), "nitriteMaxPpm", -1)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("nitriteMaxPpm");
+    }
 }

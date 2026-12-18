@@ -17,7 +17,7 @@ import java.util.Map;
 /** Fermentation kinetics: one stage flag from the sugar-drop rate and pH, plus harvest window, drift, acidity and anomaly flags. */
 public class FermentationRule implements TimeSeriesRule<FermentInput> {
 
-    private static final BigDecimal MILLIS_PER_HOUR = BigDecimal.valueOf(3_600_000);
+    private static final BigDecimal NANOS_PER_HOUR = BigDecimal.valueOf(3_600_000_000_000L);
 
     @Override
     public String code() {
@@ -99,7 +99,7 @@ public class FermentationRule implements TimeSeriesRule<FermentInput> {
     }
 
     private static BigDecimal hours(Instant from, Instant to, int scale) {
-        return BigDecimal.valueOf(Duration.between(from, to).toMillis()).divide(MILLIS_PER_HOUR, scale, RoundingMode.HALF_UP);
+        return BigDecimal.valueOf(Duration.between(from, to).toNanos()).divide(NANOS_PER_HOUR, scale, RoundingMode.HALF_UP);
     }
 
     private static BigDecimal positive(Map<String, Object> params, String key) {

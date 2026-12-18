@@ -43,11 +43,12 @@ public class PuSterilityRule implements TimeSeriesRule<ThermalInput> {
             pu += (la + lb) / 2.0 * minutes;
             steps.add("interval " + a.at() + " -> " + b.at() + ": " + minutes + " min x mean lethal rate " + (la + lb) / 2.0);
         }
-        BigDecimal puValue = BigDecimal.valueOf(pu).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal puExact = BigDecimal.valueOf(pu);
+        BigDecimal puValue = puExact.setScale(2, RoundingMode.HALF_UP);
         List<Flag> flags = new ArrayList<>();
-        if (puValue.compareTo(target) >= 0) {
+        if (puExact.compareTo(target) >= 0) {
             flags.add(new Flag("KILL_STEP_VERIFIED", Severity.INFO));
-            if (maxPu != null && puValue.compareTo(maxPu) > 0) flags.add(new Flag("OVER_PROCESSED_QUALITY_LOSS", Severity.WARN));
+            if (maxPu != null && puExact.compareTo(maxPu) > 0) flags.add(new Flag("OVER_PROCESSED_QUALITY_LOSS", Severity.WARN));
         } else {
             flags.add(new Flag("UNDER_PROCESSED_HOLD", Severity.BLOCK));
         }

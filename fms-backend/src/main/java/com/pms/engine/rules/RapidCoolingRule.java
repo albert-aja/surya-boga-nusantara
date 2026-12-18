@@ -42,6 +42,8 @@ public class RapidCoolingRule implements TimeSeriesRule<CoolingInput> {
             if (readings.get(i).tempC().compareTo(hot) >= 0) { startIdx = i; break; }
         }
         if (startIdx < 0) throw new IllegalArgumentException("no reading at or above hotC; cooling has not started");
+        // cooling begins with the last reading of the hot run, not the first (logging may start during cooking or hot-hold)
+        while (startIdx + 1 < readings.size() && readings.get(startIdx + 1).tempC().compareTo(hot) >= 0) startIdx++;
         Instant start = readings.get(startIdx).at();
         Instant t1 = null, t2 = null;
         for (int i = startIdx + 1; i < readings.size(); i++) {

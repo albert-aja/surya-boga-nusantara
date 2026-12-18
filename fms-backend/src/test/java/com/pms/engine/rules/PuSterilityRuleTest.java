@@ -91,4 +91,13 @@ class PuSterilityRuleTest {
         assertThatThrownBy(() -> rule.evaluate(in, Map.of("refTempC", 60, "zC", 10, "targetPu", 100, "maxPu", 50)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxPu");
     }
+
+    @Test
+    void aPuJustUnderTheTargetIsNotRoundedUpIntoAPass() {
+        Map<String, Object> p = Map.of("refTempC", 60, "zC", 10, "targetPu", 100);
+        // 60 C for 99.999 minutes gives PU 99.999 (rounds to 100.00 at 2 dp)
+        RuleResult res = rule.evaluate(new ThermalInput(List.of(
+                new TempReading(T0, new java.math.BigDecimal("60")), new TempReading(T0.plusMillis(5_999_940), new java.math.BigDecimal("60")))), p);
+        assertThat(codes(res)).containsExactly("UNDER_PROCESSED_HOLD");
+    }
 }

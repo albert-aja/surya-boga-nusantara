@@ -172,4 +172,13 @@ class FermentationRuleTest {
         tol.put("tempToleranceC", -1);
         assertThatThrownBy(() -> rule.evaluate(in, tol)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("tempToleranceC");
     }
+
+    @Test
+    void readingsLessThanAMillisecondApartDoNotCrash() {
+        Instant a = T0, b = T0.plusNanos(500_000);
+        RuleResult res = rule.evaluate(new FermentInput(List.of(
+                new FermentReading(a, new BigDecimal("10"), new BigDecimal("5.0"), new BigDecimal("30")),
+                new FermentReading(b, new BigDecimal("9.9"), new BigDecimal("5.0"), new BigDecimal("30"))), b), params());
+        assertThat(codes(res)).containsExactly("STAGE_ACTIVE");
+    }
 }

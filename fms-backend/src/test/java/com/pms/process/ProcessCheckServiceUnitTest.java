@@ -33,7 +33,7 @@ class ProcessCheckServiceUnitTest {
     private final JsonMapper json = JsonMapper.builder().build();
     private final RuleRunner runner = new RuleRunner(profiles, traces::add, CLOCK, json);
     private final ProcessCheckService service = new ProcessCheckService(new RuleRegistry(), profiles, runner, json, CLOCK,
-            (factory, type, subject, limit) -> List.of());
+            (factory, type, subject, codes, limit) -> List.of());
 
     private void profile(UUID item, String rule, Map<String, Object> params) {
         ProcessProfile p = profiles.create(FACTORY, rule, item, LocalDate.of(2026, 1, 1), params);
@@ -135,10 +135,20 @@ class ProcessCheckServiceUnitTest {
     void readBackClampsTheLimitAndPassesTheSubject() {
         List<Integer> limits = new ArrayList<>();
         ProcessCheckService s = new ProcessCheckService(new RuleRegistry(), profiles, runner, json, CLOCK,
-                (factory, type, subject, limit) -> { limits.add(limit); return List.of(); });
+                (factory, type, subject, codes, limit) -> { limits.add(limit); return List.of(); });
         s.list(FACTORY, "LOT", SUBJECT, 0);
         s.list(FACTORY, "LOT", SUBJECT, 5000);
         s.list(FACTORY, "LOT", SUBJECT, 20);
         assertThat(limits).containsExactly(1, 100, 20);
+    }
+
+    @Test
+    void readBackOnlyAsksForTheRegisteredProcessRules() {
+        List<java.util.Collection<String>> seen = new ArrayList<>();
+        ProcessCheckService s = new ProcessCheckService(new RuleRegistry(), profiles, runner, json, CLOCK,
+                (factory, type, subject, codes, limit) -> { seen.add(codes); return List.of(); });
+        s.list(FACTORY, "LOT", SUBJECT, 10);
+        assertThat(seen).hasSize(1);
+        assertThat(seen.get(0)).containsExactlyInAnyOrderElementsOf(new RuleRegistry().codes());
     }
 }

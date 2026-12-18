@@ -103,6 +103,9 @@ final class ProfileParamValidator {
         for (String key : NON_NEGATIVE.getOrDefault(ruleCode, List.of())) {
             if (num(p, key).signum() < 0) throw new IllegalArgumentException("profile param '" + key + "' must be >= 0");
         }
+        for (String key : List.of("maxHours", "maxBatches", "nitriteMaxPpm")) {
+            if (p.get(key) instanceof Number && num(p, key).signum() < 0) throw new IllegalArgumentException("profile param '" + key + "' must be >= 0");
+        }
         processRules(ruleCode, p);
         pairOrdered(p, "hydrationMinPct", "hydrationMaxPct", false);
         if ("MAP_GAS".equals(ruleCode)) pairOrdered(p, "co2MinPct", "co2MaxPct", true);
