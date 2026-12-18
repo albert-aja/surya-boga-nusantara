@@ -56,4 +56,21 @@ class PackingApiIT extends PostgresIT {
     void emptySamplesIs400WithFieldErrors() throws Exception {
         send(admin, netWeight("[]")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors").isNotEmpty());
     }
+
+    private org.springframework.test.web.servlet.ResultActions release(User u) throws Exception {
+        return mvc.perform(post("/api/v1/packing/lots/{id}/qa-release", UUID.randomUUID())
+                .header("Authorization", u.bearer()).header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"factoryId\":\"" + UUID.randomUUID() + "\",\"note\":\"QA reviewed the batch record\"}"));
+    }
+
+    @Test
+    void viewerCannotQaRelease() throws Exception {
+        release(viewer).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void qaReleaseOfUnknownLotIs404() throws Exception {
+        release(admin).andExpect(status().isNotFound());
+    }
 }

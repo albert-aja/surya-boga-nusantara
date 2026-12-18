@@ -1,0 +1,60 @@
+package com.pms.packing;
+
+import com.pms.engine.profile.ProcessProfileService;
+import com.pms.platform.web.BusinessRuleException;
+import com.pms.platform.web.ConflictException;
+import com.pms.platform.web.NotFoundException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** QA release of a quarantined finished-goods lot: needs passing pack checks where profiles apply, then inventory's own gates. */
+@Service
+class QaReleaseService {
+
+    static final int MIN_NOTE_LENGTH = 10;
+
+    private final LotLookup lots;
+    private final PackCheckStore store;
+    private final ProcessProfileService profiles;
+    private final LotReleaser releaser;
+    private final Clock clock;
+
+    QaReleaseService(LotLookup lots, PackCheckStore store, ProcessProfileService profiles, LotReleaser releaser, Clock clock) {
+        this.lots = lots;
+        this.store = store;
+        this.profiles = profiles;
+        this.releaser = releaser;
+        this.clock = clock;
+    }
+
+    @Transactional
+    LotRef release(UUID factoryId, UUID lotId, String note, UUID by) {
+        LotRef lot = lots.find(lotId).orElseThrow(() -> new NotFoundException("Lot not found"));
+        if (!"QUARANTINE".equals(lot.status())) {
+            throw new ConflictException("LOT_NOT_IN_QUARANTINE", "Only a QUARANTINE lot can be released (status is " + lot.status() + ")");
+        }
+        String why = note == null ? "" : note.trim();
+        if (why.length() < MIN_NOTE_LENGTH) {
+            throw new BusinessRuleException("RELEASE_NOTE_REQUIRED", "A release note of at least " + MIN_NOTE_LENGTH + " characters is required");
+        }
+        LocalDate today = LocalDate.ofInstant(Instant.now(clock), ZoneOffset.UTC);
+        requireCheck(factoryId, lot, today, PackCheckService.NET_WEIGHT, "NET_WEIGHT");
+        requireCheck(factoryId, lot, today, PackCheckService.MAP, "MAP_GAS");
+        releaser.release(lotId, factoryId, "QA release: " + why);
+        return new LotRef(lot.lotId(), lot.itemId(), "AVAILABLE");
+    }
+
+    private void requireCheck(UUID factoryId, LotRef lot, LocalDate today, String checkType, String ruleCode) {
+        if (profiles.resolveActive(factoryId, ruleCode, lot.itemId(), today).isEmpty()) return;
+        PackCheck latest = store.latest(lot.lotId(), checkType)
+                .orElseThrow(() -> new BusinessRuleException("PACK_CHECK_REQUIRED", "A " + checkType + " check is required before release"));
+        if (latest.blocking()) {
+            throw new BusinessRuleException("BLOCKING_PACK_CHECK", "The latest " + checkType + " check is blocking (" + latest.flagCodes() + ")");
+        }
+    }
+}

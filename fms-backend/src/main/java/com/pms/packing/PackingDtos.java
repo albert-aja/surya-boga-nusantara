@@ -20,3 +20,7 @@ record PackCheckResponse(UUID id, UUID lotId, String checkType, UUID traceId, St
         return new PackCheckResponse(c.id(), c.lotId(), c.checkType(), c.traceId(), c.flagCodes(), c.blocking(), c.createdAt(), c.metrics());
     }
 }
+
+record QaReleaseRequest(@NotNull UUID factoryId, String note) { }
+
+record QaReleaseResponse(UUID lotId, UUID itemId, String status) { }

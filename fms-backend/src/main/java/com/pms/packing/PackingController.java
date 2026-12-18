@@ -29,11 +29,16 @@ class PackingController {
     private final PackCheckService checks;
     private final ScopeGuard scope;
     private final IdempotencyService idempotency;
+    private final QaReleaseService qaRelease;
+    private final com.pms.platform.audit.AuditService audit;
 
-    PackingController(PackCheckService checks, ScopeGuard scope, IdempotencyService idempotency) {
+    PackingController(PackCheckService checks, ScopeGuard scope, IdempotencyService idempotency, QaReleaseService qaRelease,
+                      com.pms.platform.audit.AuditService audit) {
         this.checks = checks;
         this.scope = scope;
         this.idempotency = idempotency;
+        this.qaRelease = qaRelease;
+        this.audit = audit;
     }
 
     @PostMapping("/checks/net-weight")
@@ -54,6 +59,20 @@ class PackingController {
         return idempotency.execute("packing.check.map", key, Map.of("lotId", lotId, "req", req), 201, "pack_check",
                 PackCheckResponse::id, PackCheckResponse.class, () -> PackCheckResponse.of(
                         checks.runMap(req.factoryId(), lotId, req.o2Pct(), req.co2Pct(), req.sealTestPassed(), req.deviceTime(), currentStaff())));
+    }
+
+    @PostMapping("/qa-release")
+    @PreAuthorize("hasAuthority('QA_RELEASE')")
+    ResponseEntity<QaReleaseResponse> release(@PathVariable UUID lotId, @RequestHeader("Idempotency-Key") UUID key,
+                                              @Valid @RequestBody QaReleaseRequest req) {
+        requireScope("QA_RELEASE", req.factoryId());
+        return idempotency.execute("packing.qa-release", key, Map.of("lotId", lotId, "req", req), 200, "lot",
+                QaReleaseResponse::lotId, QaReleaseResponse.class, () -> {
+            LotRef lot = qaRelease.release(req.factoryId(), lotId, req.note(), currentStaff());
+            QaReleaseResponse res = new QaReleaseResponse(lot.lotId(), lot.itemId(), lot.status());
+            audit.record("LOT_QA_RELEASED", "lot", lotId, req.factoryId(), null, res);
+            return res;
+        });
     }
 
     @GetMapping("/checks")
