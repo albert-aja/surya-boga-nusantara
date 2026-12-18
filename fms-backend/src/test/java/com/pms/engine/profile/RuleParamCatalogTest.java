@@ -52,9 +52,16 @@ class RuleParamCatalogTest {
     }
 
     @Test
-    void changeoverHasARequiredList() {
+    void changeoverHasRequiredPairsAndOptionalWetCleanTags() {
         assertThat(RuleParamCatalog.fields("CHANGEOVER")).containsExactly(
-                new ParamField("incompatible", FieldType.LIST, true, Bound.NONE, null, false));
+                new ParamField("incompatible", FieldType.PAIR_LIST, true, Bound.NONE, null, false),
+                new ParamField("wetCleanRequiredTags", FieldType.LIST, false, Bound.NONE, null, false));
+    }
+
+    @Test
+    void waterActivityHasOptionalMoistureMax() {
+        assertThat(field("WATER_ACTIVITY", "moistureMaxPct").required()).isFalse();
+        assertThat(field("WATER_ACTIVITY", "moistureMaxPct").bound()).isEqualTo(Bound.NON_NEGATIVE);
     }
 
     @Test

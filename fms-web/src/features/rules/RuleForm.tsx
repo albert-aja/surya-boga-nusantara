@@ -16,15 +16,22 @@ interface Spec {
   max: number | null;
   whole: boolean;
   children: Spec[];
+  /** A PAIR_LIST param shown as rows of two tags and sent as [from, to] lists. */
+  pair: boolean;
 }
 
 type Values = Record<string, unknown>;
 
+const TAG = (key: string): Spec => ({ key, kind: "TEXT", required: true, bound: "NONE", max: null, whole: false, children: [], pair: false });
+
 function toSpec(f: InputField | ParamField): Spec {
   if ("bound" in f) {
-    return { key: f.key, kind: f.type, required: f.required, bound: f.bound, max: f.max ?? null, whole: f.wholeNumber, children: [] };
+    if (f.type === "PAIR_LIST") {
+      return { key: f.key, kind: "GROUP", required: f.required, bound: "NONE", max: null, whole: false, children: [TAG("fromTag"), TAG("toTag")], pair: true };
+    }
+    return { key: f.key, kind: f.type, required: f.required, bound: f.bound, max: f.max ?? null, whole: f.wholeNumber, children: [], pair: false };
   }
-  return { key: f.key, kind: f.type, required: f.required, bound: "NONE", max: null, whole: false, children: f.fields.map(toSpec) };
+  return { key: f.key, kind: f.type, required: f.required, bound: "NONE", max: null, whole: false, children: f.fields.map(toSpec), pair: false };
 }
 
 
@@ -57,7 +64,11 @@ function toPayload(specs: Spec[], values: Values): Values {
     const raw = values[spec.key];
     if (spec.kind === "GROUP") {
       const rows = (raw as Values[] | undefined) ?? [];
-      if (rows.length > 0 || spec.required) out[spec.key] = rows.map((row) => toPayload(spec.children, row));
+      if (rows.length > 0 || spec.required) {
+        out[spec.key] = spec.pair
+          ? rows.map((row) => [String(row.fromTag).trim(), String(row.toTag).trim()])
+          : rows.map((row) => toPayload(spec.children, row));
+      }
       continue;
     }
     if (spec.kind === "BOOLEAN") {
@@ -83,7 +94,9 @@ function initialValues(specs: Spec[], given: Values | undefined): Values {
   for (const spec of specs) {
     const g = given?.[spec.key];
     if (spec.kind === "GROUP") {
-      out[spec.key] = Array.isArray(g)
+      out[spec.key] = Array.isArray(g) && spec.pair
+        ? g.map((p: unknown[]) => ({ fromTag: String(p[0] ?? ""), toTag: String(p[1] ?? "") }))
+        : Array.isArray(g)
         ? g.map((row: Values) => ({ ...emptyRow(spec.children), ...Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === "boolean" ? v : String(v)])) }))
         : spec.required ? [emptyRow(spec.children)] : [];
     } else if (spec.kind === "BOOLEAN") {

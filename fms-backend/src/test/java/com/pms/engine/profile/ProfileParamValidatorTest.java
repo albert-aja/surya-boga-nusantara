@@ -249,4 +249,28 @@ class ProfileParamValidatorTest {
         assertThatThrownBy(() -> ProfileParamValidator.validate("BRINE", with(VALID.get("BRINE"), "nitriteMaxPpm", -1)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("nitriteMaxPpm");
     }
+
+    @Test
+    void changeoverPairsMustBeTwoTagLists() {
+        assertThatCode(() -> ProfileParamValidator.validate("CHANGEOVER",
+                Map.of("incompatible", List.of(List.of("MILK", "NUTS")), "wetCleanRequiredTags", List.of("MILK")))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> ProfileParamValidator.validate("CHANGEOVER", Map.of("incompatible", List.of("MILK", "NUTS"))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("profile param 'incompatible' must be a list of [prevTag, nextTag] pairs");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("CHANGEOVER", Map.of("incompatible", List.of(List.of("MILK")))))
+                .hasMessage("profile param 'incompatible' must be a list of [prevTag, nextTag] pairs");
+    }
+
+    @Test
+    void optionalListMustBeAListWhenGiven() {
+        assertThatThrownBy(() -> ProfileParamValidator.validate("CHANGEOVER", Map.of("incompatible", List.of(), "wetCleanRequiredTags", "MILK")))
+                .hasMessage("profile param 'wetCleanRequiredTags' must be a list");
+    }
+
+    @Test
+    void moistureMaxMustNotBeNegative() {
+        assertThatThrownBy(() -> ProfileParamValidator.validate("WATER_ACTIVITY",
+                Map.of("shelfStableBelow", 0.6, "moldRiskMax", 0.85, "moistureMaxPct", -1)))
+                .hasMessage("profile param 'moistureMaxPct' must be >= 0");
+    }
 }

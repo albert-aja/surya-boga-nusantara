@@ -11,7 +11,7 @@ export interface InputField {
 /** A profile param field from the rule catalogs. */
 export interface ParamField {
   key: string;
-  type: "NUMBER" | "LIST";
+  type: "NUMBER" | "LIST" | "PAIR_LIST";
   required: boolean;
   bound: "NONE" | "POSITIVE" | "NON_NEGATIVE";
   max?: number | null;

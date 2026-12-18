@@ -31,8 +31,14 @@ final class ProfileParamValidator {
             }
         }
         for (ParamField f : fields) {
-            if (f.type() == FieldType.LIST && !(p.get(f.key()) instanceof List<?>)) {
-                throw new IllegalArgumentException("profile param '" + f.key() + "' is required and must be a list");
+            if (f.type() == FieldType.NUMBER) continue;
+            Object v = p.get(f.key());
+            if (!f.required() && !p.containsKey(f.key())) continue;
+            if (!(v instanceof List<?> list)) {
+                throw new IllegalArgumentException("profile param '" + f.key() + (f.required() ? "' is required and must be a list" : "' must be a list"));
+            }
+            if (f.type() == FieldType.PAIR_LIST && !list.stream().allMatch(e -> e instanceof List<?> pair && pair.size() == 2)) {
+                throw new IllegalArgumentException("profile param '" + f.key() + "' must be a list of [prevTag, nextTag] pairs");
             }
         }
         for (ParamField f : fields) {

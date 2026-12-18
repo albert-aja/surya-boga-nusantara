@@ -23,6 +23,11 @@ const q10: ParamField[] = [
   { key: "staleAfterMinutes", type: "NUMBER", required: false, bound: "POSITIVE", max: null, wholeNumber: true },
 ];
 
+const changeover: ParamField[] = [
+  { key: "incompatible", type: "PAIR_LIST", required: true, bound: "NONE", max: null, wholeNumber: false },
+  { key: "wetCleanRequiredTags", type: "LIST", required: false, bound: "NONE", max: null, wholeNumber: false },
+];
+
 const onSubmit = vi.fn();
 
 describe("RuleForm", () => {
@@ -100,5 +105,28 @@ describe("RuleForm", () => {
     await userEvent.type(screen.getByLabelText(/^Water mass kg/), "98");
     await userEvent.click(screen.getByRole("button", { name: "Run check" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No active profile for BRINE");
+  });
+
+  it("sends tag pairs as two-item lists", async () => {
+    render(<RuleForm fields={changeover} onSubmit={onSubmit} submitLabel="Save" />);
+    await userEvent.type(screen.getByLabelText(/^From tag/), "MILK");
+    await userEvent.type(screen.getByLabelText(/^To tag/), "NUTS");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSubmit).toHaveBeenCalledWith({ incompatible: [["MILK", "NUTS"]] });
+  });
+
+  it("keeps existing pairs unchanged when saved again", async () => {
+    const given = { incompatible: [["MILK", "NUTS"], ["EGG", "X"]], wetCleanRequiredTags: ["MILK", "EGG"] };
+    render(<RuleForm fields={changeover} onSubmit={onSubmit} submitLabel="Save" defaultValues={given} />);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSubmit).toHaveBeenCalledWith(given);
+  });
+
+  it("refuses a pair with one side empty", async () => {
+    render(<RuleForm fields={changeover} onSubmit={onSubmit} submitLabel="Save" />);
+    await userEvent.type(screen.getByLabelText(/^From tag/), "MILK");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Required")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

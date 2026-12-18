@@ -15,7 +15,8 @@ import java.util.Set;
  */
 public final class RuleParamCatalog {
 
-    public enum FieldType { NUMBER, LIST }
+    /** PAIR_LIST is a list of two-item lists, such as [prevTag, nextTag]. */
+    public enum FieldType { NUMBER, LIST, PAIR_LIST }
 
     public enum Bound { NONE, POSITIVE, NON_NEGATIVE }
 
@@ -26,7 +27,7 @@ public final class RuleParamCatalog {
 
     static {
         rule("HALAL_CERT_GATE", nn("expiringSoonDays"));
-        rule("WATER_ACTIVITY", num("shelfStableBelow"), num("moldRiskMax"));
+        rule("WATER_ACTIVITY", num("shelfStableBelow"), num("moldRiskMax"), optNn("moistureMaxPct"));
         rule("AQL_SAMPLING", num("acceptMaxDefectPct"), num("conditionalMaxDefectPct"));
         rule("Q10_SHELF_LIFE", new ParamField("q10", FieldType.NUMBER, true, Bound.POSITIVE, BigDecimal.TEN, false), num("refTempC"),
                 nn("lowHours"), new ParamField("staleAfterMinutes", FieldType.NUMBER, false, Bound.POSITIVE, null, true));
@@ -48,7 +49,8 @@ public final class RuleParamCatalog {
         rule("CIP_VERIFY", nn("washMinMinutes"), nn("rinseMinMinutes"), nn("sanitizeMinMinutes"), num("washMinTempC"),
                 num("sanitizeMinTempC"), nn("washConcMinPct"), nn("washConcMaxPct"), nn("sanitizeConcMinPct"), nn("sanitizeConcMaxPct"),
                 nn("minFlowLpm"));
-        rule("CHANGEOVER", new ParamField("incompatible", FieldType.LIST, true, Bound.NONE, null, false));
+        rule("CHANGEOVER", new ParamField("incompatible", FieldType.PAIR_LIST, true, Bound.NONE, null, false),
+                new ParamField("wetCleanRequiredTags", FieldType.LIST, false, Bound.NONE, null, false));
     }
 
     private RuleParamCatalog() { }
