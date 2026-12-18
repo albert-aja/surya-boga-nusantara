@@ -56,6 +56,20 @@ class InventoryTraceQueryService implements InventoryTraceQuery {
     }
 
     @Override
+    public List<LotRef> findLotsByIds(java.util.Collection<UUID> lotIds) {
+        if (lotIds == null || lotIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query("""
+                select id, item_id, lot_no, expires_at, origin, status
+                  from inv.lot where id in (:ids) order by lot_no""",
+                new MapSqlParameterSource("ids", lotIds),
+                (rs, n) -> new LotRef(rs.getObject("id", UUID.class), rs.getObject("item_id", UUID.class),
+                        rs.getString("lot_no"), instant(rs.getTimestamp("expires_at")),
+                        rs.getString("origin"), rs.getString("status")));
+    }
+
+    @Override
     public List<SerialRef> findSerialsByNo(String serialNo) {
         if (serialNo == null || serialNo.isBlank()) {
             return List.of();

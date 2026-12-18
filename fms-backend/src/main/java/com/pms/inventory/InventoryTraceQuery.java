@@ -30,6 +30,9 @@ public interface InventoryTraceQuery {
 
     Optional<LotRef> findLotById(UUID lotId);
 
+    /** Lots by id in one query; unknown ids are simply absent and an empty input gives an empty list. */
+    List<LotRef> findLotsByIds(java.util.Collection<UUID> lotIds);
+
     List<SerialRef> findSerialsByNo(String serialNo);
 
     Optional<SerialRef> findSerialById(UUID serialId);
