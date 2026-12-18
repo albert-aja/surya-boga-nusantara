@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Needs Docker (Testcontainers). Edge behavior of the trace endpoints; graph logic is covered by unit tests. */
+@org.springframework.context.annotation.Import(com.pms.support.TestDecoderConfig.class)
 @AutoConfigureMockMvc
 class TraceApiIT extends PostgresIT {
 

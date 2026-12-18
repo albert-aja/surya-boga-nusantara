@@ -3,9 +3,11 @@ package com.pms.qc;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
-/** Adapter: reads the inspection header through {@link InspectionService}. */
+/**
+ * Adapter: reads the inspection header through {@link InspectionService}. Deliberately not transactional itself: loadHeader's own
+ * transaction would otherwise be marked rollback-only by the NotFoundException this adapter turns into an empty result.
+ */
 @Component
 class InspectionServiceLookup implements InspectionLookup {
 
@@ -16,7 +18,6 @@ class InspectionServiceLookup implements InspectionLookup {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public Optional<InspectionRef> find(UUID inspectionId) {
         try {
             InspectionService.InspectionHeader h = inspections.loadHeader(inspectionId);

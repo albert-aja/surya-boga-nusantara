@@ -102,7 +102,7 @@ class AdjustmentApiIT extends PostgresIT {
     }
 
     private ResultActions act(User u, UUID id, String action, String json) throws Exception {
-        var req = post("/api/v1/adjustments/" + id + "/" + action).header("Authorization", u.bearer());
+        var req = post("/api/v1/adjustments/" + id + "/" + action).header("Authorization", u.bearer()).header("Idempotency-Key", UUID.randomUUID().toString());
         return json == null ? mvc.perform(req) : mvc.perform(req.contentType(MediaType.APPLICATION_JSON).content(json));
     }
 

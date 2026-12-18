@@ -25,6 +25,8 @@ class StandardCostSeries extends BaseEntity {
     @Column(nullable = false, length = 10)
     private String baseUom;
 
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.CHAR)
+
     @Column(nullable = false, columnDefinition = "char(3)", length = 3)
     private String currency = "IDR";
 }

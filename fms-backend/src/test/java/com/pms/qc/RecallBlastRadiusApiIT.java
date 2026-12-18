@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Needs Docker (Testcontainers). Edge behavior of the blast-radius endpoint; the planning logic is unit-tested. */
+@org.springframework.context.annotation.Import(com.pms.support.TestDecoderConfig.class)
 @AutoConfigureMockMvc
 class RecallBlastRadiusApiIT extends PostgresIT {
 

@@ -31,6 +31,8 @@ class OverheadAllocationRule extends BaseEntity {
     @Column(nullable = false, precision = 18, scale = 6)
     private BigDecimal ratePerBasisUnit;
 
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.CHAR)
+
     @Column(nullable = false, columnDefinition = "char(3)", length = 3)
     private String currency = "IDR";
 

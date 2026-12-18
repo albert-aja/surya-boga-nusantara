@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Needs Docker (Testcontainers). */
+@org.springframework.context.annotation.Import(com.pms.support.TestDecoderConfig.class)
 @AutoConfigureMockMvc
 class ProcessApiIT extends PostgresIT {
 

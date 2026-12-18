@@ -38,8 +38,8 @@ class JdbcApprovalStore implements ApprovalStore {
                 select id, doc_type, name, version, status, scope_type, scope_id,
                        allow_same_approver, valid_from, valid_to, created_at, updated_at
                   from approval.policy
-                 where (? is null or doc_type = ?)
-                   and (? is null or status = ?)
+                 where (?::text is null or doc_type = ?)
+                   and (?::text is null or status = ?)
                  order by doc_type, scope_type, version desc""",
                 this::mapPolicyHeader,
                 normDoc, normDoc == null ? null : normDoc.toUpperCase(Locale.ROOT),
@@ -258,9 +258,9 @@ class JdbcApprovalStore implements ApprovalStore {
                        requested_by, requested_at, status, current_step_no, metrics::text as metrics_json,
                        resolution_note, resolved_at, command_id
                   from approval.request
-                 where (? is null or doc_type = ?)
+                 where (?::text is null or doc_type = ?)
                    and (?::uuid is null or doc_id = ?::uuid)
-                   and (? is null or status = ?)
+                   and (?::text is null or status = ?)
                  order by requested_at desc
                  limit ?""",
                 this::mapRequest,
@@ -280,7 +280,7 @@ class JdbcApprovalStore implements ApprovalStore {
                        resolution_note, resolved_at, command_id
                   from approval.request
                  where status = 'PENDING'
-                   and (? is null or doc_type = ?)
+                   and (?::text is null or doc_type = ?)
                    and (?::uuid is null or factory_id = ?::uuid)
                  order by requested_at asc
                  limit ?""",

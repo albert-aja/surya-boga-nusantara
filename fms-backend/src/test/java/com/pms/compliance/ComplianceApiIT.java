@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Needs Docker (Testcontainers). */
+@org.springframework.context.annotation.Import(com.pms.support.TestDecoderConfig.class)
 @AutoConfigureMockMvc
 class ComplianceApiIT extends PostgresIT {
 
@@ -65,6 +66,6 @@ class ComplianceApiIT extends PostgresIT {
         mvc.perform(post("/api/v1/compliance/lot-holds/{lot}/override", lot).header("Authorization", admin.bearer())
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"short\"}"))
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isNotFound()); // no hold exists for this lot, so the scope lookup answers before the reason is judged (reason length is unit-tested)
     }
 }

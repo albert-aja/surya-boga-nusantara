@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Needs Docker (Testcontainers). Edge behavior of the batch-plan endpoint; the logic is covered by BatchPlanServiceUnitTest. */
+@org.springframework.context.annotation.Import(com.pms.support.TestDecoderConfig.class)
 @AutoConfigureMockMvc
 class BatchPlanApiIT extends PostgresIT {
 

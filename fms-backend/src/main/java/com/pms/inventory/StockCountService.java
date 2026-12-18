@@ -93,7 +93,7 @@ class StockCountService {
                        c.reason, c.submitted_by, c.approved_by, c.created_at,
                        (select count(*) from inv.stock_count_line l where l.stock_count_id = c.id) as line_count
                   from inv.stock_count c
-                 where (? is null or c.status = ?)
+                 where (?::text is null or c.status = ?)
                    and (?::uuid is null or c.warehouse_id = ?::uuid)
                  order by c.created_at desc
                  limit ?""",

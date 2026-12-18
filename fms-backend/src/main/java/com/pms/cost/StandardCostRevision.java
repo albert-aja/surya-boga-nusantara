@@ -53,6 +53,8 @@ class StandardCostRevision extends BaseEntity {
     @Column(nullable = false, precision = 18, scale = 6)
     private BigDecimal totalPerBaseUom = BigDecimal.ZERO;
 
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.CHAR)
+
     @Column(columnDefinition = "char(3)", length = 3)
     private String reportingCurrency;
 

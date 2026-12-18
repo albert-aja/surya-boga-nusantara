@@ -108,6 +108,7 @@ class InventoryIsolationIT extends PostgresIT {
             default -> post(path);
         };
         b.contentType(MediaType.APPLICATION_JSON);
+        if ("POST".equals(method)) b.header("Idempotency-Key", java.util.UUID.randomUUID().toString());
         if (u != null) b.header("Authorization", u.bearer());
         return b;
     }

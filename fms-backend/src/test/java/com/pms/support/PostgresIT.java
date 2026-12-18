@@ -9,7 +9,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @SpringBootTest
 public abstract class PostgresIT {
 
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine").withCommand("postgres", "-c", "max_connections=600");
 
     static {
         POSTGRES.start();

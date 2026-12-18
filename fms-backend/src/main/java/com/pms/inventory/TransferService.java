@@ -87,7 +87,7 @@ class TransferService {
                        t.status, t.reason, t.posted_by, t.posted_at, t.created_at,
                        (select count(*) from inv.transfer_line l where l.transfer_id = t.id) as line_count
                   from inv.transfer t
-                 where (? is null or t.status = ?)
+                 where (?::text is null or t.status = ?)
                    and (?::uuid is null or t.from_warehouse_id = ?::uuid or t.to_warehouse_id = ?::uuid)
                  order by t.created_at desc
                  limit ?""",
