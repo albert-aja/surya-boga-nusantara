@@ -24,6 +24,12 @@ final class FefoRanker {
 
     private record Unranked(LotStock lot, BigDecimal remaining, BigDecimal consumed, List<String> flags, int group) { }
 
+    /** Hours of shelf life a lot had when it was first stocked: expiry minus first stock-in (never negative). */
+    static BigDecimal startHours(LotStock lot) {
+        return BigDecimal.valueOf(Duration.between(lot.firstStockInAt(), lot.expiresAt()).toSeconds())
+                .divide(BigDecimal.valueOf(3600), 2, RoundingMode.HALF_UP).max(BigDecimal.ZERO);
+    }
+
     static List<RankedLot> rank(List<LotStock> lots, Function<LotStock, List<TempReading>> history, Map<String, Object> q10Params, Instant now) {
         List<Unranked> items = new ArrayList<>();
         for (LotStock lot : lots) {
@@ -31,8 +37,7 @@ final class FefoRanker {
                 items.add(new Unranked(lot, null, null, List.of(), 1));
                 continue;
             }
-            BigDecimal startHours = BigDecimal.valueOf(Duration.between(lot.firstStockInAt(), lot.expiresAt()).toSeconds())
-                    .divide(BigDecimal.valueOf(3600), 2, RoundingMode.HALF_UP).max(BigDecimal.ZERO);
+            BigDecimal startHours = startHours(lot);
             RuleResult res = RULE.evaluate(new Q10Input(startHours, history.apply(lot)), q10Params);
             List<String> flags = res.flags().stream().map(f -> f.code()).toList();
             boolean expired = flags.contains("SHELF_LIFE_EXPIRED");

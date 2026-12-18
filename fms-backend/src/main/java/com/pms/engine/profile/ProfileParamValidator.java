@@ -20,7 +20,8 @@ final class ProfileParamValidator {
     /** Numbers that may be absent, but must be numbers when present. */
     private static final Map<String, List<String>> OPTIONAL_NUMBERS = Map.of(
             "BAKERS_PERCENT", List.of("hydrationMinPct", "hydrationMaxPct"),
-            "MAP_GAS", List.of("co2MinPct", "co2MaxPct"));
+            "MAP_GAS", List.of("co2MinPct", "co2MaxPct"),
+            "Q10_SHELF_LIFE", List.of("staleAfterMinutes"));
     private static final Map<String, List<String>> LISTS = Map.of("CHANGEOVER", List.of("incompatible"));
     /** Keys that must be strictly above zero / at least zero. */
     private static final Map<String, List<String>> POSITIVE = Map.of(
@@ -61,6 +62,9 @@ final class ProfileParamValidator {
             if (!(p.get(key) instanceof List<?>)) {
                 throw new IllegalArgumentException("profile param '" + key + "' is required and must be a list");
             }
+        }
+        if ("Q10_SHELF_LIFE".equals(ruleCode) && p.containsKey("staleAfterMinutes") && num(p, "staleAfterMinutes").signum() <= 0) {
+            throw new IllegalArgumentException("profile param 'staleAfterMinutes' must be > 0");
         }
         for (String key : POSITIVE.getOrDefault(ruleCode, List.of())) {
             if (num(p, key).signum() <= 0) throw new IllegalArgumentException("profile param '" + key + "' must be > 0");

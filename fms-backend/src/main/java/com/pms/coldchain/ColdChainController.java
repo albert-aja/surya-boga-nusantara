@@ -31,11 +31,13 @@ class ColdChainController {
     private final ReadingService readings;
     private final ScopeGuard scope;
     private final IdempotencyService idempotency;
+    private final LotShelfLifeService shelfLife;
 
-    ColdChainController(ReadingService readings, ScopeGuard scope, IdempotencyService idempotency) {
+    ColdChainController(ReadingService readings, ScopeGuard scope, IdempotencyService idempotency, LotShelfLifeService shelfLife) {
         this.readings = readings;
         this.scope = scope;
         this.idempotency = idempotency;
+        this.shelfLife = shelfLife;
     }
 
     @PostMapping("/warehouses/{warehouseId}/readings")
@@ -55,6 +57,23 @@ class ColdChainController {
                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
         requireScope("COLD_VIEW", factoryId, warehouseId);
         return readings.list(warehouseId, from, to).stream().map(ReadingResponse::of).toList();
+    }
+
+    @GetMapping("/fefo")
+    @PreAuthorize("hasAuthority('COLD_VIEW')")
+    LotShelfLifeService.FefoResult fefo(@RequestParam UUID factoryId, @RequestParam UUID warehouseId, @RequestParam UUID itemId) {
+        requireScope("COLD_VIEW", factoryId, warehouseId);
+        return shelfLife.fefo(factoryId, warehouseId, itemId);
+    }
+
+    @PostMapping("/lots/{lotId}/assessment")
+    @PreAuthorize("hasAuthority('COLD_RECORD')")
+    ResponseEntity<LotShelfLifeService.Assessment> assess(@PathVariable UUID lotId, @RequestHeader("Idempotency-Key") UUID key,
+                                                          @Valid @RequestBody AssessmentRequest req) {
+        requireScope("COLD_RECORD", req.factoryId(), req.warehouseId());
+        return idempotency.execute("cold.assessment", key, Map.of("lotId", lotId, "req", req), 201, "calculation_trace",
+                LotShelfLifeService.Assessment::traceId, LotShelfLifeService.Assessment.class,
+                () -> shelfLife.assess(req.factoryId(), req.warehouseId(), lotId, req.deviceTime(), currentStaff()));
     }
 
     private void requireScope(String permission, UUID factoryId, UUID warehouseId) {

@@ -54,4 +54,18 @@ class ColdChainApiIT extends PostgresIT {
         add(admin, "{\"factoryId\":\"" + UUID.randomUUID() + "\",\"measuredAt\":\"" + Instant.now() + "\"}")
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void viewerCannotAssessButCanBeRefusedFefoOutsideScope() throws Exception {
+        mvc.perform(post("/api/v1/cold-chain/lots/{id}/assessment", UUID.randomUUID())
+                        .header("Authorization", viewer.bearer()).header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"factoryId\":\"" + UUID.randomUUID() + "\",\"warehouseId\":\"" + UUID.randomUUID() + "\",\"deviceTime\":\"" + Instant.now() + "\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/cold-chain/fefo")
+                        .header("Authorization", admin.bearer())
+                        .param("factoryId", UUID.randomUUID().toString()).param("warehouseId", UUID.randomUUID().toString())
+                        .param("itemId", UUID.randomUUID().toString()))
+                .andExpect(status().isNotFound());
+    }
 }

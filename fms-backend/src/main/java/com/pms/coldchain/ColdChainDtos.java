@@ -12,3 +12,5 @@ record ReadingResponse(UUID id, UUID warehouseId, Instant measuredAt, BigDecimal
         return new ReadingResponse(r.id(), r.warehouseId(), r.measuredAt(), r.tempC());
     }
 }
+
+record AssessmentRequest(@NotNull UUID factoryId, @NotNull UUID warehouseId, @NotNull Instant deviceTime) { }

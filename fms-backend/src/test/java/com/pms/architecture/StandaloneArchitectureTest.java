@@ -119,6 +119,19 @@ class StandaloneArchitectureTest {
                     .because("compliance is reached from procurement through platform.compliance interfaces, never the reverse");
 
     @ArchTest
+    static final ArchRule coldChainUsesOnlyPublicApis =
+            noClasses().that().resideInAPackage("com.pms.coldchain..")
+                    .should().dependOnClassesThat().resideInAnyPackage("com.pms.org..", "com.pms.iam..", "com.pms.procurement..",
+                            "com.pms.wo..", "com.pms.qc..", "com.pms.packing..", "com.pms.compliance..")
+                    .because("cold chain reads inventory only through StockLotQuery/LotQuery and locations through platform.scope");
+
+    @ArchTest
+    static final ArchRule nobodyDependsOnColdChain =
+            noClasses().that().resideOutsideOfPackage("com.pms.coldchain..")
+                    .should().dependOnClassesThat().resideInAPackage("com.pms.coldchain..")
+                    .because("cold chain sits on top of inventory and the engine; the dependency never points back");
+
+    @ArchTest
     static final ArchRule bomUsesOnlyPublicItemApis =
             noClasses().that().resideInAPackage("com.pms.bom..")
                     .should().dependOnClassesThat().resideInAnyPackage("com.pms.org..", "com.pms.iam..", "com.pms.inventory..")
