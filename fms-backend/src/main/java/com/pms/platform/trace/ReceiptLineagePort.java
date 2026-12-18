@@ -1,0 +1,18 @@
+package com.pms.platform.trace;
+
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+
+/** Platform seam: which posted goods receipt (and supplier) a lot came from, without depending on the procurement module. */
+public interface ReceiptLineagePort {
+
+    record ReceiptSource(UUID lotId, UUID receiptId, String receiptNo, UUID supplierId, Instant postedAt) { }
+
+    /** Posted receipt lines for these lots; a lot received on several receipts yields several sources. */
+    List<ReceiptSource> sourcesOf(Collection<UUID> lotIds);
+
+    /** Lots received from a supplier on posted receipts with {@code from <= postedAt <= to}. */
+    List<UUID> lotsReceivedFrom(UUID supplierId, Instant from, Instant to);
+}
