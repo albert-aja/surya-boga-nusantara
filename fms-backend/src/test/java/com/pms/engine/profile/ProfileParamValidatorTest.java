@@ -53,4 +53,56 @@ class ProfileParamValidatorTest {
         assertThatThrownBy(() -> ProfileParamValidator.validate("MOISTURE_CURVE", Map.of("targetLossPct", 12, "overDryMarginPct", 3)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxRatePctPerHour");
     }
+
+    @Test
+    void packOutRulesAreKnown() {
+        assertThatCode(() -> ProfileParamValidator.validate("NET_WEIGHT",
+                Map.of("labelWeightG", 500, "mavG", 15, "giveawayWarnG", 5, "maxT1SharePct", 2.5))).doesNotThrowAnyException();
+        assertThatCode(() -> ProfileParamValidator.validate("MAP_GAS", Map.of("o2MaxPct", 2.0))).doesNotThrowAnyException();
+        assertThatCode(() -> ProfileParamValidator.validate("MAP_GAS",
+                Map.of("o2MaxPct", 2.0, "co2MinPct", 20, "co2MaxPct", 40))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void netWeightLimitsMustBeInRange() {
+        assertThatThrownBy(() -> ProfileParamValidator.validate("NET_WEIGHT",
+                Map.of("labelWeightG", 0, "mavG", 15, "giveawayWarnG", 5, "maxT1SharePct", 2.5)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("labelWeightG");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("NET_WEIGHT",
+                Map.of("labelWeightG", 500, "mavG", -1, "giveawayWarnG", 5, "maxT1SharePct", 2.5)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("mavG");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("NET_WEIGHT",
+                Map.of("labelWeightG", 500, "mavG", 15, "giveawayWarnG", -1, "maxT1SharePct", 2.5)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("giveawayWarnG");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("NET_WEIGHT", Map.of("labelWeightG", 500, "mavG", 15)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("giveawayWarnG");
+    }
+
+    @Test
+    void mapGasBandMustBeCompleteAndOrdered() {
+        assertThatThrownBy(() -> ProfileParamValidator.validate("MAP_GAS", Map.of("o2MaxPct", 2.0, "co2MinPct", 20)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("co2");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("MAP_GAS", Map.of("o2MaxPct", 2.0, "co2MinPct", 50, "co2MaxPct", 40)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ProfileParamValidator.validate("MAP_GAS", Map.of("o2MaxPct", -1)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("o2MaxPct");
+    }
+
+    @Test
+    void earlierRulesGetTheirMissingRangeChecks() {
+        assertThatThrownBy(() -> ProfileParamValidator.validate("BAKERS_PERCENT", Map.of("mixerMaxKg", 0)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("mixerMaxKg");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("BAKERS_PERCENT",
+                Map.of("mixerMaxKg", 20, "hydrationMinPct", 80, "hydrationMaxPct", 70)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("hydration");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("MOISTURE_CURVE",
+                Map.of("targetLossPct", 0, "overDryMarginPct", 3, "maxRatePctPerHour", 8)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("targetLossPct");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("MOISTURE_CURVE",
+                Map.of("targetLossPct", 12, "overDryMarginPct", -1, "maxRatePctPerHour", 8)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("overDryMarginPct");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("AQL_SAMPLING",
+                Map.of("acceptMaxDefectPct", 4.0, "conditionalMaxDefectPct", 2.0)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }
