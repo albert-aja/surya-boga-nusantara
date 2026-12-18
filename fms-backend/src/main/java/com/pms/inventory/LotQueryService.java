@@ -1,6 +1,8 @@
 package com.pms.inventory;
 
+import java.util.LinkedHashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -26,5 +28,11 @@ class LotQueryService implements LotQuery {
                         rs.getTimestamp("expires_at") == null ? null : rs.getTimestamp("expires_at").toInstant(),
                         rs.getString("status")),
                 lotId).stream().findFirst();
+    }
+
+    @Override
+    public Set<UUID> factoriesHolding(UUID lotId) {
+        return new LinkedHashSet<>(jdbc.queryForList(
+                "select distinct factory_id from inv.stock_balance where lot_id = ? and qty_on_hand > 0", UUID.class, lotId));
     }
 }
