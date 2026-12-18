@@ -34,6 +34,7 @@ import com.pms.qc.QcPhase4bDtos.RecallQuarantineRequest;
 import com.pms.qc.QcPhase4bDtos.RecallSubjectInput;
 import com.pms.qc.QcPhase4bDtos.RecallSubjectResponse;
 import com.pms.qc.QcPhase4bDtos.RecallSummary;
+import com.pms.platform.trace.LotLineage;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -80,10 +81,12 @@ class RecallService {
     private final ScopeGuard scope;
     private final AuditService audit;
     private final Clock clock;
+    private final LotLineage lineage;
 
     RecallService(JdbcTemplate jdbc, InventoryTraceQuery traces, ProductionGenealogyPort genealogy,
                   LotStatusService lotStatuses, ItemQuery items, FactoryDirectory factories,
-                  NumberingService numbering, ScopeGuard scope, AuditService audit, Clock clock) {
+                  NumberingService numbering, ScopeGuard scope, AuditService audit, Clock clock,
+                  LotLineage lineage) {
         this.jdbc = jdbc;
         this.named = new NamedParameterJdbcTemplate(jdbc);
         this.traces = traces;
@@ -95,6 +98,7 @@ class RecallService {
         this.scope = scope;
         this.audit = audit;
         this.clock = clock;
+        this.lineage = lineage;
     }
 
     @Transactional(readOnly = true)
@@ -224,6 +228,59 @@ class RecallService {
         int count = runTraceInternal(id, h.factoryId(), me);
         audit.record("QC_RECALL_TRACED", "recall", id, h.factoryId(), null, Map.of("findings", count));
         return loadDetail(loadHeader(id));
+    }
+
+    /**
+     * Widens the recall to its blast radius: lots upstream of the subject lots and every other lot made from those upstream lots,
+     * as warehouse and work-order findings. Existing findings are left untouched; the normal quarantine then covers them all.
+     */
+    BlastRadiusResult traceBlastRadius(UUID id, Integer maxDepth) {
+        RecallHeader h = lockHeader(id);
+        requireManage(h.factoryId());
+        if ("CLOSED".equals(h.status())) {
+            throw new ConflictException("Cannot trace a CLOSED recall");
+        }
+        UUID me = currentStaff();
+        Set<UUID> visible = visibleTraceFactories(h.factoryId());
+        Set<UUID> seeds = subjectLots(id, visible);
+        LotLineage.Graph graph = lineage.graph(seeds, LotLineage.Direction.BLAST_RADIUS,
+                maxDepth == null ? 5 : maxDepth, visible);
+        Set<String> existing = new HashSet<>(jdbc.query(
+                "select location_type, location_id, item_id, lot_id from qc.recall_finding where recall_id = ?",
+                (rs, n) -> BlastRadiusPlanner.key(rs.getString("location_type"), rs.getObject("location_id", UUID.class),
+                        rs.getObject("item_id", UUID.class), rs.getObject("lot_id", UUID.class)), id));
+        BlastRadiusPlanner.Plan plan = BlastRadiusPlanner.plan(graph, existing);
+        for (BlastRadiusPlanner.PlannedFinding f : plan.findings()) {
+            jdbc.update("""
+                    insert into qc.recall_finding(id, recall_id, factory_id, location_type, location_id, location_ref,
+                        item_id, lot_id, lot_no, qty, status, note)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'FOUND', ?)
+                    on conflict do nothing""",
+                    UUID.randomUUID(), id, f.factoryId(), f.locationType(), f.locationId(), f.locationRef(),
+                    f.itemId(), f.lotId(), f.lotNo(), f.qty(), f.note());
+        }
+        appendLog(id, me, "TRACED_BLAST_RADIUS", "Blast radius: " + graph.nodes().size() + " lot(s), "
+                + plan.findings().size() + " finding(s) added" + (plan.truncated() ? " (truncated)" : ""));
+        audit.record("QC_RECALL_BLAST_RADIUS", "recall", id, h.factoryId(), null,
+                Map.of("findingsAdded", plan.findings().size(), "truncated", plan.truncated()));
+        return new BlastRadiusResult(plan.findings().size(), graph.nodes().size(), plan.truncated());
+    }
+
+    /** Lots named by the recall's subjects only (not by its findings), so repeated runs never widen the seeds. */
+    private Set<UUID> subjectLots(UUID recallId, Set<UUID> visible) {
+        Set<UUID> lotIds = new LinkedHashSet<>();
+        for (RecallSubjectResponse s : loadSubjects(recallId)) {
+            switch (s.subjectType()) {
+                case "LOT" -> lotIds.add(s.subjectId());
+                case "SERIAL" -> traces.findSerialById(s.subjectId()).ifPresent(ser -> {
+                    if (ser.lotId() != null) lotIds.add(ser.lotId());
+                });
+                case "PALLET" -> traces.findPalletById(s.subjectId(), visible).ifPresent(pd ->
+                        pd.contents().stream().map(PalletLine::lotId).filter(Objects::nonNull).forEach(lotIds::add));
+                default -> { }
+            }
+        }
+        return lotIds;
     }
 
     RecallDetail quarantine(UUID id, RecallQuarantineRequest req) {

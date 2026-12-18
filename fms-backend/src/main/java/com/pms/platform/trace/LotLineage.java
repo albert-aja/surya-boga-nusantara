@@ -22,7 +22,7 @@ public interface LotLineage {
                 List<StockSpot> stock, List<UUID> receiptIds) { }
 
     /** An edge always points in production direction: input lot to output lot of work order {@code woId}. */
-    record GraphEdge(UUID fromLotId, UUID toLotId, UUID woId, String woNo) { }
+    record GraphEdge(UUID fromLotId, UUID toLotId, UUID woId, String woNo, UUID factoryId) { }
 
     record Graph(List<Node> nodes, List<GraphEdge> edges, boolean truncated) { }
 

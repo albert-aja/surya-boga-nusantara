@@ -101,7 +101,7 @@ class LotGraphService implements LotLineage {
                         depthOf.getOrDefault(l, 0), role.get(l), stock.getOrDefault(l, List.of()), receiptIds.getOrDefault(l, List.of())))
                 .toList();
         List<GraphEdge> graphEdges = edges.stream().filter(e -> keptSet.contains(e.inputLotId()) && keptSet.contains(e.outputLotId()))
-                .map(e -> new GraphEdge(e.inputLotId(), e.outputLotId(), e.woId(), e.woNo()))
+                .map(e -> new GraphEdge(e.inputLotId(), e.outputLotId(), e.woId(), e.woNo(), e.factoryId()))
                 .distinct().sorted(Comparator.comparing(GraphEdge::woNo)).toList();
         return new Graph(nodes, graphEdges, truncated);
     }
