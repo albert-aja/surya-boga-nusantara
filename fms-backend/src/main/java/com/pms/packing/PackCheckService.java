@@ -73,6 +73,7 @@ class PackCheckService {
 
     private <I> PackCheck run(UUID factoryId, UUID lotId, String type, Rule<I> rule, I input, Instant deviceTime, UUID by) {
         LotRef lot = lots.find(lotId).orElseThrow(() -> new NotFoundException("Lot not found"));
+        if (!lot.factoryIds().contains(factoryId)) throw new NotFoundException("Lot not found");
         if (!CHECKABLE.contains(lot.status())) {
             throw new ConflictException("Pack-out checks can only be recorded on a QUARANTINE lot, before release (status is " + lot.status() + ")");
         }

@@ -17,6 +17,6 @@ class LotQueryLookup implements LotLookup {
 
     @Override
     public Optional<LotRef> find(UUID lotId) {
-        return lots.find(lotId).map(l -> new LotRef(l.id(), l.itemId(), l.status()));
+        return lots.find(lotId).map(l -> new LotRef(l.id(), l.itemId(), l.status(), lots.factoriesHolding(lotId)));
     }
 }

@@ -41,12 +41,13 @@ class PackCheckServiceUnitTest {
     }
 
     private String lotStatus = "QUARANTINE";
+    private java.util.Set<UUID> holders = java.util.Set.of(FACTORY);
     private final MemStore store = new MemStore();
     private final InMemoryProfileRepository repo = new InMemoryProfileRepository();
     private final ProcessProfileService profiles = new ProcessProfileService(repo, CLOCK);
     private final List<CalculationTrace> traces = new ArrayList<>();
     private final RuleRunner runner = new RuleRunner(profiles, traces::add, CLOCK, JsonMapper.builder().build());
-    private final LotLookup lots = id -> id.equals(LOT) ? Optional.of(new LotRef(LOT, ITEM, lotStatus)) : Optional.empty();
+    private final LotLookup lots = id -> id.equals(LOT) ? Optional.of(new LotRef(LOT, ITEM, lotStatus, holders)) : Optional.empty();
     private final PackCheckService service = new PackCheckService(lots, store, profiles, runner, JsonMapper.builder().build(), CLOCK);
     private static final Instant DEVICE = Instant.parse("2026-12-18T02:55:00Z");
 
@@ -125,5 +126,23 @@ class PackCheckServiceUnitTest {
         PackCheck c = service.runNetWeight(FACTORY, LOT, w("251", "252", "253"), null, DEVICE, USER);
         assertThat(c.blocking()).isFalse();
         assertThat(new BigDecimal(String.valueOf(c.metrics().get("giveawayPerUnitG")))).isEqualByComparingTo("2");
+    }
+
+    @Test
+    void claimedFactoryMustHoldTheLot() {
+        UUID other = UUID.randomUUID();
+        assertThatThrownBy(() -> service.runNetWeight(other, LOT, w("502"), null, DEVICE, USER)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> service.runMap(other, LOT, BigDecimal.ONE, null, true, DEVICE, USER)).isInstanceOf(NotFoundException.class);
+        assertThat(store.rows).isEmpty();
+        assertThat(traces).isEmpty();
+    }
+
+    @Test
+    void lotHeldInTwoFactoriesAcceptsEitherHolder() {
+        UUID other = UUID.randomUUID();
+        holders = java.util.Set.of(FACTORY, other);
+        profile(null, "NET_WEIGHT", Map.of("labelWeightG", 500, "mavG", 15, "giveawayWarnG", 5, "maxT1SharePct", 2.5));
+        service.runNetWeight(FACTORY, LOT, w("502"), null, DEVICE, USER);
+        assertThat(store.rows).hasSize(1);
     }
 }

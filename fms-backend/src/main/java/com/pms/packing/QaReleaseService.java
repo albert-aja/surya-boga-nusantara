@@ -37,6 +37,7 @@ class QaReleaseService {
     @Transactional
     LotRef release(UUID factoryId, UUID lotId, String note, UUID by) {
         LotRef lot = lots.find(lotId).orElseThrow(() -> new NotFoundException("Lot not found"));
+        if (!lot.factoryIds().contains(factoryId)) throw new NotFoundException("Lot not found");
         if (!"QUARANTINE".equals(lot.status())) {
             throw new ConflictException("LOT_NOT_IN_QUARANTINE", "Only a QUARANTINE lot can be released (status is " + lot.status() + ")");
         }
@@ -57,7 +58,7 @@ class QaReleaseService {
         requireCheck(factoryId, lot, today, PackCheckService.NET_WEIGHT, "NET_WEIGHT");
         requireCheck(factoryId, lot, today, PackCheckService.MAP, "MAP_GAS");
         releaser.release(lotId, factoryId, "QA release: " + why);
-        return new LotRef(lot.lotId(), lot.itemId(), "AVAILABLE");
+        return new LotRef(lot.lotId(), lot.itemId(), "AVAILABLE", lot.factoryIds());
     }
 
     private void requireCheck(UUID factoryId, LotRef lot, LocalDate today, String checkType, String ruleCode) {

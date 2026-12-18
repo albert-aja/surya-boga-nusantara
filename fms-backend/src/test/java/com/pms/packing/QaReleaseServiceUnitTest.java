@@ -37,7 +37,7 @@ class QaReleaseServiceUnitTest {
         if (releaseFailure != null) throw releaseFailure;
         released.add(lotId + "|" + reason);
     };
-    private final LotLookup lots = id -> id.equals(LOT) ? Optional.of(new LotRef(LOT, ITEM, lotStatus)) : Optional.empty();
+    private final LotLookup lots = id -> id.equals(LOT) ? Optional.of(new LotRef(LOT, ITEM, lotStatus, java.util.Set.of(FACTORY))) : Optional.empty();
     private boolean flagged = true, openInspection = false, failedInspection = false;
     private final ReleasePolicy policy = new ReleasePolicy() {
         public boolean qaReleaseApplies(UUID itemId) { return flagged; }
@@ -153,5 +153,11 @@ class QaReleaseServiceUnitTest {
         check("NET_WEIGHT", true); // no profile activated: it was retired or is not effective yet
         assertThatThrownBy(() -> service.release(FACTORY, LOT, NOTE, USER))
                 .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("BLOCKING_PACK_CHECK");
+    }
+
+    @Test
+    void claimedFactoryMustHoldTheLot() {
+        assertThatThrownBy(() -> service.release(UUID.randomUUID(), LOT, NOTE, USER)).isInstanceOf(NotFoundException.class);
+        assertThat(released).isEmpty();
     }
 }
