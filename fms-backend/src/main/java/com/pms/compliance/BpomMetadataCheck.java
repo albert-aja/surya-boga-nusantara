@@ -15,8 +15,13 @@ final class BpomMetadataCheck {
         if (rules == null || !rules.bpomRequired()) return out;
         if (rules.bpomRegNo() == null || rules.bpomRegNo().isBlank()) out.add("BPOM registration number missing");
         String pattern = rules.batchCodePattern();
-        if (pattern != null && !pattern.isBlank() && (lotNo == null || !lotNo.matches(pattern))) {
-            out.add("batch code " + (lotNo == null ? "(none)" : lotNo) + " does not match the registered format");
+        if (pattern != null && !pattern.isBlank()) {
+            SafeRegex.Result r = lotNo == null ? SafeRegex.Result.NO_MATCH : SafeRegex.matches(pattern, lotNo);
+            if (r == SafeRegex.Result.NO_MATCH) {
+                out.add("batch code " + (lotNo == null ? "(none)" : lotNo) + " does not match the registered format");
+            } else if (r != SafeRegex.Result.MATCH) {
+                out.add("batch code format could not be checked (" + r + "); fix the batch code pattern");
+            }
         }
         if (expiresAt == null) out.add("expiry date missing");
         return out;

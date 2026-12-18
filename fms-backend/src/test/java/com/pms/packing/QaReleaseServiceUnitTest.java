@@ -38,7 +38,13 @@ class QaReleaseServiceUnitTest {
         released.add(lotId + "|" + reason);
     };
     private final LotLookup lots = id -> id.equals(LOT) ? Optional.of(new LotRef(LOT, ITEM, lotStatus)) : Optional.empty();
-    private final QaReleaseService service = new QaReleaseService(lots, store, profiles, releaser, CLOCK);
+    private boolean flagged = true, openInspection = false, failedInspection = false;
+    private final ReleasePolicy policy = new ReleasePolicy() {
+        public boolean qaReleaseApplies(UUID itemId) { return flagged; }
+        public boolean hasOpenInspection(UUID lotId) { return openInspection; }
+        public boolean hasFailedInspection(UUID lotId) { return failedInspection; }
+    };
+    private final QaReleaseService service = new QaReleaseService(lots, store, profiles, releaser, policy, CLOCK);
 
     private void activate(String rule) {
         ProcessProfile p = profiles.create(FACTORY, rule, null, LocalDate.of(2026, 1, 1),
@@ -120,5 +126,32 @@ class QaReleaseServiceUnitTest {
         releaseFailure = new BusinessRuleException("LOT_ON_COMPLIANCE_HOLD", "held for Halal");
         assertThatThrownBy(() -> service.release(FACTORY, LOT, NOTE, USER))
                 .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("LOT_ON_COMPLIANCE_HOLD");
+    }
+
+    @Test
+    void itemNotFlaggedForQaReleaseIsRefused() {
+        flagged = false;
+        assertThatThrownBy(() -> service.release(FACTORY, LOT, NOTE, USER))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("ITEM_NOT_QA_FLAGGED");
+        assertThat(released).isEmpty();
+    }
+
+    @Test
+    void openOrFailedIncomingInspectionRefusesRelease() {
+        openInspection = true;
+        assertThatThrownBy(() -> service.release(FACTORY, LOT, NOTE, USER))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("QC_INSPECTION_OPEN");
+        openInspection = false;
+        failedInspection = true;
+        assertThatThrownBy(() -> service.release(FACTORY, LOT, NOTE, USER))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("QC_INSPECTION_FAILED");
+        assertThat(released).isEmpty();
+    }
+
+    @Test
+    void aBlockingLatestCheckBlocksEvenWhenNoProfileIsActiveAnymore() {
+        check("NET_WEIGHT", true); // no profile activated: it was retired or is not effective yet
+        assertThatThrownBy(() -> service.release(FACTORY, LOT, NOTE, USER))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("BLOCKING_PACK_CHECK");
     }
 }

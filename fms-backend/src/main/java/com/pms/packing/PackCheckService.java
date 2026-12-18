@@ -33,7 +33,7 @@ class PackCheckService {
 
     static final String NET_WEIGHT = "NET_WEIGHT";
     static final String MAP = "MAP";
-    private static final Set<String> CHECKABLE = Set.of("QUARANTINE", "AVAILABLE");
+    private static final Set<String> CHECKABLE = Set.of("QUARANTINE");
 
     private final LotLookup lots;
     private final PackCheckStore store;
@@ -74,7 +74,7 @@ class PackCheckService {
     private <I> PackCheck run(UUID factoryId, UUID lotId, String type, Rule<I> rule, I input, Instant deviceTime, UUID by) {
         LotRef lot = lots.find(lotId).orElseThrow(() -> new NotFoundException("Lot not found"));
         if (!CHECKABLE.contains(lot.status())) {
-            throw new ConflictException("Checks can only be recorded on a QUARANTINE or AVAILABLE lot (status is " + lot.status() + ")");
+            throw new ConflictException("Pack-out checks can only be recorded on a QUARANTINE lot, before release (status is " + lot.status() + ")");
         }
         LocalDate today = LocalDate.ofInstant(Instant.now(clock), ZoneOffset.UTC);
         ProcessProfile profile;

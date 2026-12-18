@@ -39,6 +39,9 @@ class ProfileAdminService {
     ProfileResponse create(ProfileRequest req) {
         requireManage();
         String ruleCode = req.ruleCode().trim().toUpperCase();
+        if (ProfileParamValidator.requiresItem(ruleCode) && req.itemId() == null) {
+            throw new BusinessRuleException("PROFILE_ITEM_REQUIRED", ruleCode + " profiles must be item-specific (set itemId)");
+        }
         try {
             ProfileParamValidator.validate(ruleCode, req.params());
         } catch (IllegalArgumentException e) {

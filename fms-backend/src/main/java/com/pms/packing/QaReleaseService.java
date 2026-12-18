@@ -22,13 +22,15 @@ class QaReleaseService {
     private final PackCheckStore store;
     private final ProcessProfileService profiles;
     private final LotReleaser releaser;
+    private final ReleasePolicy policy;
     private final Clock clock;
 
-    QaReleaseService(LotLookup lots, PackCheckStore store, ProcessProfileService profiles, LotReleaser releaser, Clock clock) {
+    QaReleaseService(LotLookup lots, PackCheckStore store, ProcessProfileService profiles, LotReleaser releaser, ReleasePolicy policy, Clock clock) {
         this.lots = lots;
         this.store = store;
         this.profiles = profiles;
         this.releaser = releaser;
+        this.policy = policy;
         this.clock = clock;
     }
 
@@ -42,6 +44,15 @@ class QaReleaseService {
         if (why.length() < MIN_NOTE_LENGTH) {
             throw new BusinessRuleException("RELEASE_NOTE_REQUIRED", "A release note of at least " + MIN_NOTE_LENGTH + " characters is required");
         }
+        if (!policy.qaReleaseApplies(lot.itemId())) {
+            throw new BusinessRuleException("ITEM_NOT_QA_FLAGGED", "This item is not flagged for QA release; use the normal QC route");
+        }
+        if (policy.hasOpenInspection(lotId)) {
+            throw new BusinessRuleException("QC_INSPECTION_OPEN", "The lot still has an open quality inspection");
+        }
+        if (policy.hasFailedInspection(lotId)) {
+            throw new BusinessRuleException("QC_INSPECTION_FAILED", "The lot has a failed quality inspection");
+        }
         LocalDate today = LocalDate.ofInstant(Instant.now(clock), ZoneOffset.UTC);
         requireCheck(factoryId, lot, today, PackCheckService.NET_WEIGHT, "NET_WEIGHT");
         requireCheck(factoryId, lot, today, PackCheckService.MAP, "MAP_GAS");
@@ -50,11 +61,13 @@ class QaReleaseService {
     }
 
     private void requireCheck(UUID factoryId, LotRef lot, LocalDate today, String checkType, String ruleCode) {
-        if (profiles.resolveActive(factoryId, ruleCode, lot.itemId(), today).isEmpty()) return;
-        PackCheck latest = store.latest(lot.lotId(), checkType)
-                .orElseThrow(() -> new BusinessRuleException("PACK_CHECK_REQUIRED", "A " + checkType + " check is required before release"));
-        if (latest.blocking()) {
-            throw new BusinessRuleException("BLOCKING_PACK_CHECK", "The latest " + checkType + " check is blocking (" + latest.flagCodes() + ")");
+        java.util.Optional<PackCheck> latest = store.latest(lot.lotId(), checkType);
+        // a blocking check always blocks, even if its profile has since been retired or replaced
+        if (latest.isPresent() && latest.get().blocking()) {
+            throw new BusinessRuleException("BLOCKING_PACK_CHECK", "The latest " + checkType + " check is blocking (" + latest.get().flagCodes() + ")");
+        }
+        if (latest.isEmpty() && profiles.resolveActive(factoryId, ruleCode, lot.itemId(), today).isPresent()) {
+            throw new BusinessRuleException("PACK_CHECK_REQUIRED", "A " + checkType + " check is required before release");
         }
     }
 }

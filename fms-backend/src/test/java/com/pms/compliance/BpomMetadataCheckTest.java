@@ -53,4 +53,10 @@ class BpomMetadataCheckTest {
     void allProblemsAreListed() {
         assertThat(BpomMetadataCheck.reasons(rules(true, null, "A+"), "B", null)).hasSize(3);
     }
+
+    @Test
+    void anUncheckablePatternBlocksInsteadOfPassing() {
+        assertThat(BpomMetadataCheck.reasons(rules(true, "MD 1", "("), "LOT-1", EXPIRY))
+                .hasSize(1).first().asString().contains("could not be checked");
+    }
 }

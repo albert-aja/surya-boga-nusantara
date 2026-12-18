@@ -32,9 +32,15 @@ final class ProfileParamValidator {
             "HALAL_CERT_GATE", List.of("expiringSoonDays"),
             "MOISTURE_CURVE", List.of("overDryMarginPct"),
             "NET_WEIGHT", List.of("giveawayWarnG", "maxT1SharePct"),
-            "MAP_GAS", List.of("o2MaxPct"));
+            "MAP_GAS", List.of("o2MaxPct"),
+            "Q10_SHELF_LIFE", List.of("lowHours"));
 
     private ProfileParamValidator() { }
+
+    /** Pack-out profiles describe one product (label weight, gas spec), so they must name an item. */
+    static boolean requiresItem(String ruleCode) {
+        return "NET_WEIGHT".equals(ruleCode) || "MAP_GAS".equals(ruleCode);
+    }
 
     static void validate(String ruleCode, Map<String, Object> params) {
         if (!NUMBERS.containsKey(ruleCode)) {

@@ -105,4 +105,13 @@ class ProfileParamValidatorTest {
                 Map.of("acceptMaxDefectPct", 4.0, "conditionalMaxDefectPct", 2.0)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void packOutProfilesMustBeItemSpecificAndQ10LowHoursNonNegative() {
+        assertThatCode(() -> { if (!ProfileParamValidator.requiresItem("NET_WEIGHT")) throw new IllegalStateException(); }).doesNotThrowAnyException();
+        assertThatCode(() -> { if (!ProfileParamValidator.requiresItem("MAP_GAS")) throw new IllegalStateException(); }).doesNotThrowAnyException();
+        assertThatCode(() -> { if (ProfileParamValidator.requiresItem("AQL_SAMPLING")) throw new IllegalStateException(); }).doesNotThrowAnyException();
+        assertThatThrownBy(() -> ProfileParamValidator.validate("Q10_SHELF_LIFE", Map.of("q10", 2, "refTempC", 4, "lowHours", -1)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("lowHours");
+    }
 }

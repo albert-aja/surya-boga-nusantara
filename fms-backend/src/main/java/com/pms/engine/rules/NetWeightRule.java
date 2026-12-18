@@ -68,7 +68,10 @@ public class NetWeightRule implements Rule<NetWeightInput> {
         steps.add("samples below T1: " + belowT1 + " of " + n + " (" + t1Share + "%, max " + maxT1 + "%)");
 
         List<Flag> flags = new ArrayList<>();
-        if (mean.compareTo(label) < 0 || belowT2 || t1Share.compareTo(maxT1) > 0) {
+        // decide on exact values; the rounded mean and share above are for display only
+        boolean meanBelowLabel = sum.compareTo(label.multiply(BigDecimal.valueOf(n))) < 0;
+        boolean t1ShareTooHigh = BigDecimal.valueOf(belowT1).multiply(HUNDRED).compareTo(maxT1.multiply(BigDecimal.valueOf(n))) > 0;
+        if (meanBelowLabel || belowT2 || t1ShareTooHigh) {
             flags.add(new Flag("UNDERWEIGHT_LEGAL_STOP", Severity.BLOCK));
         }
         if (giveaway.compareTo(warn) > 0) {

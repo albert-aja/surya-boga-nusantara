@@ -96,9 +96,9 @@ class PackCheckServiceUnitTest {
     }
 
     @Test
-    void availableLotAcceptsChecksButRejectedOrExpiredDoNot() {
+    void onlyQuarantinedLotsAcceptChecks() {
         lotStatus = "AVAILABLE";
-        service.runNetWeight(FACTORY, LOT, w("502"), null, DEVICE, USER);
+        assertThatThrownBy(() -> service.runNetWeight(FACTORY, LOT, w("502"), null, DEVICE, USER)).isInstanceOf(ConflictException.class);
         lotStatus = "REJECTED";
         assertThatThrownBy(() -> service.runNetWeight(FACTORY, LOT, w("502"), null, DEVICE, USER)).isInstanceOf(ConflictException.class);
         lotStatus = "EXPIRED";

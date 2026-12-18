@@ -111,4 +111,13 @@ class NetWeightRuleTest {
         assertThatThrownBy(() -> rule.evaluate(in, Map.of("labelWeightG", 500, "mavG", 15, "giveawayWarnG", 5)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxT1SharePct");
     }
+
+    @Test
+    void comparesExactlyNotOnRoundedValues() {
+        // true mean 499.9996 g rounds to 500.000 but is still below the label
+        assertThat(codes(rule.evaluate(new NetWeightInput(w("499.9996"), null), params))).containsExactly("UNDERWEIGHT_LEGAL_STOP");
+        // 1 of 3 below T1 is 33.333...%, above a 33.33% limit even though it rounds to 33.33
+        Map<String, Object> p = Map.of("labelWeightG", 500, "mavG", 15, "giveawayWarnG", 50, "maxT1SharePct", 33.33);
+        assertThat(codes(rule.evaluate(new NetWeightInput(w("520", "520", "484"), null), p))).contains("UNDERWEIGHT_LEGAL_STOP");
+    }
 }
