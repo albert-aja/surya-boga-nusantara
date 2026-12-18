@@ -145,6 +145,19 @@ class StandaloneArchitectureTest {
                     .because("other modules use the platform.trace.LotLineage seam, never the trace module itself");
 
     @ArchTest
+    static final ArchRule processUsesOnlyEngineAndPlatform =
+            noClasses().that().resideInAPackage("com.pms.process..")
+                    .should().dependOnClassesThat().resideInAnyPackage("com.pms.wo..", "com.pms.procurement..", "com.pms.qc..", "com.pms.inventory..",
+                            "com.pms.packing..", "com.pms.compliance..", "com.pms.coldchain..", "com.pms.trace..", "com.pms.org..", "com.pms.iam..")
+                    .because("process checks are pure engine runs on a referenced subject; they read no other module");
+
+    @ArchTest
+    static final ArchRule nobodyDependsOnProcess =
+            noClasses().that().resideOutsideOfPackage("com.pms.process..")
+                    .should().dependOnClassesThat().resideInAPackage("com.pms.process..")
+                    .because("the process module sits on top of the engine; the dependency never points back");
+
+    @ArchTest
     static final ArchRule bomUsesOnlyPublicItemApis =
             noClasses().that().resideInAPackage("com.pms.bom..")
                     .should().dependOnClassesThat().resideInAnyPackage("com.pms.org..", "com.pms.iam..", "com.pms.inventory..")
