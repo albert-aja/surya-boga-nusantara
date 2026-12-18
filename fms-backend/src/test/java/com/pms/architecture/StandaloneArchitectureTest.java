@@ -132,6 +132,19 @@ class StandaloneArchitectureTest {
                     .because("cold chain sits on top of inventory and the engine; the dependency never points back");
 
     @ArchTest
+    static final ArchRule traceUsesOnlyPlatformAndInventoryQueries =
+            noClasses().that().resideInAPackage("com.pms.trace..")
+                    .should().dependOnClassesThat().resideInAnyPackage("com.pms.wo..", "com.pms.procurement..", "com.pms.qc..",
+                            "com.pms.org..", "com.pms.iam..", "com.pms.packing..", "com.pms.compliance..", "com.pms.coldchain..")
+                    .because("trace reaches production, receipts and recalls only through platform.trace seams and inventory queries");
+
+    @ArchTest
+    static final ArchRule nobodyDependsOnTrace =
+            noClasses().that().resideOutsideOfPackage("com.pms.trace..")
+                    .should().dependOnClassesThat().resideInAPackage("com.pms.trace..")
+                    .because("other modules use the platform.trace.LotLineage seam, never the trace module itself");
+
+    @ArchTest
     static final ArchRule bomUsesOnlyPublicItemApis =
             noClasses().that().resideInAPackage("com.pms.bom..")
                     .should().dependOnClassesThat().resideInAnyPackage("com.pms.org..", "com.pms.iam..", "com.pms.inventory..")
