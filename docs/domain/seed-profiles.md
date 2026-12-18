@@ -11,6 +11,7 @@ These are **example** values for setup and tests. They are not legal limits. Eac
 | `MOISTURE_CURVE` | `{"targetLossPct": 12, "overDryMarginPct": 3, "maxRatePctPerHour": 8}` |
 | `NET_WEIGHT` | `{"labelWeightG": 500, "mavG": 15, "giveawayWarnG": 5, "maxT1SharePct": 2.5}` |
 | `MAP_GAS` | `{"o2MaxPct": 2.0, "co2MinPct": 20, "co2MaxPct": 40}` |
+| `Q10_SHELF_LIFE` | `{"q10": 2.0, "refTempC": 4, "lowHours": 24, "staleAfterMinutes": 30}` |
 
 Notes:
 - Profiles are per factory. An item-specific profile (set `itemId`) wins over the factory-wide one.
@@ -27,3 +28,11 @@ Notes:
 5. Record checks: `POST /api/v1/packing/lots/{lotId}/checks/net-weight` and `/checks/map` (needs `PACK_CHECK`).
 6. Release: `POST /api/v1/packing/lots/{lotId}/qa-release` (needs `QA_RELEASE`). It is refused while a latest check is blocking, a Halal hold is open, or the BPOM metadata is incomplete.
 - Packing is a normal work order that takes the bulk lot plus packaging; its genealogy links the bulk lot to the packed lot.
+
+## Cold chain and FEFO setup
+1. Approve a `Q10_SHELF_LIFE` profile for the item (or factory-wide). `staleAfterMinutes` is optional; when set, a warehouse with no reading newer than that is flagged `TELEMETRY_STALE`.
+2. Record temperatures per warehouse: `POST /api/v1/cold-chain/warehouses/{warehouseId}/readings` (needs `COLD_RECORD`). A warehouse is the temperature zone. Before its first reading a lot is assumed to sit at `refTempC`.
+3. Rank lots: `GET /api/v1/cold-chain/fefo?factoryId=&warehouseId=&itemId=` (needs `COLD_VIEW`). Lots are ordered by effective remaining life (shelf life minus Q10-weighted time), not by plain expiry date. The ranking is advisory and writes no trace.
+4. Record a traced assessment of one lot: `POST /api/v1/cold-chain/lots/{lotId}/assessment`.
+- Pack-out checks and QA release now need the claimed factory to actually hold stock of the lot. A lot with an active item-specific `NET_WEIGHT` or `MAP_GAS` profile cannot leave quarantine by any route until it has a check.
+- Reservations still allocate by plain expiry (`ReservationService`), not by effective remaining life.
