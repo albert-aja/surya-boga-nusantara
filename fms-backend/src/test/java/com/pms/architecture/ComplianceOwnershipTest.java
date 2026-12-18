@@ -8,7 +8,7 @@ class ComplianceOwnershipTest {
     @Test
     void onlyTheComplianceModuleMentionsComplianceTables() throws java.io.IOException {
         java.nio.file.Path root = java.nio.file.Path.of("src/main/java/com/pms");
-        java.util.regex.Pattern tables = java.util.regex.Pattern.compile("\\bcompliance\\.(halal_certificate|item_compliance|lot_hold)\\b");
+        java.util.regex.Pattern tables = java.util.regex.Pattern.compile("\\bcompliance\\.(halal_certificate|item_compliance|lot_hold|item_release_rule)\\b");
         try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.walk(root)) {
             java.util.List<String> offenders = files.filter(f -> f.toString().endsWith(".java"))
                     .filter(f -> !f.toString().replace('\\', '/').contains("/com/pms/compliance/"))

@@ -28,3 +28,12 @@ record LotHoldResponse(UUID id, UUID factoryId, UUID lotId, String flagCodes, St
                 h.overriddenBy(), h.overriddenAt());
     }
 }
+
+record ReleaseRulesRequest(boolean bpomRequired, boolean qaReleaseRequired, String bpomRegNo, String batchCodePattern) { }
+
+record ReleaseRulesResponse(UUID itemId, boolean bpomRequired, boolean qaReleaseRequired, String bpomRegNo, String batchCodePattern) {
+    static ReleaseRulesResponse of(UUID itemId, ReleaseRules r) {
+        return r == null ? new ReleaseRulesResponse(itemId, false, false, null, null)
+                : new ReleaseRulesResponse(itemId, r.bpomRequired(), r.qaReleaseRequired(), r.bpomRegNo(), r.batchCodePattern());
+    }
+}

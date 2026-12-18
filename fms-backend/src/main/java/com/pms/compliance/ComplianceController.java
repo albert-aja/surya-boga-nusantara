@@ -34,14 +34,16 @@ class ComplianceController {
     private final AuditService audit;
     private final LotHoldOverrideService overrides;
     private final IdempotencyService idempotency;
+    private final ReleaseRuleService releaseRules;
 
     ComplianceController(HalalCertificateService service, ScopeGuard scope, AuditService audit,
-                         LotHoldOverrideService overrides, IdempotencyService idempotency) {
+                         LotHoldOverrideService overrides, IdempotencyService idempotency, ReleaseRuleService releaseRules) {
         this.service = service;
         this.scope = scope;
         this.audit = audit;
         this.overrides = overrides;
         this.idempotency = idempotency;
+        this.releaseRules = releaseRules;
     }
 
     @GetMapping("/halal-certificates")
@@ -81,6 +83,22 @@ class ComplianceController {
         service.setHalalRequired(itemId, req.halalRequired());
         ItemFlagResponse res = new ItemFlagResponse(itemId, req.halalRequired());
         audit.record("ITEM_HALAL_FLAG_SET", "item_compliance", itemId, null, null, res);
+        return res;
+    }
+
+    @GetMapping("/items/{itemId}/release-rules")
+    @PreAuthorize("hasAuthority('HALAL_VIEW')")
+    ReleaseRulesResponse getReleaseRules(@PathVariable UUID itemId) {
+        return ReleaseRulesResponse.of(itemId, releaseRules.find(itemId).orElse(null));
+    }
+
+    @PutMapping("/items/{itemId}/release-rules")
+    @PreAuthorize("hasAuthority('HALAL_MANAGE')")
+    ReleaseRulesResponse setReleaseRules(@PathVariable UUID itemId, @RequestBody ReleaseRulesRequest req) {
+        requireOrgWide();
+        ReleaseRulesResponse res = ReleaseRulesResponse.of(itemId, releaseRules.save(itemId, req.bpomRequired(),
+                req.qaReleaseRequired(), req.bpomRegNo(), req.batchCodePattern()));
+        audit.record("ITEM_RELEASE_RULES_SET", "item_release_rule", itemId, null, null, res);
         return res;
     }
 
