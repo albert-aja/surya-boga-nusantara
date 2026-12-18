@@ -13,6 +13,7 @@ import com.pms.item.ItemInfo;
 import com.pms.item.ItemQuery;
 import com.pms.item.UomService;
 import com.pms.platform.audit.AuditService;
+import com.pms.platform.compliance.OutputReleaseGate;
 import com.pms.platform.idempotency.Idempotency;
 import com.pms.platform.audit.AuditablePrincipal;
 import com.pms.platform.audit.AuditService;
@@ -88,11 +89,13 @@ class WorkOrderExecutionService {
     private final AuditService audit;
     private final JsonMapper json;
     private final Clock clock;
+    private final org.springframework.beans.factory.ObjectProvider<OutputReleaseGate> outputGate;
 
     WorkOrderExecutionService(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc, InventoryPostingService posting,
                               ReservationService reservations, LotQuery lots, InventoryTraceQuery traceQuery,
                               ItemQuery items, UomService uoms, WorkOrderService orders, FactoryDirectory factories,
-                              NumberingService numbering, ScopeGuard scope, AuditService audit, JsonMapper json, Clock clock) {
+                              NumberingService numbering, ScopeGuard scope, AuditService audit, JsonMapper json, Clock clock,
+                              org.springframework.beans.factory.ObjectProvider<OutputReleaseGate> outputGate) {
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
         this.posting = posting;
@@ -108,6 +111,13 @@ class WorkOrderExecutionService {
         this.audit = audit;
         this.json = json;
         this.clock = clock;
+        this.outputGate = outputGate;
+    }
+
+    /** Items flagged for QA/BPOM release start their output lots in quarantine; everything else is unchanged. */
+    private String initialOutputStatus(UUID itemId) {
+        OutputReleaseGate gate = outputGate.getIfAvailable();
+        return gate == null ? "AVAILABLE" : gate.initialLotStatus(itemId);
     }
 
     // ------------------------------------------------------------ queries
@@ -347,7 +357,7 @@ class WorkOrderExecutionService {
                 throw new BusinessRuleException("Output would bring the total to " + plain(o.completedBaseQty().add(base)) + " " + item.baseUom() + ", above the limit of "
                         + plain(cap) + " (110% of the planned quantity)");
             }
-            LotSpec lot = req.lotNo() == null || req.lotNo().isBlank() ? null : new LotSpec(req.lotNo().trim(), null, req.manufacturedAt(), req.expiresAt());
+            LotSpec lot = req.lotNo() == null || req.lotNo().isBlank() ? null : new LotSpec(req.lotNo().trim(), null, req.manufacturedAt(), req.expiresAt(), initialOutputStatus(item.id()));
             List<String> serials = resolveOutputSerials(item, base, req.serials());
             PostingResult p;
             try {
