@@ -86,4 +86,17 @@ class FefoRankerTest {
         List<RankedLot> r = FefoRanker.rank(List.of(lot("LOW", 100L)), constantTemp(Map.of(), now), Q10, now);
         assertThat(r.get(0).flagCodes()).contains("SHELF_LIFE_LOW");
     }
+
+    @Test
+    void aLotKeptVeryColdIsStillCappedByItsPrintedExpiry() {
+        Instant now = h(30);
+        // COLDROOM: 40h printed life from stock-in, 30h at -18C (multiplier < 1) so the Q10 life would exceed what the label allows.
+        // NORMAL: 60h printed life, at the reference temperature: 30h left.
+        List<RankedLot> r = FefoRanker.rank(List.of(lot("COLDROOM", 40L), lot("NORMAL", 60L)),
+                constantTemp(Map.of("COLDROOM", "-18"), now), Q10, now);
+        assertThat(r).extracting(RankedLot::lotNo).containsExactly("COLDROOM", "NORMAL");
+        assertThat(r.get(0).remainingHours()).isEqualByComparingTo("10.00"); // label expiry in 10 h, not the longer Q10 figure
+        assertThat(r.get(0).flagCodes()).contains("LABEL_EXPIRY_FIRST", "SHELF_LIFE_LOW");
+        assertThat(r.get(1).flagCodes()).doesNotContain("LABEL_EXPIRY_FIRST");
+    }
 }

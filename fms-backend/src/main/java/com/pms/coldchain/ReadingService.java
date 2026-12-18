@@ -46,9 +46,15 @@ class ReadingService {
         return new ZoneReading(id, warehouseId, at, tempC);
     }
 
+    record ReadingList(List<ZoneReading> readings, boolean truncated) { }
+
     @Transactional(readOnly = true)
-    List<ZoneReading> list(UUID warehouseId, Instant from, Instant to) {
-        List<ZoneReading> rows = store.between(warehouseId, from, to);
-        return rows.size() <= MAX_ROWS ? rows : rows.subList(rows.size() - MAX_ROWS, rows.size());
+    ReadingList list(UUID warehouseId, Instant from, Instant to) {
+        if (from == null || to == null || from.isAfter(to)) {
+            throw new BusinessRuleException("READING_RANGE_INVALID", "from must not be after to");
+        }
+        List<ZoneReading> rows = store.newest(warehouseId, from, to, MAX_ROWS + 1);
+        boolean truncated = rows.size() > MAX_ROWS;
+        return new ReadingList(truncated ? rows.subList(rows.size() - MAX_ROWS, rows.size()) : rows, truncated);
     }
 }

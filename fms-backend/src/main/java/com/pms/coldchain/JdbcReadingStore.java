@@ -45,6 +45,15 @@ class JdbcReadingStore implements ReadingStore {
     }
 
     @Override
+    public List<ZoneReading> newest(UUID warehouseId, Instant from, Instant to, int limit) {
+        List<ZoneReading> rows = new java.util.ArrayList<>(jdbc.query("select id, warehouse_id, measured_at, temp_c from cold.zone_reading "
+                + "where warehouse_id = ? and measured_at >= ? and measured_at <= ? order by measured_at desc limit ?",
+                MAP, warehouseId, Timestamp.from(from), Timestamp.from(to), limit));
+        java.util.Collections.reverse(rows);
+        return rows;
+    }
+
+    @Override
     public Optional<ZoneReading> latestAtOrBefore(UUID warehouseId, Instant at) {
         return jdbc.query("select id, warehouse_id, measured_at, temp_c from cold.zone_reading "
                 + "where warehouse_id = ? and measured_at <= ? order by measured_at desc limit 1",

@@ -62,9 +62,26 @@ class ReadingServiceUnitTest {
     }
 
     @Test
-    void listIsCappedAndOrdered() {
+    void listIsOrderedAndNotTruncatedWhenSmall() {
         for (int i = 0; i < 5; i++) add("4", NOW.minusSeconds(100 - i));
-        assertThat(service.list(WH, NOW.minusSeconds(200), NOW)).extracting(ZoneReading::measuredAt).isSorted();
-        assertThat(service.list(WH, NOW.minusSeconds(200), NOW)).hasSize(5);
+        ReadingService.ReadingList l = service.list(WH, NOW.minusSeconds(200), NOW);
+        assertThat(l.readings()).extracting(ZoneReading::measuredAt).isSorted();
+        assertThat(l.readings()).hasSize(5);
+        assertThat(l.truncated()).isFalse();
+    }
+
+    @Test
+    void listTellsTheCallerWhenRowsWereCut() {
+        for (int i = 0; i < ReadingService.MAX_ROWS + 5; i++) store.insert(WH, NOW.minusSeconds(100000 - i), BigDecimal.ONE, "MANUAL", USER);
+        ReadingService.ReadingList l = service.list(WH, NOW.minusSeconds(200000), NOW);
+        assertThat(l.readings()).hasSize(ReadingService.MAX_ROWS);
+        assertThat(l.truncated()).isTrue();
+        assertThat(l.readings().get(l.readings().size() - 1).measuredAt()).isEqualTo(NOW.minusSeconds(100000 - (ReadingService.MAX_ROWS + 4)));
+    }
+
+    @Test
+    void backwardsRangeIsRejected() {
+        assertThatThrownBy(() -> service.list(WH, NOW, NOW.minusSeconds(60))).isInstanceOf(BusinessRuleException.class)
+                .extracting("code").isEqualTo("READING_RANGE_INVALID");
     }
 }

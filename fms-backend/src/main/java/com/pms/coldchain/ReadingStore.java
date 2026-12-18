@@ -15,5 +15,8 @@ interface ReadingStore {
     /** Readings with {@code from <= measuredAt <= to}, oldest first. */
     List<ZoneReading> between(UUID warehouseId, Instant from, Instant to);
 
+    /** The newest {@code limit} readings within the range, returned oldest first. */
+    List<ZoneReading> newest(UUID warehouseId, Instant from, Instant to, int limit);
+
     Optional<ZoneReading> latestAtOrBefore(UUID warehouseId, Instant at);
 }

@@ -63,8 +63,14 @@ final class ProfileParamValidator {
                 throw new IllegalArgumentException("profile param '" + key + "' is required and must be a list");
             }
         }
-        if ("Q10_SHELF_LIFE".equals(ruleCode) && p.containsKey("staleAfterMinutes") && num(p, "staleAfterMinutes").signum() <= 0) {
-            throw new IllegalArgumentException("profile param 'staleAfterMinutes' must be > 0");
+        if ("Q10_SHELF_LIFE".equals(ruleCode)) {
+            if (p.containsKey("staleAfterMinutes")
+                    && (num(p, "staleAfterMinutes").signum() <= 0 || num(p, "staleAfterMinutes").stripTrailingZeros().scale() > 0)) {
+                throw new IllegalArgumentException("profile param 'staleAfterMinutes' must be a whole number > 0");
+            }
+            if (num(p, "q10").compareTo(BigDecimal.TEN) > 0) {
+                throw new IllegalArgumentException("profile param 'q10' must not exceed 10");
+            }
         }
         for (String key : POSITIVE.getOrDefault(ruleCode, List.of())) {
             if (num(p, key).signum() <= 0) throw new IllegalArgumentException("profile param '" + key + "' must be > 0");

@@ -14,3 +14,5 @@ record ReadingResponse(UUID id, UUID warehouseId, Instant measuredAt, BigDecimal
 }
 
 record AssessmentRequest(@NotNull UUID factoryId, @NotNull UUID warehouseId, @NotNull Instant deviceTime) { }
+
+record ReadingListResponse(java.util.List<ReadingResponse> readings, boolean truncated) { }

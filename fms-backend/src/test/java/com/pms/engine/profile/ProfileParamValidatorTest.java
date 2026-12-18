@@ -127,4 +127,14 @@ class ProfileParamValidatorTest {
                 Map.of("q10", 2, "refTempC", 4, "lowHours", 24, "staleAfterMinutes", "soon")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("staleAfterMinutes");
     }
+
+    @Test
+    void staleMinutesMustBeWholeAndQ10Bounded() {
+        assertThatThrownBy(() -> ProfileParamValidator.validate("Q10_SHELF_LIFE",
+                Map.of("q10", 2, "refTempC", 4, "lowHours", 24, "staleAfterMinutes", 0.5)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("staleAfterMinutes");
+        assertThatThrownBy(() -> ProfileParamValidator.validate("Q10_SHELF_LIFE", Map.of("q10", 11, "refTempC", 4, "lowHours", 24)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("q10");
+        assertThatCode(() -> ProfileParamValidator.validate("Q10_SHELF_LIFE", Map.of("q10", 10, "refTempC", 4, "lowHours", 24))).doesNotThrowAnyException();
+    }
 }

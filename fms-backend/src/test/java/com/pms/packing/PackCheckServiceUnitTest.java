@@ -102,8 +102,8 @@ class PackCheckServiceUnitTest {
         assertThatThrownBy(() -> service.runNetWeight(FACTORY, LOT, w("502"), null, DEVICE, USER)).isInstanceOf(ConflictException.class);
         lotStatus = "REJECTED";
         assertThatThrownBy(() -> service.runNetWeight(FACTORY, LOT, w("502"), null, DEVICE, USER)).isInstanceOf(ConflictException.class);
-        lotStatus = "EXPIRED";
-        assertThatThrownBy(() -> service.runMap(FACTORY, LOT, BigDecimal.ONE, null, true, DEVICE, USER)).isInstanceOf(ConflictException.class);
+        lotStatus = "EXPIRED"; // an expired lot may be re-tested, so it must be checkable
+        assertThat(service.runMap(FACTORY, LOT, BigDecimal.ONE, null, true, DEVICE, USER).blocking()).isFalse();
     }
 
     @Test

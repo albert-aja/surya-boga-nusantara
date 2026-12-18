@@ -2,8 +2,6 @@ package com.pms.coldchain;
 
 import com.pms.platform.audit.AuditablePrincipal;
 import com.pms.platform.idempotency.IdempotencyService;
-import com.pms.platform.scope.ScopeGuard;
-import com.pms.platform.web.NotFoundException;
 import jakarta.validation.Valid;
 import java.time.Instant;
 import java.util.List;
@@ -29,13 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 class ColdChainController {
 
     private final ReadingService readings;
-    private final ScopeGuard scope;
+    private final WarehouseAccess access;
     private final IdempotencyService idempotency;
     private final LotShelfLifeService shelfLife;
 
-    ColdChainController(ReadingService readings, ScopeGuard scope, IdempotencyService idempotency, LotShelfLifeService shelfLife) {
+    ColdChainController(ReadingService readings, WarehouseAccess access, IdempotencyService idempotency, LotShelfLifeService shelfLife) {
         this.readings = readings;
-        this.scope = scope;
+        this.access = access;
         this.idempotency = idempotency;
         this.shelfLife = shelfLife;
     }
@@ -52,11 +50,12 @@ class ColdChainController {
 
     @GetMapping("/warehouses/{warehouseId}/readings")
     @PreAuthorize("hasAuthority('COLD_VIEW')")
-    List<ReadingResponse> listReadings(@PathVariable UUID warehouseId, @RequestParam UUID factoryId,
+    ReadingListResponse listReadings(@PathVariable UUID warehouseId, @RequestParam UUID factoryId,
                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
         requireScope("COLD_VIEW", factoryId, warehouseId);
-        return readings.list(warehouseId, from, to).stream().map(ReadingResponse::of).toList();
+        ReadingService.ReadingList l = readings.list(warehouseId, from, to);
+        return new ReadingListResponse(l.readings().stream().map(ReadingResponse::of).toList(), l.truncated());
     }
 
     @GetMapping("/fefo")
@@ -77,7 +76,7 @@ class ColdChainController {
     }
 
     private void requireScope(String permission, UUID factoryId, UUID warehouseId) {
-        if (!scope.canWarehouse(permission, factoryId, warehouseId)) throw new NotFoundException("Warehouse not found");
+        access.require(permission, factoryId, warehouseId);
     }
 
     private static UUID currentStaff() {

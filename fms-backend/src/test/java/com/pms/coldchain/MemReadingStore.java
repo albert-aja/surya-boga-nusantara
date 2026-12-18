@@ -20,10 +20,17 @@ class MemReadingStore implements ReadingStore {
         return id;
     }
     public List<ZoneReading> between(UUID warehouseId, Instant from, Instant to) {
+        betweenCalls++;
         return rows.stream().filter(r -> r.warehouseId().equals(warehouseId) && !r.measuredAt().isBefore(from) && !r.measuredAt().isAfter(to))
                 .sorted(Comparator.comparing(ZoneReading::measuredAt)).toList();
     }
+    int betweenCalls = 0, latestCalls = 0;
+    public List<ZoneReading> newest(UUID warehouseId, Instant from, Instant to, int limit) {
+        List<ZoneReading> all = between(warehouseId, from, to);
+        return all.size() <= limit ? all : all.subList(all.size() - limit, all.size());
+    }
     public Optional<ZoneReading> latestAtOrBefore(UUID warehouseId, Instant at) {
+        latestCalls++;
         return rows.stream().filter(r -> r.warehouseId().equals(warehouseId) && !r.measuredAt().isAfter(at))
                 .max(Comparator.comparing(ZoneReading::measuredAt));
     }

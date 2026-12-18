@@ -33,6 +33,7 @@ class LotQueryService implements LotQuery {
     @Override
     public Set<UUID> factoriesHolding(UUID lotId) {
         return new LinkedHashSet<>(jdbc.queryForList(
-                "select distinct factory_id from inv.stock_balance where lot_id = ? and qty_on_hand > 0", UUID.class, lotId));
+                "select distinct factory_id from inv.stock_balance where lot_id = ? and qty_on_hand > 0 "
+                        + "and inventory_class in ('RAW', 'WIP', 'FG', 'PACKAGING')", UUID.class, lotId));
     }
 }

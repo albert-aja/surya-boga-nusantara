@@ -127,4 +127,11 @@ class LotShelfLifeServiceUnitTest {
         assertThatThrownBy(() -> service.assess(FACTORY, WH, noExpiry.lotId(), NOW, USER)).isInstanceOf(BusinessRuleException.class)
                 .extracting("code").isEqualTo("LOT_HAS_NO_EXPIRY");
     }
+
+    @Test
+    void fefoReadsTheReadingsOncePerCallNotOncePerLot() {
+        service.fefo(FACTORY, WH, ITEM);
+        assertThat(readings.betweenCalls).isEqualTo(1);
+        assertThat(readings.latestCalls).isLessThanOrEqualTo(2);
+    }
 }

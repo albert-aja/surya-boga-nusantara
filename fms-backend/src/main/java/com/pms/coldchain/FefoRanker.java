@@ -39,9 +39,21 @@ final class FefoRanker {
             }
             BigDecimal startHours = startHours(lot);
             RuleResult res = RULE.evaluate(new Q10Input(startHours, history.apply(lot)), q10Params);
-            List<String> flags = res.flags().stream().map(f -> f.code()).toList();
+            List<String> flags = new ArrayList<>(res.flags().stream().map(f -> f.code()).toList());
+            BigDecimal remaining = res.metrics().get("remainingHours");
+            // a cold store can stretch the Q10 life past the date printed on the pack: the label date always wins
+            BigDecimal labelHours = BigDecimal.valueOf(Duration.between(now, lot.expiresAt()).toSeconds())
+                    .divide(BigDecimal.valueOf(3600), 2, RoundingMode.HALF_UP).max(BigDecimal.ZERO);
+            if (labelHours.compareTo(remaining) < 0) {
+                remaining = labelHours;
+                flags.add("LABEL_EXPIRY_FIRST");
+                if (q10Params.get("lowHours") instanceof Number low && remaining.compareTo(new BigDecimal(low.toString())) < 0
+                        && !flags.contains("SHELF_LIFE_LOW")) {
+                    flags.add("SHELF_LIFE_LOW");
+                }
+            }
             boolean expired = flags.contains("SHELF_LIFE_EXPIRED");
-            items.add(new Unranked(lot, res.metrics().get("remainingHours"), res.metrics().get("consumedHours"), flags, expired ? 2 : 0));
+            items.add(new Unranked(lot, remaining, res.metrics().get("consumedHours"), flags, expired ? 2 : 0));
         }
         items.sort(Comparator.comparingInt(Unranked::group)
                 .thenComparing(Unranked::remaining, Comparator.nullsLast(Comparator.naturalOrder()))

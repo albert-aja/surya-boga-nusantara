@@ -33,7 +33,7 @@ class PackCheckService {
 
     static final String NET_WEIGHT = "NET_WEIGHT";
     static final String MAP = "MAP";
-    private static final Set<String> CHECKABLE = Set.of("QUARANTINE");
+    private static final Set<String> CHECKABLE = Set.of("QUARANTINE", "EXPIRED");
 
     private final LotLookup lots;
     private final PackCheckStore store;

@@ -63,8 +63,12 @@ class LotShelfLifeService {
         Instant now = Instant.now(clock);
         ProcessProfile profile = profile(factoryId, itemId, now);
         Map<String, Object> params = profile.getParams();
-        List<RankedLot> ranked = FefoRanker.rank(stock.availableLots(factoryId, warehouseId, itemId),
-                lot -> history(warehouseId, lot, params, now), params, now);
+        List<LotStock> lots = stock.availableLots(factoryId, warehouseId, itemId);
+        Instant earliest = lots.stream().map(LotStock::firstStockInAt).min(Instant::compareTo).orElse(now);
+        List<ZoneReading> window = lots.isEmpty() ? List.of() : readings.between(warehouseId, earliest, now);
+        BigDecimal tempBeforeEarliest = lots.isEmpty() ? null : readings.latestAtOrBefore(warehouseId, earliest).map(ZoneReading::tempC).orElse(null);
+        List<RankedLot> ranked = FefoRanker.rank(lots,
+                lot -> historyFrom(lot, window, tempBeforeEarliest, params, now), params, now);
         List<String> flags = new ArrayList<>();
         if (params.get("staleAfterMinutes") instanceof Number minutes) {
             Instant newest = readings.latestAtOrBefore(warehouseId, now).map(ZoneReading::measuredAt).orElse(null);
@@ -109,6 +113,18 @@ class LotShelfLifeService {
         } catch (IllegalStateException e) {
             throw new BusinessRuleException("PROFILE_MISSING", e.getMessage());
         }
+    }
+
+    /** Slices one shared reading window for a lot, so FEFO makes a constant number of queries however many lots there are. */
+    private List<TempReading> historyFrom(LotStock lot, List<ZoneReading> window, BigDecimal tempBeforeWindow, Map<String, Object> params, Instant now) {
+        BigDecimal ref = new BigDecimal(String.valueOf(params.get("refTempC")));
+        BigDecimal before = tempBeforeWindow;
+        List<ZoneReading> mine = new ArrayList<>();
+        for (ZoneReading r : window) {
+            if (r.measuredAt().isBefore(lot.firstStockInAt())) before = r.tempC();
+            else mine.add(r);
+        }
+        return ThermalHistory.build(lot.firstStockInAt(), now, mine, before, ref);
     }
 
     private List<TempReading> history(UUID warehouseId, LotStock lot, Map<String, Object> params, Instant now) {
