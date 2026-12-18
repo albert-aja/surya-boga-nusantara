@@ -44,7 +44,8 @@ class PalletLabelIT extends PostgresIT {
         item = UUID.randomUUID();
         jdbc.update("insert into item.item(id, code, name, kind, base_uom) values (?, ?, 'Label item', 'RAW_MATERIAL', 'KG')", item, "LB" + item.toString().substring(0, 8).toUpperCase());
         pallet = UUID.randomUUID();
-        code = String.format("%018d", Math.abs(pallet.getMostSignificantBits() % 1_000_000_000_000_000_000L));
+        String body17 = String.format("%017d", Math.abs(pallet.getMostSignificantBits() % 100_000_000_000_000_000L));
+        code = body17 + Sscc.checkDigit(body17);
         jdbc.update("insert into inv.pallet(id, code, factory_id, warehouse_id) values (?, ?, ?, ?)", pallet, code, fa, w);
         jdbc.update("insert into inv.pallet_content(id, pallet_id, item_id, inventory_class, qty) values (?, ?, ?, 'RAW', 7)", UUID.randomUUID(), pallet, item);
         mgr = TestUsers.create(jdbc, "FACTORY_MANAGER", "FACTORY", fa);

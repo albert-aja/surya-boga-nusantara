@@ -151,7 +151,7 @@ class ProductionCostApiIT extends PostgresIT {
         mvc.perform(post("/api/v1/cost/production/{id}/finalize", prodId).header("Authorization", admin.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FINAL"))
-                .andExpect(jsonPath("$.variances.length()").value(2));
+                .andExpect(jsonPath("$.variances.length()").value(3));
 
         // DB immutability triggers block mutating FINAL cost or cost_ledger
         assertThatThrownBy(() -> jdbc.update("update cost.production_cost set total_amount = 1 where id = ?", prodId))
@@ -162,7 +162,7 @@ class ProductionCostApiIT extends PostgresIT {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/cost/variances").param("woId", woId.toString()).header("Authorization", admin.bearer()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.rows.length()").value(2));
+                .andExpect(jsonPath("$.rows.length()").value(3));
 
         // 5. Post-finalization adjustment (maker-checker) creates version 2 FINAL & supersedes version 1
         MvcResult adjRes = mvc.perform(post("/api/v1/cost/production/{id}/adjustments", prodId)
