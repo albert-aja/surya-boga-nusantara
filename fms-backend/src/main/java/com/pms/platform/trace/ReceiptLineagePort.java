@@ -10,8 +10,8 @@ public interface ReceiptLineagePort {
 
     record ReceiptSource(UUID lotId, UUID receiptId, String receiptNo, UUID supplierId, Instant postedAt) { }
 
-    /** Posted receipt lines for these lots; a lot received on several receipts yields several sources. */
-    List<ReceiptSource> sourcesOf(Collection<UUID> lotIds);
+    /** Posted receipt lines for these lots, only for receipts of the visible factories; a lot received on several receipts yields several sources. */
+    List<ReceiptSource> sourcesOf(Collection<UUID> lotIds, java.util.Set<UUID> visibleFactories);
 
     /** Lots received from a supplier on posted receipts with {@code from <= postedAt <= to}. */
     List<UUID> lotsReceivedFrom(UUID supplierId, Instant from, Instant to);

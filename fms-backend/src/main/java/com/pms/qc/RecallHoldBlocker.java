@@ -19,7 +19,9 @@ class RecallHoldBlocker implements LotReleaseBlocker {
     @Override
     @Transactional(readOnly = true)
     public Optional<String> blockReason(UUID lotId) {
-        return store.activeHoldRecallNo(lotId).map(no -> "Lot is under recall " + no
-                + "; it can only be released after the recall is closed or the lot is returned, replaced or disposed");
+        return store.activeHold(lotId).map(h -> h.viaSubject()
+                ? "Lot is a subject of recall " + h.recallNo() + "; it can only be released after the recall is closed"
+                : "Lot is under recall " + h.recallNo() + "; it can be released after its finding is cleared, returned, replaced or disposed, "
+                        + "or after the recall is closed");
     }
 }

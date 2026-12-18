@@ -86,4 +86,14 @@ class RecallSpreadUnitTest {
     void emptyGraphPlansNothing() {
         assertThat(BlastRadiusPlanner.plan(new Graph(List.of(), List.of(), false), Set.of()).findings()).isEmpty();
     }
+
+    @Test
+    void aTruncatedPlanIsRefusedUnlessTheCallerAcceptsIt() {
+        BlastRadiusPlanner.Plan truncated = BlastRadiusPlanner.plan(graph(true), Set.of());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> BlastRadiusPlanner.requireComplete(truncated, false))
+                .isInstanceOf(com.pms.platform.web.ConflictException.class).extracting("code").isEqualTo("GRAPH_TRUNCATED");
+        org.assertj.core.api.Assertions.assertThatCode(() -> BlastRadiusPlanner.requireComplete(truncated, true)).doesNotThrowAnyException();
+        org.assertj.core.api.Assertions.assertThatCode(() -> BlastRadiusPlanner.requireComplete(BlastRadiusPlanner.plan(graph(false), Set.of()), false))
+                .doesNotThrowAnyException();
+    }
 }

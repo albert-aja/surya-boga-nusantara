@@ -23,14 +23,14 @@ class ReceiptLineageAdapter implements ReceiptLineagePort {
     }
 
     @Override
-    public List<ReceiptSource> sourcesOf(Collection<UUID> lotIds) {
-        if (lotIds == null || lotIds.isEmpty()) return List.of();
+    public List<ReceiptSource> sourcesOf(Collection<UUID> lotIds, java.util.Set<UUID> visibleFactories) {
+        if (lotIds == null || lotIds.isEmpty() || visibleFactories == null || visibleFactories.isEmpty()) return List.of();
         return jdbc.query("""
                 select l.lot_id, g.id as receipt_id, g.no as receipt_no, g.supplier_id, g.posted_at
                   from proc.goods_receipt_line l
                   join proc.goods_receipt g on g.id = l.receipt_id
-                 where l.lot_id in (:ids) and g.status = 'POSTED'
-                 order by g.posted_at, g.no""", new MapSqlParameterSource("ids", lotIds),
+                 where l.lot_id in (:ids) and g.status = 'POSTED' and g.factory_id in (:factories)
+                 order by g.posted_at, g.no""", new MapSqlParameterSource("ids", lotIds).addValue("factories", visibleFactories),
                 (rs, n) -> new ReceiptSource(rs.getObject("lot_id", UUID.class), rs.getObject("receipt_id", UUID.class),
                         rs.getString("receipt_no"), rs.getObject("supplier_id", UUID.class),
                         rs.getTimestamp("posted_at") == null ? null : rs.getTimestamp("posted_at").toInstant()));

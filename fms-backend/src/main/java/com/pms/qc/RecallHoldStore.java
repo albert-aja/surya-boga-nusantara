@@ -5,6 +5,13 @@ import java.util.UUID;
 
 /** Port: is this lot held by an active recall? */
 interface RecallHoldStore {
-    /** Number of an OPEN or ACTION_IN_PROGRESS recall that names the lot as a subject or holds a FOUND/QUARANTINED finding of it. */
-    Optional<String> activeHoldRecallNo(UUID lotId);
+
+    /** {@code viaSubject}: the lot is a named subject of the recall (held until the recall closes); otherwise a QUARANTINED finding holds it. */
+    record Hold(String recallNo, boolean viaSubject) { }
+
+    /**
+     * The hold of an OPEN or ACTION_IN_PROGRESS recall: the lot is a LOT subject of it, or has a QUARANTINED finding in it.
+     * FOUND findings do not hold a lot (they are suspects until the quarantine step); CLEARED, RETURNED, REPLACED and DISPOSED release it.
+     */
+    Optional<Hold> activeHold(UUID lotId);
 }

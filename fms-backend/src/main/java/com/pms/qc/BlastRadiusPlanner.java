@@ -53,6 +53,14 @@ final class BlastRadiusPlanner {
         return new Plan(List.copyOf(out.values()), graph.truncated());
     }
 
+    /** A truncated graph is a partial picture of the radius: refuse to record it unless the caller accepts that. */
+    static void requireComplete(Plan plan, boolean acceptTruncated) {
+        if (plan.truncated() && !acceptTruncated) {
+            throw new com.pms.platform.web.ConflictException("GRAPH_TRUNCATED",
+                    "The blast radius is larger than the graph limit, so the result is partial; narrow the recall or send acceptTruncated=true");
+        }
+    }
+
     private static void add(Map<String, PlannedFinding> out, Set<String> existing, PlannedFinding f) {
         String k = key(f.locationType(), f.locationId(), f.itemId(), f.lotId());
         if (!existing.contains(k)) out.putIfAbsent(k, f);

@@ -33,7 +33,8 @@ class ReceiptLineageAdapterIT extends PostgresIT {
         jdbc.update("insert into proc.goods_receipt(id, no, factory_id, warehouse_id, supplier_id, status) values (?, ?, ?, ?, ?, 'DRAFT')", draft, "GRN-D" + tag, f, UUID.randomUUID(), supplier);
         jdbc.update("insert into proc.goods_receipt_line(id, receipt_id, line_no, item_id, qty, uom, inventory_class, lot_id) values (?, ?, 1, ?, 5, 'KG', 'RAW', ?)", UUID.randomUUID(), posted, item, lotPosted);
         jdbc.update("insert into proc.goods_receipt_line(id, receipt_id, line_no, item_id, qty, uom, inventory_class, lot_id) values (?, ?, 1, ?, 5, 'KG', 'RAW', ?)", UUID.randomUUID(), draft, item, lotDraft);
-        assertThat(port.sourcesOf(List.of(lotPosted, lotDraft))).extracting(ReceiptLineagePort.ReceiptSource::lotId).containsExactly(lotPosted);
+        assertThat(port.sourcesOf(List.of(lotPosted, lotDraft), java.util.Set.of(f))).extracting(ReceiptLineagePort.ReceiptSource::lotId).containsExactly(lotPosted);
+        assertThat(port.sourcesOf(List.of(lotPosted), java.util.Set.of(UUID.randomUUID()))).isEmpty();
         assertThat(port.lotsReceivedFrom(supplier, Instant.now().minusSeconds(3600), Instant.now().plusSeconds(3600))).containsExactly(lotPosted);
     }
 }

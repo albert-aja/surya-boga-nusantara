@@ -42,4 +42,9 @@ class QcPhase4bValidationTest {
         assertThatThrownBy(() -> QcPhase4bValidation.requireReworkTransition("COMPLETED", "CANCELLED"))
                 .isInstanceOf(ConflictException.class);
     }
+
+    @Test
+    void clearedIsAValidFindingStatus() {
+        assertThat(QcPhase4bValidation.normalizeFindingStatus(" cleared ")).isEqualTo("CLEARED");
+    }
 }

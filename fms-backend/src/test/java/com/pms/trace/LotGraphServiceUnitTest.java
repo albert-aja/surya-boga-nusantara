@@ -35,6 +35,7 @@ class LotGraphServiceUnitTest {
 
     private final List<Edge> edges = new ArrayList<>();
     private final List<Set<UUID>> factoriesSeen = new ArrayList<>();
+    private final List<Set<UUID>> receiptFactoriesSeen = new ArrayList<>();
     private final Map<UUID, LotRef> lots = new java.util.HashMap<>();
     private final List<LotStockLocation> stock = new ArrayList<>();
 
@@ -49,7 +50,8 @@ class LotGraphServiceUnitTest {
         }
     };
     private final ReceiptLineagePort receipts = new ReceiptLineagePort() {
-        public List<ReceiptSource> sourcesOf(Collection<UUID> ids) {
+        public List<ReceiptSource> sourcesOf(Collection<UUID> ids, Set<UUID> visible) {
+            receiptFactoriesSeen.add(visible);
             return ids.contains(F) ? List.of(new ReceiptSource(F, RECEIPT, "GRN-1", UUID.randomUUID(), Instant.now())) : List.of();
         }
         public List<UUID> lotsReceivedFrom(UUID supplier, Instant from, Instant to) { return List.of(); }
@@ -200,5 +202,21 @@ class LotGraphServiceUnitTest {
         assertThat(byLot(g).keySet()).containsExactlyInAnyOrder(P1, P2, B, K, F);
         assertThat(byLot(g).get(P1).role()).isEqualTo("SEED");
         assertThat(byLot(g).get(P2).role()).isEqualTo("SEED");
+    }
+
+    @Test
+    void truncationKeepsDownstreamLotsAheadOfUpstreamOnes() {
+        fixture();
+        // seed B has upstream F and downstream P1, P2; with room for only 3 lots the products must survive, not the flour
+        Graph g = new LotGraphService(port, receipts, inventory, 3).graph(List.of(B), Direction.BLAST_RADIUS, 5, Set.of(FACTORY));
+        assertThat(g.truncated()).isTrue();
+        assertThat(byLot(g).keySet()).contains(B, P1, P2).doesNotContain(F);
+    }
+
+    @Test
+    void receiptSourcesAreLookedUpOnlyForTheVisibleFactories() {
+        fixture();
+        service.graph(List.of(F), Direction.FORWARD, 5, Set.of(FACTORY));
+        assertThat(receiptFactoriesSeen).isNotEmpty().allSatisfy(s -> assertThat(s).isEqualTo(Set.of(FACTORY)));
     }
 }

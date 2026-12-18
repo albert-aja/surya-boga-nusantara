@@ -74,7 +74,7 @@ class RecallController {
     @PostMapping("/{id}/trace-blast-radius")
     @PreAuthorize("hasAuthority('QC_RECALL_MANAGE')")
     BlastRadiusResult traceBlastRadius(@PathVariable UUID id, @RequestBody(required = false) BlastRadiusRequest req) {
-        return service.traceBlastRadius(id, req == null ? null : req.maxDepth());
+        return service.traceBlastRadius(id, req == null ? null : req.maxDepth(), req != null && Boolean.TRUE.equals(req.acceptTruncated()));
     }
 
     @PostMapping("/{id}/quarantine")

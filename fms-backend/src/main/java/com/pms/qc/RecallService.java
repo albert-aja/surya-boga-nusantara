@@ -234,7 +234,7 @@ class RecallService {
      * Widens the recall to its blast radius: lots upstream of the subject lots and every other lot made from those upstream lots,
      * as warehouse and work-order findings. Existing findings are left untouched; the normal quarantine then covers them all.
      */
-    BlastRadiusResult traceBlastRadius(UUID id, Integer maxDepth) {
+    BlastRadiusResult traceBlastRadius(UUID id, Integer maxDepth, boolean acceptTruncated) {
         RecallHeader h = lockHeader(id);
         requireManage(h.factoryId());
         if ("CLOSED".equals(h.status())) {
@@ -250,6 +250,7 @@ class RecallService {
                 (rs, n) -> BlastRadiusPlanner.key(rs.getString("location_type"), rs.getObject("location_id", UUID.class),
                         rs.getObject("item_id", UUID.class), rs.getObject("lot_id", UUID.class)), id));
         BlastRadiusPlanner.Plan plan = BlastRadiusPlanner.plan(graph, existing);
+        BlastRadiusPlanner.requireComplete(plan, acceptTruncated);
         for (BlastRadiusPlanner.PlannedFinding f : plan.findings()) {
             jdbc.update("""
                     insert into qc.recall_finding(id, recall_id, factory_id, location_type, location_id, location_ref,
@@ -493,7 +494,7 @@ class RecallService {
                 default -> { }
             }
         }
-        jdbc.queryForList("select distinct lot_id from qc.recall_finding where recall_id = ? and lot_id is not null",
+        jdbc.queryForList("select distinct lot_id from qc.recall_finding where recall_id = ? and lot_id is not null and status <> 'CLEARED'",
                 UUID.class, recallId).forEach(lotIds::add);
         return lotIds;
     }

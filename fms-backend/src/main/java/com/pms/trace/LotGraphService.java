@@ -32,8 +32,11 @@ class LotGraphService implements LotLineage {
     static final int MIN_DEPTH = 1;
     static final int MAX_DEPTH = 10;
 
-    /** A lot keeps the first role it was given: SEED, then DOWNSTREAM (forward walk), UPSTREAM (backward walk), SIBLING. */
-    private static final Map<String, Integer> ROLE_PRIORITY = Map.of("SEED", 0, "UPSTREAM", 1, "DOWNSTREAM", 2, "SIBLING", 3);
+    /**
+     * A lot keeps the first role it was given: SEED, then DOWNSTREAM (forward walk), UPSTREAM (backward walk), SIBLING.
+     * This is also the order kept when the graph is trimmed: the products made from a suspect lot matter most to a recall.
+     */
+    private static final Map<String, Integer> ROLE_PRIORITY = Map.of("SEED", 0, "DOWNSTREAM", 1, "UPSTREAM", 2, "SIBLING", 3);
 
     private final LotLineagePort lineage;
     private final ReceiptLineagePort receipts;
@@ -61,22 +64,23 @@ class LotGraphService implements LotLineage {
         Map<UUID, String> role = new LinkedHashMap<>();
         Map<UUID, Integer> depthOf = new HashMap<>();
         List<Edge> edges = new ArrayList<>();
+        Set<Edge> seenEdges = new LinkedHashSet<>();
         boolean truncated = false;
         seedSet.forEach(s -> { role.put(s, "SEED"); depthOf.put(s, 0); });
 
         if (direction == Direction.FORWARD || direction == Direction.BLAST_RADIUS) {
             LineageWalker.Walk fwd = LineageWalker.walk(seedSet, f -> lineage.downstream(f, visibleFactories), true, depth, maxLots);
-            truncated |= merge(fwd, "DOWNSTREAM", role, depthOf, edges);
+            truncated |= merge(fwd, "DOWNSTREAM", role, depthOf, edges, seenEdges);
         }
         if (direction == Direction.BACKWARD || direction == Direction.BLAST_RADIUS) {
             LineageWalker.Walk back = LineageWalker.walk(seedSet, f -> lineage.upstream(f, visibleFactories), false, depth, maxLots);
-            truncated |= merge(back, "UPSTREAM", role, depthOf, edges);
+            truncated |= merge(back, "UPSTREAM", role, depthOf, edges, seenEdges);
         }
         if (direction == Direction.BLAST_RADIUS) {
             Set<UUID> roots = new LinkedHashSet<>();
             role.forEach((lot, r) -> { if (!"DOWNSTREAM".equals(r)) roots.add(lot); });
             LineageWalker.Walk fromRoots = LineageWalker.walk(roots, f -> lineage.downstream(f, visibleFactories), true, depth, maxLots);
-            truncated |= merge(fromRoots, "SIBLING", role, depthOf, edges);
+            truncated |= merge(fromRoots, "SIBLING", role, depthOf, edges, seenEdges);
         }
 
         // enrich with lot data; unknown lots are dropped, and so are edges that touch them
@@ -94,7 +98,7 @@ class LotGraphService implements LotLineage {
         Set<UUID> keptSet = new LinkedHashSet<>(kept);
 
         Map<UUID, List<StockSpot>> stock = stockByLot(keptSet, visibleFactories);
-        Map<UUID, List<UUID>> receiptIds = receiptsByLot(kept, lotById);
+        Map<UUID, List<UUID>> receiptIds = receiptsByLot(kept, lotById, visibleFactories);
         List<Node> nodes = kept.stream().sorted(Comparator.<UUID>comparingInt(l -> depthOf.getOrDefault(l, 0))
                         .thenComparing(l -> lotById.get(l).lotNo()))
                 .map(l -> new Node(l, lotById.get(l).itemId(), lotById.get(l).lotNo(), lotById.get(l).status(), lotById.get(l).origin(),
@@ -107,14 +111,15 @@ class LotGraphService implements LotLineage {
     }
 
     /** Adds the walk's lots with {@code newRole} (never overriding a stronger role) and its edges. Returns the walk's truncated flag. */
-    private static boolean merge(LineageWalker.Walk walk, String newRole, Map<UUID, String> role, Map<UUID, Integer> depthOf, List<Edge> edges) {
+    private static boolean merge(LineageWalker.Walk walk, String newRole, Map<UUID, String> role, Map<UUID, Integer> depthOf,
+                                  List<Edge> edges, Set<Edge> seenEdges) {
         walk.depthByLot().forEach((lot, d) -> {
             if (!role.containsKey(lot)) {
                 role.put(lot, newRole);
                 depthOf.put(lot, d);
             }
         });
-        for (Edge e : walk.edges()) if (!edges.contains(e)) edges.add(e);
+        walk.edges().forEach(e -> { if (seenEdges.add(e)) edges.add(e); });
         return walk.truncated();
     }
 
@@ -130,11 +135,11 @@ class LotGraphService implements LotLineage {
         return out;
     }
 
-    private Map<UUID, List<UUID>> receiptsByLot(List<UUID> kept, Map<UUID, LotRef> lotById) {
+    private Map<UUID, List<UUID>> receiptsByLot(List<UUID> kept, Map<UUID, LotRef> lotById, Set<UUID> visible) {
         List<UUID> receiptLots = kept.stream().filter(l -> "RECEIPT".equals(lotById.get(l).origin())).toList();
         Map<UUID, List<UUID>> out = new HashMap<>();
         if (receiptLots.isEmpty()) return out;
-        for (ReceiptSource src : receipts.sourcesOf(receiptLots)) {
+        for (ReceiptSource src : receipts.sourcesOf(receiptLots, visible)) {
             out.computeIfAbsent(src.lotId(), k -> new ArrayList<>()).add(src.receiptId());
         }
         return out;

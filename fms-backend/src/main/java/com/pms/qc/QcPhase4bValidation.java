@@ -12,7 +12,7 @@ final class QcPhase4bValidation {
 
     static final Set<String> NCR_DISPOSITIONS = Set.of("REWORK", "SCRAP", "USE_AS_IS", "RETURN_TO_SUPPLIER");
     static final Set<String> RECALL_SUBJECT_TYPES = Set.of("LOT", "SERIAL", "PALLET");
-    static final Set<String> RECALL_FINDING_STATUSES = Set.of("FOUND", "QUARANTINED", "RETURNED", "REPLACED", "DISPOSED");
+    static final Set<String> RECALL_FINDING_STATUSES = Set.of("FOUND", "QUARANTINED", "RETURNED", "REPLACED", "DISPOSED", "CLEARED");
 
     private QcPhase4bValidation() { }
 
@@ -35,7 +35,7 @@ final class QcPhase4bValidation {
     static String normalizeFindingStatus(String raw) {
         String s = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
         if (!RECALL_FINDING_STATUSES.contains(s)) {
-            throw new BusinessRuleException("Finding status must be FOUND, QUARANTINED, RETURNED, REPLACED, or DISPOSED");
+            throw new BusinessRuleException("Finding status must be FOUND, QUARANTINED, RETURNED, REPLACED, DISPOSED, or CLEARED");
         }
         return s;
     }
