@@ -10,7 +10,7 @@ export function FlagChips({ flags, dense }: { flags: Flag[]; dense?: boolean }) 
     return <Typography variant="body2" color="text.secondary">No flags</Typography>;
   }
   return (
-    <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+    <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
       {flags.map((f, i) => {
         const label = flagLabel(f.code);
         const blocks = f.severity === "BLOCK";
