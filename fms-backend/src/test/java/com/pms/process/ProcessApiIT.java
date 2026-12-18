@@ -104,8 +104,12 @@ class ProcessApiIT extends PostgresIT {
     }
 
     @Test
-    void listsTheNineRules() throws Exception {
+    void listsTheNineRulesWithFields() throws Exception {
         mvc.perform(get("/api/v1/process/rules").header("Authorization", viewer.bearer()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(9));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(9))
+                .andExpect(jsonPath("$[?(@.code=='BRINE')].inputFields[?(@.key=='nitritePpm')].required").value(false))
+                .andExpect(jsonPath("$[?(@.code=='BRINE')].inputFields[?(@.key=='saltMassKg')].type").value("NUMBER"))
+                .andExpect(jsonPath("$[?(@.code=='BRINE')].paramFields[0].key").value("saltMinPct"))
+                .andExpect(jsonPath("$[?(@.code=='PU_STERILITY')].inputFields[0].fields[0].type").value("DATETIME"));
     }
 }

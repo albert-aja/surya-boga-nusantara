@@ -35,6 +35,15 @@ class ProfileController {
         return service.list(factoryId, ruleCode);
     }
 
+    /** Every rule a profile can be made for, with its param fields, sorted by code. */
+    @GetMapping("/rules")
+    @PreAuthorize("hasAuthority('PROFILE_VIEW')")
+    List<ProfileRuleEntry> rules() {
+        return RuleParamCatalog.ruleCodes().stream().sorted()
+                .map(code -> new ProfileRuleEntry(code, RuleParamCatalog.requiresItem(code), RuleParamCatalog.fields(code)))
+                .toList();
+    }
+
     @PostMapping("/{id}/submit")
     @PreAuthorize("hasAuthority('PROFILE_MANAGE')")
     ProfileResponse submit(@PathVariable UUID id) {

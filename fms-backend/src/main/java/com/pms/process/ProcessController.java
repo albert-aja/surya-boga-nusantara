@@ -53,8 +53,8 @@ class ProcessController {
 
     @GetMapping("/rules")
     @PreAuthorize("hasAuthority('PROCESS_VIEW')")
-    List<String> rules() {
-        return service.codes().stream().sorted().toList();
+    List<RuleEntry> rules() {
+        return service.catalog();
     }
 
     private void requireScope(String permission, UUID factoryId) {

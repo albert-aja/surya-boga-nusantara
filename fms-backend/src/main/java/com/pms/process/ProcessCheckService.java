@@ -97,8 +97,12 @@ class ProcessCheckService {
                 .toList();
     }
 
-    Set<String> codes() {
-        return registry.codes();
+    /** Every runnable process rule with its input fields and profile params, sorted by code. */
+    List<RuleEntry> catalog() {
+        return registry.codes().stream().sorted()
+                .map(code -> new RuleEntry(code, RuleInputCatalog.of(registry.find(code).orElseThrow().inputType()),
+                        com.pms.engine.profile.RuleParamCatalog.fields(code)))
+                .toList();
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

@@ -1,6 +1,7 @@
 package com.pms.engine.profile;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -76,6 +77,21 @@ class ProfileApiIT extends PostgresIT {
     void userWithoutProfileManageGets403() throws Exception {
         mvc.perform(post("/api/v1/engine/profiles").header("Authorization", viewer.bearer())
                         .contentType(MediaType.APPLICATION_JSON).content(body()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void listsProfileRuleCatalog() throws Exception {
+        mvc.perform(get("/api/v1/engine/profiles/rules").header("Authorization", viewer.bearer()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(18))
+                .andExpect(jsonPath("$[?(@.code=='NET_WEIGHT')].requiresItem").value(true))
+                .andExpect(jsonPath("$[?(@.code=='Q10_SHELF_LIFE')].paramFields[?(@.key=='q10')].max").value(10))
+                .andExpect(jsonPath("$[?(@.code=='Q10_SHELF_LIFE')].paramFields[?(@.key=='q10')].bound").value("POSITIVE"));
+
+        String tag = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        jdbc.update("insert into iam.role(id, code, name, system_role) values (?, ?, 'No perms', false)", UUID.randomUUID(), "NOP_" + tag);
+        User nobody = TestUsers.create(jdbc, "NOP_" + tag, "FACTORY", fa);
+        mvc.perform(get("/api/v1/engine/profiles/rules").header("Authorization", nobody.bearer()))
                 .andExpect(status().isForbidden());
     }
 }

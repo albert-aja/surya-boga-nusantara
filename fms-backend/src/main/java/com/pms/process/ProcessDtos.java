@@ -16,3 +16,5 @@ record RuleCheckResponse(UUID traceId, Map<String, Object> metrics, List<FlagRes
 
 record TraceResponse(UUID id, String ruleCode, UUID profileId, int profileVersion, String subjectType, UUID subjectId,
                      Object inputs, Object metrics, Object flags, Instant deviceTime, Instant serverReceivedAt) { }
+
+record RuleEntry(String code, List<RuleInputCatalog.InputField> inputFields, List<com.pms.engine.profile.RuleParamCatalog.ParamField> paramFields) { }

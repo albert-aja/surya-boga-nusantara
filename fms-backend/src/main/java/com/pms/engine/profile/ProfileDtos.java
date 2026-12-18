@@ -20,3 +20,5 @@ record ProfileResponse(UUID id, UUID factoryId, String ruleCode, UUID itemId, in
                 p.getEffectiveFrom(), p.getStatus().name(), p.getParams());
     }
 }
+
+record ProfileRuleEntry(String code, boolean requiresItem, java.util.List<RuleParamCatalog.ParamField> paramFields) { }
