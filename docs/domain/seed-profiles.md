@@ -36,3 +36,12 @@ Notes:
 4. Record a traced assessment of one lot: `POST /api/v1/cold-chain/lots/{lotId}/assessment`.
 - Pack-out checks and QA release now need the claimed factory to actually hold stock of the lot. A lot with an active item-specific `NET_WEIGHT` or `MAP_GAS` profile cannot leave quarantine by any route until it has a check.
 - Reservations still allocate by plain expiry (`ReservationService`), not by effective remaining life.
+
+## Trace graph and recall flow
+1. Open a recall with the suspect lot as a subject (`POST /api/v1/qc/recalls`, then `POST /{id}/subjects`).
+2. Find downstream stock: `POST /api/v1/qc/recalls/{id}/trace` (existing, forward only, 5 hops).
+3. Find everything touched: `POST /api/v1/qc/recalls/{id}/trace-blast-radius` (new). It walks back to the input lots, then forward from every input lot, so lots made from the same suspect input show up as siblings. It adds warehouse and work-order findings and never overwrites existing ones.
+4. Review the findings, then `POST /api/v1/qc/recalls/{id}/quarantine` (existing) quarantines every lot named by a finding.
+5. Read the graph any time: `GET /api/v1/trace/lots/{lotId}/graph?direction=FORWARD|BACKWARD|BLAST_RADIUS&maxDepth=5` or `GET /api/v1/trace/lots/graph?lotNo=...` (needs `TRACE_VIEW`).
+- A lot under an active recall cannot return to AVAILABLE by any route (QA release, QC pass, NCR, expiry extension) until the recall is CLOSED or the finding is RETURNED, REPLACED or DISPOSED.
+- Limits: lineage is per work order (every input lot is linked to every output lot of that work order, so a recall over-reaches rather than misses); default 5 hops, at most 10; at most 500 lots per graph (`truncated` is reported); only work orders in factories the caller may see are followed; packaging lots appear only if they were issued through a work order; lots issued then returned are still linked.
