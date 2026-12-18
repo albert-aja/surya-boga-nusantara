@@ -67,11 +67,13 @@ class IncomingQcFlowIT extends PostgresIT {
         // Approved BOM + Released Work Order needing Raw Steel
         UUID bomId = UUID.randomUUID(), bomVerId = UUID.randomUUID();
         jdbc.update("insert into bom.bom(id, item_id) values (?, ?)", bomId, fgItemId);
-        jdbc.update("insert into bom.bom_version(id, bom_id, version_no, base_qty, base_uom, yield_pct, status) values (?, ?, 1, 1, 'PCS', 100, 'APPROVED')",
+        jdbc.update("insert into bom.bom_version(id, bom_id, version_no, base_qty, base_uom, yield_pct, status) values (?, ?, 1, 1, 'PCS', 100, 'DRAFT')",
                 bomVerId, bomId);
         jdbc.update("update bom.bom set current_version_id = ? where id = ?", bomVerId, bomId);
         jdbc.update("insert into bom.bom_line(id, bom_version_id, line_no, component_item_id, qty_per_base, uom, scrap_pct, issue_method) values (?, ?, 1, ?, 1, 'PCS', 0, 'MANUAL')",
                 UUID.randomUUID(), bomVerId, rmItemId);
+        jdbc.update("update bom.bom_version set status = 'APPROVED' where id = ?", bomVerId);
+        jdbc.update("update bom.bom set current_version_id = ? where id = ?", bomVerId, bomId);
 
         woId = UUID.randomUUID();
         jdbc.update("""
@@ -143,13 +145,13 @@ class IncomingQcFlowIT extends PostgresIT {
 
         // 3. Attempting to issue LOT-QC-PASS to Work Order must fail with LOT_QUARANTINED
         String reqId = jdbc.queryForObject("select id::text from wo.wo_material_requirement where wo_id = ?", String.class, woId);
-        mvc.perform(post("/api/v1/work-orders/{id}/issue", woId)
+        mvc.perform(post("/api/v1/work-orders/{id}/issues", woId)
                         .header("Authorization", mgrA.bearer())
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"lines":[{"requirementId":"%s","warehouseId":"%s","binId":"%s","lotId":"%s","qty":2,"uom":"PCS"}]}"""
-                                .formatted(reqId, whA, binA, lotPassId)))
+                                {"warehouseId":"%s","lines":[{"lineNo":1,"binId":"%s","lotId":"%s","qty":2}]}"""
+                                .formatted(whA, binA, lotPassId)))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("LOT_QUARANTINED"));
 
@@ -188,13 +190,13 @@ class IncomingQcFlowIT extends PostgresIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lines[0].qcStatus").value("PASSED"));
 
-        mvc.perform(post("/api/v1/work-orders/{id}/issue", woId)
+        mvc.perform(post("/api/v1/work-orders/{id}/issues", woId)
                         .header("Authorization", mgrA.bearer())
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"lines":[{"requirementId":"%s","warehouseId":"%s","binId":"%s","lotId":"%s","qty":2,"uom":"PCS"}]}"""
-                                .formatted(reqId, whA, binA, lotPassId)))
+                                {"warehouseId":"%s","lines":[{"lineNo":1,"binId":"%s","lotId":"%s","qty":2}]}"""
+                                .formatted(whA, binA, lotPassId)))
                 .andExpect(status().isOk());
 
         // 5. Fail inspection for LOT-QC-FAIL -> lot becomes REJECTED, receipt line FAILED, QC_FAILED notification emitted

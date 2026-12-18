@@ -83,6 +83,8 @@ class OperationalReportsApiIT extends PostgresIT {
         fgItemId = UUID.randomUUID();
         jdbc.update("insert into item.item(id, code, name, kind, base_uom, status) values (?, ?, 'Finished Unit', 'FINISHED_GOOD', 'PCS', 'ACTIVE')",
                 fgItemId, "RP-FG-" + tag);
+        jdbc.update("insert into item.item_factory(id, item_id, factory_id, active) values (?, ?, ?, true)", UUID.randomUUID(), fgItemId, fa);
+        jdbc.update("update item.item set is_lot_tracked = true where id = ?", fgItemId);
 
         // Stock balance
         Instant now = Instant.now();

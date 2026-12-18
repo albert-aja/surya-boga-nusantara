@@ -88,7 +88,7 @@ class InventoryReportService {
                   from inv.stock_balance b
                   join item.item i on i.id = b.item_id
                   left join inv.lot l on l.id = b.lot_id
-                 where """ + String.join(" and ", where) + """
+                 where""" + " " + String.join(" and ", where) + " " + """
                  group by b.factory_id, b.item_id, i.code, i.name, i.base_uom, b.inventory_class
                  order by i.code, b.inventory_class, b.factory_id
                  limit 2000""",

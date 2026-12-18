@@ -116,6 +116,7 @@ class ProductionPlanApiIT extends PostgresIT {
                 id, code, "Item " + code, kind);
         jdbc.update("insert into item.item_factory(id, item_id, factory_id, active) values (?, ?, ?, true)",
                 UUID.randomUUID(), id, fa);
+        if ("RAW_MATERIAL".equals(kind)) jdbc.update("update item.item set is_lot_tracked = true where id = ?", id);
         return id;
     }
 

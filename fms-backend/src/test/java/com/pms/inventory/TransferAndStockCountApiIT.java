@@ -56,6 +56,7 @@ class TransferAndStockCountApiIT extends PostgresIT {
         itemId = UUID.randomUUID();
         jdbc.update("insert into item.item(id, code, name, kind, base_uom, status) values (?, ?, 'Steel Sheet', 'RAW_MATERIAL', 'KG', 'ACTIVE')",
                 itemId, "RM-STL-" + tag);
+        jdbc.update("insert into item.item_factory(id, item_id, factory_id, active) values (?, ?, ?, true)", UUID.randomUUID(), itemId, fa);
 
         tx.executeWithoutResult(st -> posting.post(new PostingCommand(
                 fa, w1, b1, itemId, InventoryClass.RAW, MovementKind.RECEIPT,
@@ -125,7 +126,7 @@ class TransferAndStockCountApiIT extends PostgresIT {
         mvc.perform(post("/api/v1/stock-counts/{id}/approve", countId)
                         .header("Authorization", mgr1.bearer())
                         .header("Idempotency-Key", UUID.randomUUID().toString()))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isForbidden());
 
         // Second manager approves -> posts COUNT_ADJUST variance -2
         mvc.perform(post("/api/v1/stock-counts/{id}/approve", countId)

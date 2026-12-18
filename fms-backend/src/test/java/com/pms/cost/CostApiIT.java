@@ -60,20 +60,24 @@ class CostApiIT extends PostgresIT {
 
         UUID bomId = UUID.randomUUID(), bomVerId = UUID.randomUUID();
         jdbc.update("insert into bom.bom(id, item_id) values (?, ?)", bomId, fgId);
-        jdbc.update("insert into bom.bom_version(id, bom_id, version_no, base_qty, base_uom, yield_pct, status) values (?, ?, 1, 1, 'PCS', 100, 'APPROVED')",
+        jdbc.update("insert into bom.bom_version(id, bom_id, version_no, base_qty, base_uom, yield_pct, status) values (?, ?, 1, 1, 'PCS', 100, 'DRAFT')",
                 bomVerId, bomId);
         jdbc.update("insert into bom.bom_line(id, bom_version_id, line_no, component_item_id, qty_per_base, uom, scrap_pct, issue_method) values (?, ?, 1, ?, 2, 'KG', 0, 'MANUAL')",
                 UUID.randomUUID(), bomVerId, rmId);
+        jdbc.update("update bom.bom_version set status = 'APPROVED' where id = ?", bomVerId);
+        jdbc.update("update bom.bom set current_version_id = ? where id = ?", bomVerId, bomId);
 
         UUID rtgId = UUID.randomUUID(), rtgVerId = UUID.randomUUID();
         jdbc.update("insert into rtg.routing(id, item_id) values (?, ?)", rtgId, fgId);
-        jdbc.update("insert into rtg.routing_version(id, routing_id, version_no, status) values (?, ?, 1, 'APPROVED')",
+        jdbc.update("insert into rtg.routing_version(id, routing_id, version_no, status) values (?, ?, 1, 'DRAFT')",
                 rtgVerId, rtgId);
         UUID opId = UUID.randomUUID();
         jdbc.update("insert into rtg.routing_operation(id, routing_version_id, seq, name, workstation_type, setup_min, run_min_per_unit) values (?, ?, 10, 'Press', 'ASSEMBLY', 0, 30)",
                 opId, rtgVerId);
-        jdbc.update("insert into rtg.factory_operation_ws(id, routing_operation_id, factory_id, workstation_id) values (?, ?, ?, ?)",
-                UUID.randomUUID(), opId, fa, wsId);
+        jdbc.update("insert into rtg.operation_assignment(routing_operation_id, factory_id, workstation_id) values (?, ?, ?)",
+                opId, fa, wsId);
+        jdbc.update("update rtg.routing_version set status = 'APPROVED' where id = ?", rtgVerId);
+        jdbc.update("update rtg.routing set current_version_id = ? where id = ?", rtgVerId, rtgId);
 
         admin = TestUsers.create(jdbc, "SUPER_ADMIN", "ORG", null);
         approver = TestUsers.create(jdbc, "SUPER_ADMIN", "FACTORY", fa);
