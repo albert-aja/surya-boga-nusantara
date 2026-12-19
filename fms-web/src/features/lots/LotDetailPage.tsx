@@ -4,6 +4,7 @@ import { Alert, Box, Chip, Paper, Stack, Tab, Tabs, Typography } from "@mui/mate
 import { FlagChips } from "../../components/flags/FlagChips";
 import LotChecksTab from "./LotChecksTab";
 import LotHoldsTab from "./LotHoldsTab";
+import LotTraceTab from "./LotTraceTab";
 import { useLot } from "./hooks";
 import { lotStatusColor } from "./statusColor";
 
@@ -12,7 +13,7 @@ const day = (iso: string | null) => (iso ? iso.slice(0, 10) : "—");
 export default function LotDetailPage() {
   const { id = "" } = useParams();
   const lot = useLot(id);
-  const [tab, setTab] = useState<"checks" | "holds">("checks");
+  const [tab, setTab] = useState<"checks" | "holds" | "trace">("checks");
 
   if (lot.isLoading) return null;
   if (lot.isError || !lot.data) return <Alert severity="error">Lot not found</Alert>;
@@ -42,9 +43,11 @@ export default function LotDetailPage() {
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 1 }}>
         <Tab value="checks" label="Checks" />
         <Tab value="holds" label="Holds" />
+        <Tab value="trace" label="Trace" />
       </Tabs>
       {tab === "checks" && <LotChecksTab lotId={id} />}
       {tab === "holds" && <LotHoldsTab lot={lot.data} />}
+      {tab === "trace" && <LotTraceTab lotId={id} lotNo={header.lotNo} />}
     </Box>
   );
 }
