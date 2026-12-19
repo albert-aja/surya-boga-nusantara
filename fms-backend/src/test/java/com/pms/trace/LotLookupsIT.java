@@ -2,6 +2,7 @@ package com.pms.trace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.pms.inventory.InventoryTraceQuery;
 import com.pms.platform.compliance.LotComplianceLookup;
 import com.pms.platform.qc.LotQcLookup;
 import com.pms.platform.trace.ReceiptLineagePort;
@@ -22,6 +23,7 @@ class LotLookupsIT extends PostgresIT {
     @Autowired LotComplianceLookup compliance;
     @Autowired LotQcLookup qc;
     @Autowired ReceiptLineagePort receipts;
+    @Autowired InventoryTraceQuery inventory;
 
     UUID fa, fb, wa, itemId, lotId;
     String tag;
@@ -108,5 +110,22 @@ class LotLookupsIT extends PostgresIT {
                 line, receipt, itemId, lotId);
         assertThat(receipts.receiptLineIdsOf(lotId, Set.of(fa))).containsExactly(line);
         assertThat(receipts.receiptLineIdsOf(lotId, Set.of(fb))).isEmpty();
+    }
+
+    @Test
+    void lotHeaderReadsAllColumns() {
+        Instant made = Instant.parse("2026-12-01T08:00:00Z"), exp = Instant.parse("2027-03-01T08:00:00Z");
+        jdbc.update("update inv.lot set supplier_lot_no = 'SUP-9', manufactured_at = ?, expires_at = ?, origin = 'PRODUCTION', status = 'QUARANTINE' where id = ?",
+                Timestamp.from(made), Timestamp.from(exp), lotId);
+        var h = inventory.findLotHeader(lotId).orElseThrow();
+        assertThat(h.id()).isEqualTo(lotId);
+        assertThat(h.itemId()).isEqualTo(itemId);
+        assertThat(h.lotNo()).isEqualTo("LOT-" + tag);
+        assertThat(h.supplierLotNo()).isEqualTo("SUP-9");
+        assertThat(h.manufacturedAt()).isEqualTo(made);
+        assertThat(h.expiresAt()).isEqualTo(exp);
+        assertThat(h.origin()).isEqualTo("PRODUCTION");
+        assertThat(h.status()).isEqualTo("QUARANTINE");
+        assertThat(inventory.findLotHeader(UUID.randomUUID())).isEmpty();
     }
 }

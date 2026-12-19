@@ -12,6 +12,10 @@ import java.util.UUID;
 /** Read-only trace lookups over inv.* (lots, serials, pallets, balances) without crossing schema ownership. */
 public interface InventoryTraceQuery {
 
+    /** Every column of a lot a lot page shows. */
+    record LotHeader(UUID id, UUID itemId, String lotNo, String supplierLotNo, Instant manufacturedAt, Instant expiresAt,
+                     String origin, String status) { }
+
     record LotRef(UUID id, UUID itemId, String lotNo, Instant expiresAt, String origin, String status) { }
 
     record SerialRef(UUID id, UUID itemId, String itemCode, String serialNo, UUID lotId, String lotNo,
@@ -29,6 +33,8 @@ public interface InventoryTraceQuery {
     List<LotRef> findLotsByNo(String lotNo);
 
     Optional<LotRef> findLotById(UUID lotId);
+
+    Optional<LotHeader> findLotHeader(UUID lotId);
 
     /** Lots by id in one query; unknown ids are simply absent and an empty input gives an empty list. */
     List<LotRef> findLotsByIds(java.util.Collection<UUID> lotIds);

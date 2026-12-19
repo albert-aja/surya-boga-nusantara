@@ -42,6 +42,20 @@ class InventoryTraceQueryService implements InventoryTraceQuery {
     }
 
     @Override
+    public Optional<LotHeader> findLotHeader(UUID lotId) {
+        if (lotId == null) return Optional.empty();
+        return jdbc.query("""
+                select id, item_id, lot_no, supplier_lot_no, manufactured_at, expires_at, origin, status
+                  from inv.lot where id = :lotId""",
+                new MapSqlParameterSource("lotId", lotId),
+                (rs, n) -> new LotHeader(rs.getObject("id", UUID.class), rs.getObject("item_id", UUID.class), rs.getString("lot_no"),
+                        rs.getString("supplier_lot_no"),
+                        rs.getTimestamp("manufactured_at") == null ? null : rs.getTimestamp("manufactured_at").toInstant(),
+                        rs.getTimestamp("expires_at") == null ? null : rs.getTimestamp("expires_at").toInstant(),
+                        rs.getString("origin"), rs.getString("status"))).stream().findFirst();
+    }
+
+    @Override
     public Optional<LotRef> findLotById(UUID lotId) {
         if (lotId == null) {
             return Optional.empty();
