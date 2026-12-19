@@ -15,4 +15,7 @@ public interface ReceiptLineagePort {
 
     /** Lots received from a supplier on posted receipts with {@code from <= postedAt <= to}. */
     List<UUID> lotsReceivedFrom(UUID supplierId, Instant from, Instant to);
+
+    /** Ids of the posted receipt lines that received this lot, only for receipts of the visible factories. */
+    List<UUID> receiptLineIdsOf(UUID lotId, java.util.Set<UUID> visibleFactories);
 }

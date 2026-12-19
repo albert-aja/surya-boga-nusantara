@@ -37,6 +37,18 @@ class ReceiptLineageAdapter implements ReceiptLineagePort {
     }
 
     @Override
+    public List<UUID> receiptLineIdsOf(UUID lotId, java.util.Set<UUID> visibleFactories) {
+        if (lotId == null || visibleFactories == null || visibleFactories.isEmpty()) return List.of();
+        return jdbc.queryForList("""
+                select l.id
+                  from proc.goods_receipt_line l
+                  join proc.goods_receipt g on g.id = l.receipt_id
+                 where l.lot_id = :lot and g.status = 'POSTED' and g.factory_id in (:factories)
+                 order by g.posted_at, l.line_no""",
+                new MapSqlParameterSource("lot", lotId).addValue("factories", visibleFactories), UUID.class);
+    }
+
+    @Override
     public List<UUID> lotsReceivedFrom(UUID supplierId, Instant from, Instant to) {
         return jdbc.queryForList("""
                 select distinct l.lot_id

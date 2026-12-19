@@ -55,6 +55,7 @@ class LotGraphServiceUnitTest {
             return ids.contains(F) ? List.of(new ReceiptSource(F, RECEIPT, "GRN-1", UUID.randomUUID(), Instant.now())) : List.of();
         }
         public List<UUID> lotsReceivedFrom(UUID supplier, Instant from, Instant to) { return List.of(); }
+        public List<UUID> receiptLineIdsOf(UUID lotId, Set<UUID> visible) { return List.of(); }
     };
     private final InventoryTraceQuery inventory = (InventoryTraceQuery) Proxy.newProxyInstance(getClass().getClassLoader(),
             new Class<?>[] {InventoryTraceQuery.class}, (proxy, method, args) -> switch (method.getName()) {
