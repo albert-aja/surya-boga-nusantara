@@ -101,15 +101,15 @@ class LotLookupsIT extends PostgresIT {
     }
 
     @Test
-    void receiptLineIdsOfReturnsTheLinesThatReceivedTheLot() {
+    void receiptLinesOfReturnsTheLinesWithTheirFactory() {
         UUID supplier = UUID.randomUUID(), receipt = UUID.randomUUID(), line = UUID.randomUUID();
         jdbc.update("insert into proc.supplier(id, code, name) values (?, ?, 'Acme')", supplier, "S" + tag);
         jdbc.update("insert into proc.goods_receipt(id, no, factory_id, warehouse_id, supplier_id, status, posted_at) values (?, ?, ?, ?, ?, 'POSTED', now())",
                 receipt, "GRN-" + tag, fa, wa, supplier);
         jdbc.update("insert into proc.goods_receipt_line(id, receipt_id, line_no, item_id, qty, uom, lot_id) values (?, ?, 1, ?, 5, 'KG', ?)",
                 line, receipt, itemId, lotId);
-        assertThat(receipts.receiptLineIdsOf(lotId, Set.of(fa))).containsExactly(line);
-        assertThat(receipts.receiptLineIdsOf(lotId, Set.of(fb))).isEmpty();
+        assertThat(receipts.receiptLinesOf(lotId, Set.of(fa))).containsExactly(new ReceiptLineagePort.ReceiptLine(line, fa));
+        assertThat(receipts.receiptLinesOf(lotId, Set.of(fb))).isEmpty();
     }
 
     @Test

@@ -100,7 +100,9 @@ class LotDetailService {
         inspections.forEach(i -> factories.add(i.factoryId()));
         recalls.forEach(r -> factories.add(r.factoryId()));
         producedBy.forEach(p -> factories.add(p.factoryId()));
-        List<CheckRow> all = checks(lotId, factories.isEmpty() ? visible : factories, visible, producedBy, Integer.MAX_VALUE);
+        var receiptLines = receipts.receiptLinesOf(lotId, visible);
+        receiptLines.forEach(r -> factories.add(r.factoryId()));
+        List<CheckRow> all = checks(lotId, factories, producedBy, receiptLines, Integer.MAX_VALUE);
 
         return new LotDtos.LotDetail(
                 new Header(lot.id(), lot.itemId(), item == null ? null : item.code(), item == null ? null : item.name(), lot.lotNo(),
@@ -119,7 +121,9 @@ class LotDetailService {
         qc.inspectionsFor(lotId, visible).forEach(i -> factories.add(i.factoryId()));
         qc.openRecallFindingsFor(lotId, visible).forEach(r -> factories.add(r.factoryId()));
         producedBy.forEach(p -> factories.add(p.factoryId()));
-        return checks(lotId, factories.isEmpty() ? visible : factories, visible, producedBy, Math.max(1, Math.min(100, limit)));
+        var receiptLines = receipts.receiptLinesOf(lotId, visible);
+        receiptLines.forEach(r -> factories.add(r.factoryId()));
+        return checks(lotId, factories, producedBy, receiptLines, Math.max(1, Math.min(100, limit)));
     }
 
     private List<ProducedBy> producers(UUID lotId, Set<UUID> visible) {
@@ -129,12 +133,11 @@ class LotDetailService {
     }
 
     /** Runs on the lot, on its receipt lines and on the work orders that made it: one hop, not the whole graph. */
-    private List<CheckRow> checks(UUID lotId, Set<UUID> lotFactories, Set<UUID> visible, List<ProducedBy> producedBy, int limit) {
+    private List<CheckRow> checks(UUID lotId, Set<UUID> lotFactories, List<ProducedBy> producedBy,
+                                  List<ReceiptLineagePort.ReceiptLine> receiptLines, int limit) {
         List<Subject> subjects = new ArrayList<>();
         for (UUID f : lotFactories) subjects.add(new Subject("LOT", lotId, f));
-        for (UUID line : receipts.receiptLineIdsOf(lotId, visible)) {
-            for (UUID f : lotFactories) subjects.add(new Subject("RECEIPT_LINE", line, f));
-        }
+        for (ReceiptLineagePort.ReceiptLine line : receiptLines) subjects.add(new Subject("RECEIPT_LINE", line.lineId(), line.factoryId()));
         for (ProducedBy p : producedBy) {
             subjects.add(new Subject("WORK_ORDER", p.woId(), p.factoryId()));
             subjects.add(new Subject("WO_OPERATION", p.woId(), p.factoryId()));

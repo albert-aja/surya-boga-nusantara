@@ -206,4 +206,23 @@ class LotApiIT extends PostgresIT {
         mvc.perform(get("/api/v1/lots/{id}", lotId).header("Authorization", nobody.bearer())).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/lots/{id}/checks", lotId).header("Authorization", nobody.bearer())).andExpect(status().isForbidden());
     }
+
+    @Test
+    void checksRunInTheReceivingFactoryAreFoundAfterTheLotMoved() throws Exception {
+        UUID supplier = UUID.randomUUID(), receipt = UUID.randomUUID();
+        jdbc.update("insert into proc.supplier(id, code, name) values (?, ?, 'Acme')", supplier, "S" + tag);
+        jdbc.update("insert into proc.goods_receipt(id, no, factory_id, warehouse_id, supplier_id, status, posted_at) values (?, ?, ?, ?, ?, 'POSTED', now())",
+                receipt, "GRN-" + tag, fa, wa, supplier);
+        jdbc.update("insert into proc.goods_receipt_line(id, receipt_id, line_no, item_id, qty, uom, lot_id) values (?, ?, 1, ?, 5, 'KG', ?)",
+                UUID.randomUUID(), receipt, itemId, lotId);
+        // The lot was received in A, but all its stock is now in B; the check was run in A.
+        stock(fb, wb, lotId, "5");
+        brine(admin, lotId, "LOT", FAILING);
+
+        mvc.perform(get("/api/v1/lots/{id}", lotId).header("Authorization", admin.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openFlags[0].code").value("UNDER_SALTED_SPOILAGE_RISK"));
+        mvc.perform(get("/api/v1/lots/{id}/checks", lotId).header("Authorization", admin.bearer()))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
 }
