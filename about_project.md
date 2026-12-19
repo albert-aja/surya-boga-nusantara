@@ -1,6 +1,6 @@
 # Surya Boga Nusantara — Food Factory Management System (`about_project.md`)
 
-> Last full scan: 2026-12-19 (`main` @ `7623a5e`)
+> Last full scan: 2026-12-19 (`main` @ `740c972`)
 > Structure rule: detailed project documentation & implemented features on top, half-built / active work in the middle, prioritized TODO list & recommendations at the bottom. When a task is completed, move it into Section 3 with a detailed explanation and remove it from Section 5.
 
 ---
@@ -239,11 +239,11 @@ Spec: `docs/superpowers/specs/2026-12-18-food-screens-web-design.md`.
 Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` (`fed9c27`, `7623a5e`) & `docs/domain/packaging-coordinate-maps.md`.
 - Plans **P1–P5** have **not been written yet**.
 - **0% code** implemented: no `V47+` migrations, no backend `packaging` or `dossier` modules, no `PACKAGING_MATCH` rule, no `PACKAGING_PROOF` snapshot, no `<FlatPrintPreview />`, no `bwip-js`, no `fms-web/public/plates/` or conversion scripts.
-- **Assets mid-reorg & ahead of spec**:
-  - 18 tracked files deleted from `assets/products/{loka,velo}/` and moved into untracked `assets/products/flat-print/`.
-  - Untracked `assets/products/flat-print/` (43 JPEGs) + `assets/products/mock/` (29 JPEGs) cover **5 brands** (`loka`, `velo`, `teya`, `mooyo`, `benza`).
+- **Assets committed & ahead of spec**:
+  - `assets/products/` reorg (`c8a86ab`) moved `loka/` & `velo/` into `assets/products/flat-print/`, adding `teya/`, `mooyo/`, `benza/`, and `assets/products/mock/` (72 images total: 43 flat-print + 29 mock across **5 brands**).
+  - `teya` flat-print files were renamed (`740c972`) to `apple.jpeg`, `honey_lemon.jpeg`, `jasmine.jpeg`, `lychee.jpeg`, and `unsweetened_jasmine.jpeg`.
   - **Spec gap**: `packaging-coordinate-maps.md` only maps **Velo, Loka, and Teya**. **Mooyo** and **Benza** (added later on 2026-12-19) have no spec or coordinate maps yet.
-  - **Filename glitches**: `mooyo/drikable_matcha.jpeg` typo; unrenamed `teya/Gemini_Generated_Image_*` files; `jagung` (flat-print) vs `jagung_bakar` (mock); `spoonable_plain` (flat-print) vs `spoonable_original` (mock).
+  - **Filename glitches**: `mooyo/drikable_matcha.jpeg` typo; `jagung` (flat-print) vs `jagung_bakar` (mock); `spoonable_plain` (flat-print) vs `spoonable_original` (mock).
 
 ### 4.3 Active Parallel Agent Git Worktree
 - Worktree `.claude/worktrees/trusting-davinci-e0a821` on branch `claude/trusting-davinci-e0a821` (`31b9826`).
@@ -286,7 +286,6 @@ Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` (`fed9c
 
 ### 4.7 Stale Docs, Untracked Files & Legacy Naming
 - `docs/feature-recommendations.md` is an **obsolete pre-pivot SMS+PMS document** (not applicable to food-only FMS).
-- `docs/recommendations.md` and `GEMINI.md` are currently untracked in git.
 - `fms-backend/README.md`, `fms-web/README.md`, and `fms-mobile/README.md` are severely outdated.
 - Legacy naming remains: `com.pms` package, `pms-web`, `pms_mobile`, `PMS_*` env vars, `"pms.theme"`, `"pms-mobile"` alert text in `StationPage`.
 - 6 already-merged local `food-pivot-*` git branches remain.
@@ -312,7 +311,7 @@ Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` (`fed9c
 
 ### 5.2 Priority 1 — Complete Active / Half-Built Work
 - [ ] **Merge parallel agent test helper**: Rebase/cherry-pick `a402435` & `31b9826` (`fms-web/src/test/fill.ts`) from worktree `claude/trusting-davinci-e0a821` onto `main`, then clean up worktree & 6 merged `food-pivot-*` branches.
-- [ ] **Clean up & commit `assets/products/`**: Fix `mooyo/drikable_matcha.jpeg` typo, rename `teya/Gemini_Generated_Image_*` files, align `jagung`/`jagung_bakar` & `spoonable_plain`/`spoonable_original` slugs, commit reorg cleanly, and add **Mooyo** and **Benza** to `docs/domain/packaging-coordinate-maps.md` & the flat-print spec.
+- [ ] **Clean up `assets/products/` & extend spec**: Fix `mooyo/drikable_matcha.jpeg` typo, align `jagung`/`jagung_bakar` & `spoonable_plain`/`spoonable_original` slugs, and add **Mooyo** and **Benza** to `docs/domain/packaging-coordinate-maps.md` & the flat-print spec. (`teya` renames & reorg committed in `c8a86ab` / `740c972`.)
 - [ ] **Execute Flat Print Packaging Plans P1–P5**: Plate conversion script + `plates.manifest.json` + `fms-web/public/plates/`, `V47+` `packaging` module & `PLANT_PRINT_PROFILE`, `<FlatPrintPreview />` with `bwip-js` SVG barcodes/QR, spec pinning on conversion/packing WOs, `PACKAGING_MATCH` release blocker, and `dossier` `PACKAGING_PROOF` snapshot.
 - [ ] **Execute Food Screens (Web-First) Slices 3, 4, 6 & 7**: Build Receive intake checks/Halal banner (Slice 3), Make batch plan/step readings/`WO_OPERATION` step rules/station mode (Slice 4), Cold-chain readings & FEFO view (Slice 6), and Compliance & Process Profiles UI (Slice 7) — wiring `src/features/rules/RuleForm.tsx`, live profile diff/validation editor, and a "what-if" rule test bench.
 
