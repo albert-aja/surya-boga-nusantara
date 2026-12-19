@@ -73,6 +73,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Quality",
     items: [
+      { path: "/lots", label: "Lots", permission: "INV_VIEW", enabled: true },
       { path: "/quality/inspections", label: "Inspections", permission: "QC_VIEW", enabled: true },
       { path: "/quality/plans", label: "Inspection plans", permission: "QC_VIEW", enabled: true },
       { path: "/quality/ncr", label: "NCR & rework", permission: "QC_VIEW", enabled: true },

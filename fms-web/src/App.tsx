@@ -46,6 +46,7 @@ const InspectionPlanListPage = lazy(() => import("./features/qc/InspectionPlanLi
 const NcrListPage = lazy(() => import("./features/qc/NcrListPage"));
 const NcrDetailPage = lazy(() => import("./features/qc/NcrDetailPage"));
 const RecallListPage = lazy(() => import("./features/qc/RecallListPage"));
+const LotListPage = lazy(() => import("./features/lots/LotListPage"));
 const RecallDetailPage = lazy(() => import("./features/qc/RecallDetailPage"));
 const CostRatesPage = lazy(() => import("./features/cost/CostRatesPage"));
 const OverheadPoolsPage = lazy(() => import("./features/cost/OverheadPoolsPage"));
@@ -107,6 +108,7 @@ export default function App() {
           <Route path="downtime" element={<ProtectedRoute requiredPermission="DOWNTIME_VIEW"><DowntimePage /></ProtectedRoute>} />
           <Route path="notifications" element={<ProtectedRoute requiredPermission="NOTIF_VIEW"><NotificationsPage /></ProtectedRoute>} />
           <Route path="approvals" element={<ProtectedRoute requiredPermission="APPROVAL_VIEW"><ApprovalsPage /></ProtectedRoute>} />
+          <Route path="lots" element={<ProtectedRoute requiredPermission="INV_VIEW"><LotListPage /></ProtectedRoute>} />
           <Route path="quality/inspections" element={<ProtectedRoute requiredPermission="QC_VIEW"><InspectionListPage /></ProtectedRoute>} />
           <Route path="quality/inspections/:id" element={<ProtectedRoute requiredPermission="QC_VIEW"><InspectionDetailPage /></ProtectedRoute>} />
           <Route path="quality/plans" element={<ProtectedRoute requiredPermission="QC_VIEW"><InspectionPlanListPage /></ProtectedRoute>} />

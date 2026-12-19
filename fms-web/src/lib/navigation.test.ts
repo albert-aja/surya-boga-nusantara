@@ -45,6 +45,7 @@ describe("navigation", () => {
       "/warehouse/putaway",
       "/warehouse/transfers",
       "/warehouse/counts",
+      "/lots",
     ]);
     expect(paths(["ORG_VIEW"])).not.toContain("/warehouse/stock");
   });
@@ -52,6 +53,11 @@ describe("navigation", () => {
   it("shows the quality pages with QC_VIEW (scoped permission)", () => {
     expect(paths(["QC_VIEW"], [])).toEqual(["/", "/quality/inspections", "/quality/plans", "/quality/ncr", "/quality/recalls"]);
     expect(paths(["ORG_VIEW"])).not.toContain("/quality/inspections");
+  });
+
+  it("shows the lots page with INV_VIEW", () => {
+    expect(paths(["INV_VIEW", "QC_VIEW"], [])).toContain("/lots");
+    expect(paths(["QC_VIEW"], [])).not.toContain("/lots");
   });
 
   it("shows the costing pages with COST_VIEW and variance with COST_ANALYZE", () => {
