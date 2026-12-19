@@ -47,4 +47,26 @@ describe("LotListPage", () => {
     renderWithProviders(<LotListPage />, { path: "/lots", url: "/lots" });
     expect(await screen.findByText("No lots")).toBeInTheDocument();
   });
+
+  it("pages through the lots and says the filter covers this page only", async () => {
+    const page0 = Array.from({ length: 50 }, (_, n) => ({ ...rows[0], id: `p0-${n}`, lotNo: `LOT-${String(n).padStart(2, "0")}` }));
+    list.mockImplementation(async (p: { page?: number }) => ((p.page ?? 0) === 0 ? page0 : [rows[2]]));
+    renderWithProviders(<LotListPage />, { path: "/lots", url: "/lots" });
+    await screen.findByText("LOT-00");
+    expect(screen.getByText(/apply to this page only/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next page" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(await screen.findByText("LOT-C")).toBeInTheDocument();
+    expect(list).toHaveBeenLastCalledWith({ page: 1 });
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled();
+  });
+
+  it("says when the lots could not be loaded instead of saying there are none", async () => {
+    list.mockRejectedValue(new Error("boom"));
+    renderWithProviders(<LotListPage />, { path: "/lots", url: "/lots" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load lots");
+    expect(screen.queryByText("No lots")).not.toBeInTheDocument();
+  });
 });

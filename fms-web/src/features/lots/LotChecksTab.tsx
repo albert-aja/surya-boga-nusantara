@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Box, Collapse, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import { Alert, Box, Collapse, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
 import { FlagChips, RuleResultCard } from "../../components/flags/FlagChips";
 import { useLotChecks } from "./hooks";
 import type { CheckRow } from "./types";
@@ -27,6 +27,7 @@ export default function LotChecksTab({ lotId }: { lotId: string }) {
   const [open, setOpen] = useState<string | null>(null);
 
   if (checks.isLoading) return null;
+  if (checks.isError) return <Alert severity="error" sx={{ my: 2 }}>Could not load checks</Alert>;
   const rows: CheckRow[] = checks.data ?? [];
   if (rows.length === 0) return <Typography sx={{ py: 2 }}>No checks yet</Typography>;
 

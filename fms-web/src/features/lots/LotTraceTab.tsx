@@ -37,6 +37,7 @@ export default function LotTraceTab({ lotId, lotNo }: { lotId: string; lotNo: st
         <ToggleButton value="BACKWARD">Made from</ToggleButton>
         <ToggleButton value="FORWARD">Used in</ToggleButton>
       </ToggleButtonGroup>
+      {graph.isError && <Alert severity="error" sx={{ mb: 2 }}>Could not load the trace</Alert>}
       {graph.data?.truncated && (
         <Alert severity="info" sx={{ mb: 2 }}>Graph cut at depth {DEPTH} — open the far lot to go further</Alert>
       )}

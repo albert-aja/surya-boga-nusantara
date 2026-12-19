@@ -57,4 +57,10 @@ describe("LotTraceTab", () => {
     expect(screen.getByText("Made from no other lot")).toBeInTheDocument();
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
+
+  it("says the trace could not be loaded", async () => {
+    graph.mockRejectedValue(new Error("boom"));
+    render();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the trace");
+  });
 });

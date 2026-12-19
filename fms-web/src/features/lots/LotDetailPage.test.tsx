@@ -66,6 +66,13 @@ describe("LotDetailPage", () => {
     expect(screen.getByText("No holds")).toBeInTheDocument();
   });
 
+  it("says the checks could not be loaded instead of saying there are none", async () => {
+    checks.mockRejectedValue(new Error("boom"));
+    render();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load checks");
+    expect(screen.queryByText("No checks yet")).not.toBeInTheDocument();
+  });
+
   it("expands a check to show its metrics", async () => {
     checks.mockResolvedValue([{
       traceId: "t1", ruleCode: "BRINE", subjectType: "LOT", subjectId: "l1", profileVersion: 1,
