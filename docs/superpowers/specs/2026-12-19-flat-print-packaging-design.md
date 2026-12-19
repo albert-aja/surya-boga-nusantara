@@ -37,7 +37,7 @@ Sources: the prototype `loka_hybrid_flat_print_compositor.html` (visual referenc
 - The working tree has the user's uncommitted asset move (`assets/products/loka` and `velo` into `flat-print/`, plus a new `mock/` folder). We read from `assets/products/flat-print/` and do not commit that move for the user.
 
 ## Approaches
-- **A. Specs in the database as versioned, approved JSON; layouts and plates in the repo; the backend resolves the proof (picked).** QA/RA own the data, every change has an approval trail, lots and work orders can pin a spec version, snapshots are possible. Cost: a new backend module and data entry for about 57 SKU specs.
+- **A. Specs in the database as versioned, approved JSON; layouts and plates in the repo; the backend resolves the proof (picked).** QA/RA own the data, every change has an approval trail, lots and work orders can pin a spec version, snapshots are possible. Cost: a new backend module and data entry for 42 SKU specs per market (Velo 4×3, Loka 5×3, Teya 5×3).
 - B. Everything in the repo as files (specs as JSON in git). Cheapest, no backend. But no approval trail in the system, no lot or work-order pinning, nothing to freeze into a dossier. Fails goals 2–4.
 - C. A generic HTML template engine stored in the database. Flexible, but it recreates the prototype's layout logic in data and invites drift from the coordinate maps. An anti-goal.
 
@@ -54,7 +54,7 @@ Inside A, how the renderer lays out: absolutely positioned HTML slots in percent
 ### 2. The renderer
 `<FlatPrintPreview payload layout mode showGuides />`, pure and with no fetching.
 - `mode="proof"` stamps `Kode Produksi` and `Best Before` into the inkjet slot. `mode="press"` leaves it white. `showGuides` draws slot outlines and ids.
-- Vectors: **`bwip-js`** for EAN-13 and QR as SVG (one library, built-in check digit), loaded lazily. A GTIN that is not 13 digits with a valid check digit is shown as an error mark, never as a bar.
+- Vectors: **`bwip-js`** for EAN-13 and QR as SVG (one library, built-in check digit), loaded lazily. A GTIN that is not 13 digits with a valid check digit (for example a 14-digit case GTIN) is shown as an error mark, never as a bar; retail packs carry EAN-13, and ITF-14 is out of scope.
 - Text that does not fit a slot shrinks to a floor size and then raises an overflow warning (shown in the guide overlay and returned to the screen), because cut-off regulatory text is a defect.
 - Ingredients use a markup-free `**bold**` marker for allergens, parsed to `<strong>`. No raw HTML anywhere.
 - **Defense in depth:** the renderer will not draw a `domesticOnly` slot unless `market` is `DOMESTIC_ID`, even if the payload carries the data.
@@ -65,25 +65,26 @@ Inside A, how the renderer lays out: absolutely positioned HTML slots in percent
 - **Content (layers 2–4, JSON):** brand, flavor code and names, `layout_family`, ingredients per language with allergen markers, allergen list, nutrition values as entered (lab values; the system does not compute %AKG), serving size, `servings_per_pack`, `net_weight_display` or `net_volume_display`, handling icons, consumer care, languages, SNI text, `bpom_qr_payload` (Domestic), and for Export the importer line.
 - **Not duplicated:** `bpom_md` and the Halal flag come from the existing compliance data (`compliance.item_release_rule.bpom_reg_no`, `compliance.item_compliance.halal_required`); the GTIN comes from `item.item.gtin`. The spec never stores its own copy.
 - **Printed packaging link:** the spec names the printed-packaging item (`item.kind = PACKAGING`) that carries this art.
-- **Plant print profile (layer 1):** per factory: `plant_code` (unique; TNG, NGW, SMK, BJM, MKS today), address lines, postal code, Halal certificate id and the shared-line allergen statement. Today `org.factory` has only `code`, `name` and `address`.
-- **Proof resolver:** `GET /api/v1/packaging/specs/{id}/proof?factoryId=&lotId=` returns the 5-layer payload (`1_plant … 5_live_overprint`), `layout_family` + version, plate id, warnings, `contentHash`, and `specStatus`. It refuses with `PLANT_PRINT_PROFILE_MISSING` or `PLANT_CODE_MISMATCH` when the factory has no matching profile, and with `EXPORT_MARKS_PRESENT` if a domestic-only value would leak into an Export payload. Layer 5 comes from the lot: `Kode Produksi` = lot number, `Best Before` = lot expiry.
+- **Plant print profile (layer 1):** one per factory (1:1): `plant_code` (unique; TNG, NGW, SMK, BJM, MKS today), address lines, postal code, Halal certificate id and the shared-line allergen statement. `plant_code` is its own value; it normally equals `org.factory.code` but is never assumed to. Today `org.factory` has only `code`, `name` and `address`. A wrong address or Halal id is a regulatory error, so the profile is versioned and approved through the approval engine like a spec (document type `PLANT_PRINT_PROFILE`).
+- **Proof resolver:** `GET /api/v1/packaging/specs/{id}/proof?factoryId=&lotId=` returns the 5-layer payload (`1_plant … 5_live_overprint`), `layout_family` + version, plate id, warnings, `contentHash`, and `specStatus`. The plant is the factory that makes the lot: for a lot with a producing work order, that work order's factory; for a received lot, the receiving factory. When `lotId` is given, a `factoryId` that differs is refused. It refuses with `PLANT_PRINT_PROFILE_MISSING` when that factory has no active profile, `PLANT_CODE_MISMATCH` when a requested `plantCode` is not that factory's, and with `EXPORT_MARKS_PRESENT` if a domestic-only value would leak into an Export payload. Layer 5 comes from the lot: `Kode Produksi` = lot number, `Best Before` = lot expiry.
 - **Sample data:** the prototype's Halal IDs and BPOM numbers are samples. The seed loads them as `DRAFT` specs flagged `SAMPLE`; a proof of a non-`ACTIVE` spec carries the draft mark and cannot be snapshotted.
 
 ### 4. Pinning and packaging lots (backend)
-- **Work orders pin a spec version at release.** A conversion work order (output item = a printed-packaging item) and a packing work order (output item = a finished SKU) each pin the `ACTIVE` spec for their output at that moment, as profiles are pinned today.
-- **Packaging lots carry their art:** `packaging.lot_spec(lot_id, spec_version_id, plant_code, source)`. It is written when a conversion work order outputs a lot, or by QA for supplier-printed packaging.
-- The **conversion run** is therefore an ordinary work order (so lot lineage and scrap keep working) plus a spec pin and a spec-driven screen. No separate conversion module.
+- **Pinning is new.** Work orders pin only the BOM and routing versions at release today; profiles are looked up when a check runs, not pinned. This work adds a spec pin (new table, written at release): a conversion work order (output = a printed-packaging item) and a packing work order (output = a finished SKU) each pin the `ACTIVE` spec for their output at that moment.
+- **Conversion work orders need a rule change.** Work orders and production plans accept only `FINISHED_GOOD` and `SEMI_FINISHED` outputs today. P3 widens this to `PACKAGING`, so printed packaging made in-house is an ordinary work order with a BOM and routing (film or bottle, ink, a print step). That keeps lot lineage and scrap working. No separate conversion module. Supplier-printed packaging is supported too, through the lot art record below.
+- **Packaging lots carry their art:** `packaging.lot_spec(lot_id, spec_version_id, plant_code, source)`, where `plant_code` is the plant the art was printed **for** (not where it was received). It is written when a conversion work order outputs a lot, or by QA for supplier-printed packaging.
+- **Module boundaries:** `packaging` reaches `wo`, `packing`, `item`, `compliance` and `org` only through new `platform.*` seams (as `OutputReleaseGate` and `LotReleaseBlocker` already do), and the ArchUnit rules get no exceptions. `wo` calls the seam to pin a spec and to record lot art; `packing` calls it to read expected and loaded art; `dossier` reads packing checks and proofs through seams.
 
 ### 5. Match gate (backend + web)
-- A new threshold engine rule `PACKAGING_MATCH` and a third pack check type, recorded on the finished lot like the net weight and MAP checks. Input: the packaging lot(s) the operator scanned. Expected: the spec pinned on the packing work order.
+- A new threshold engine rule `PACKAGING_MATCH` and a third pack check type, recorded on the finished lot like the net weight and MAP checks. Input: the packaging lot(s) the operator scans or selects at the line, since what is loaded can differ from what was issued (a new `POST /api/v1/packing/lots/{lotId}/checks/packaging-match` with `packagingLotIds[]`). Expected: the spec pinned on the packing work order. A scanned lot that the work order was never issued is reported as `LOT_NOT_ISSUED_TO_WO`.
 - It compares spec version, brand, flavor, pack size, market and `plant_code`, and returns every difference as a reason code (`SPEC_VERSION_OLD`, `FLAVOR_MISMATCH`, `PACK_SIZE_MISMATCH`, `MARKET_MISMATCH`, `PLANT_MISMATCH`, `NO_ART_RECORDED`). Flags: `PACKAGING_MATCH_VERIFIED` (INFO), `PACKAGING_MISMATCH_BLOCK` (BLOCK).
-- A blocking result blocks QA release through the existing pack-check release blocker, for items whose release rules require it. The migration widens `pack.pack_check.check_type`.
+- **The check is mandatory for any item that has an `ACTIVE` packaging spec** (no extra setting): QA release stays blocked until a passing `PACKAGING_MATCH` exists, through the existing pack-check release blocker. Items with no spec are unaffected. The migration widens `pack.pack_check.check_type`. The rule has no tunable params; how the engine runs a param-less rule (for example against a fixed built-in profile) is left to the builder.
 - Screen: the **Pack & release** tab on the Lot page. It also delivers the net weight and MAP forms that food-screens slice 5 had planned, so that slice is folded into this one. It shows the expected art and the loaded art side by side, with the flag chips.
 
 ### 6. Batch compliance dossier snapshot (backend + web)
 - New `dossier` module: `dossier.snapshot(id, lot_id, version, sections jsonb, content_hash, created_by, created_at)`, append-only; regenerating makes version n+1. Section `PACKAGING_PROOF` holds the resolved proof payload, the spec version, layout version, plate sha256, the match check trace id and the Kode Produksi / Best Before stamped.
 - The dossier page redraws `<FlatPrintPreview mode="proof">` from the **stored** payload, never from live data, so a later spec change cannot alter an old proof. It shows the hash.
-- Only an `ACTIVE` spec and a lot with a passing match check can be snapshotted.
+- Only a lot whose spec is `ACTIVE` and whose latest match check passes can be snapshotted. An item with no packaging spec has no packaging proof and no snapshot.
 - Other dossier sections (trace, CIP, holds, release record) come later and add sections to the same frame.
 
 ## Screens
@@ -110,5 +111,12 @@ The remaining food-screens slices (intake, make, cold chain, compliance and prof
 - Plate images are committed as optimized `webp` into `fms-web/public/plates/`, built by a script.
 - "PDF export" = browser print.
 
+## Settled after the builder check (2026-12-19)
+- Both packaging paths are in scope: printed in-house (needs the work-order output rule widened) and supplier-printed.
+- Match gate input is what the operator scans, cross-checked against what was issued.
+- The producing plant is the factory of the producing work order (receiving factory for received lots); a lot's printed-for plant comes from `lot_spec`.
+- The plant print profile is versioned and approved, like a spec.
+- Retail GTINs must be EAN-13; the 42 SKU items do not exist yet and the dev seed creates them, one spec per item and market.
+
 ## Left to the builder
-Table and column names, DTO shapes, the form layout of the spec editor, the text-fit algorithm, the diff of two proofs, how the seed loads the 57 sample specs, and the exact set of pack-check release settings.
+Table and column names, DTO shapes, the form layout of the spec editor, the text-fit algorithm, the diff of two proofs, how the dev seed creates the 42 SKU items and loads their sample specs, and the exact set of pack-check release settings.
