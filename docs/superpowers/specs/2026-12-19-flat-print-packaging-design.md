@@ -22,6 +22,7 @@ Sources: the prototype `loka_hybrid_flat_print_compositor.html` (visual referenc
 - Retail, storefront, catalog or any e-commerce surface.
 - Filing with BPOM, OSS, SIHALAL or e-Reg, or any label approval by an authority. We store and check; we do not file.
 - Editing art, generating art, die-lines, imposition, colour management, or server-side PDF.
+- Benza and Mooyo (their plates are in `assets/products/flat-print/`, but no coordinate maps were given). The renderer is built so a brand is added with a layout file and plates only.
 - The rest of the CPPOB/SJPH dossier (trace, CIP, changeover, QC sections). This work creates the snapshot frame and its first section only.
 
 ## Anti-goals (a failure even if it works)

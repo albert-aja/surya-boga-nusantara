@@ -11,6 +11,7 @@
 **Spec:** `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` (project P1 of 5). Slot truth: `docs/domain/packaging-coordinate-maps.md`.
 
 ## Global Constraints
+- **Scope: three brands.** Velo, Loka and Teya, the brands with coordinate maps. `assets/products/flat-print/` also holds `benza` (5 flavors, front and back) and `mooyo` (10 single images); they have no maps, so they are out of P1. Adding a brand later means a layout JSON, its plates in the build script's table and a manifest entry, with no renderer change (`Brand` then gains the new value).
 - The 5-layer payload keys are exactly `1_plant`, `2_flavor_recipe`, `3_pack_size`, `4_market_region`, `5_live_overprint`; inner field names are snake_case as in the coordinate maps (`show_halal_front`, `bpom_md`, `net_weight_display`, `servings_per_pack`, `handling_icons`, `consumer_care`, `ingredients_text`, `allergens_bold`).
 - Layout families: `POP_ART_POUCH_V1` (Velo), `BATIK_WHITE_GROUND_V1` (Loka), `WRAP_LABEL_PET_V1` (Teya). Dual plates are `3:4`, the wrap is `21:9`.
 - Domestic-only marks (`BPOM RI MD` text, BPOM QR, SNI text) are drawn only when `market === "DOMESTIC_ID"`, whatever the payload carries.
