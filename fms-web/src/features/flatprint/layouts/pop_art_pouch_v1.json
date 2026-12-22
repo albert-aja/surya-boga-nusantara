@@ -1,0 +1,93 @@
+{
+  "layout_family": "POP_ART_POUCH_V1",
+  "version": 1,
+  "brand": "VELO",
+  "geometry": {
+    "kind": "dual",
+    "aspect": "3:4"
+  },
+  "slots": [
+    {
+      "id": "front_halal_badge",
+      "panel": "front",
+      "x": 8,
+      "y": 81,
+      "w": 11,
+      "h": 10,
+      "bind": "halal_badge"
+    },
+    {
+      "id": "front_bpom_md",
+      "panel": "front",
+      "x": 7,
+      "y": 92,
+      "w": 23,
+      "h": 3,
+      "bind": "bpom_md",
+      "domesticOnly": true
+    },
+    {
+      "id": "front_net_wt",
+      "panel": "front",
+      "x": 75,
+      "y": 86,
+      "w": 18,
+      "h": 8,
+      "bind": "net_weight"
+    },
+    {
+      "id": "back_nutrition_table",
+      "panel": "back",
+      "x": 12,
+      "y": 40,
+      "w": 29,
+      "h": 30,
+      "bind": "nutrition"
+    },
+    {
+      "id": "back_handling_care",
+      "panel": "back",
+      "x": 12,
+      "y": 72,
+      "w": 29,
+      "h": 11,
+      "bind": "handling_care"
+    },
+    {
+      "id": "back_ingredients",
+      "panel": "back",
+      "x": 59,
+      "y": 20,
+      "w": 29,
+      "h": 26,
+      "bind": "ingredients"
+    },
+    {
+      "id": "back_manufacturer",
+      "panel": "back",
+      "x": 59,
+      "y": 48,
+      "w": 29,
+      "h": 9,
+      "bind": "manufacturer"
+    },
+    {
+      "id": "back_inkjet_box",
+      "panel": "back",
+      "x": 59,
+      "y": 59,
+      "w": 29,
+      "h": 10,
+      "bind": "inkjet"
+    },
+    {
+      "id": "back_scan_strip",
+      "panel": "back",
+      "x": 59,
+      "y": 71,
+      "w": 29,
+      "h": 12,
+      "bind": "scan_strip"
+    }
+  ]
+}

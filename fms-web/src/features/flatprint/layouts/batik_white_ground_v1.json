@@ -1,0 +1,93 @@
+{
+  "layout_family": "BATIK_WHITE_GROUND_V1",
+  "version": 1,
+  "brand": "LOKA",
+  "geometry": {
+    "kind": "dual",
+    "aspect": "3:4"
+  },
+  "slots": [
+    {
+      "id": "front_halal_badge",
+      "panel": "front",
+      "x": 6,
+      "y": 86,
+      "w": 8,
+      "h": 9,
+      "bind": "halal_badge"
+    },
+    {
+      "id": "front_bpom_md",
+      "panel": "front",
+      "x": 16,
+      "y": 92,
+      "w": 35,
+      "h": 4,
+      "bind": "bpom_md",
+      "domesticOnly": true
+    },
+    {
+      "id": "front_net_wt",
+      "panel": "front",
+      "x": 72,
+      "y": 91,
+      "w": 22,
+      "h": 5,
+      "bind": "net_weight"
+    },
+    {
+      "id": "back_nutrition_table",
+      "panel": "back",
+      "x": 9,
+      "y": 41,
+      "w": 36,
+      "h": 35,
+      "bind": "nutrition"
+    },
+    {
+      "id": "back_handling_care",
+      "panel": "back",
+      "x": 9,
+      "y": 78,
+      "w": 36,
+      "h": 14,
+      "bind": "handling_care"
+    },
+    {
+      "id": "back_ingredients",
+      "panel": "back",
+      "x": 55,
+      "y": 41,
+      "w": 36,
+      "h": 20,
+      "bind": "ingredients"
+    },
+    {
+      "id": "back_manufacturer",
+      "panel": "back",
+      "x": 55,
+      "y": 62,
+      "w": 36,
+      "h": 7,
+      "bind": "manufacturer"
+    },
+    {
+      "id": "back_inkjet_box",
+      "panel": "back",
+      "x": 55,
+      "y": 70,
+      "w": 36,
+      "h": 9,
+      "bind": "inkjet"
+    },
+    {
+      "id": "back_scan_strip",
+      "panel": "back",
+      "x": 55,
+      "y": 82,
+      "w": 36,
+      "h": 9,
+      "bind": "scan_strip"
+    }
+  ]
+}

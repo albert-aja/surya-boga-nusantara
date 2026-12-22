@@ -1,0 +1,85 @@
+{
+  "layout_family": "WRAP_LABEL_PET_V1",
+  "version": 1,
+  "brand": "TEYA",
+  "geometry": {
+    "kind": "wrap",
+    "aspect": "21:9"
+  },
+  "slots": [
+    {
+      "id": "wrap_nutrition_table",
+      "panel": "wrap",
+      "x": 4.5,
+      "y": 31.5,
+      "w": 20.5,
+      "h": 59.5,
+      "bind": "nutrition"
+    },
+    {
+      "id": "wrap_front_halal",
+      "panel": "wrap",
+      "x": 38,
+      "y": 79,
+      "w": 5.5,
+      "h": 14,
+      "bind": "halal_badge"
+    },
+    {
+      "id": "wrap_front_bpom_md",
+      "panel": "wrap",
+      "x": 44,
+      "y": 87,
+      "w": 16,
+      "h": 6,
+      "bind": "bpom_md",
+      "domesticOnly": true
+    },
+    {
+      "id": "wrap_front_net_vol",
+      "panel": "wrap",
+      "x": 60,
+      "y": 80,
+      "w": 13,
+      "h": 12,
+      "bind": "net_volume"
+    },
+    {
+      "id": "wrap_ingredients_mfg",
+      "panel": "wrap",
+      "x": 76.5,
+      "y": 8,
+      "w": 19,
+      "h": 52,
+      "bind": "ingredients_mfg"
+    },
+    {
+      "id": "wrap_inkjet_box",
+      "panel": "wrap",
+      "x": 76.7,
+      "y": 64,
+      "w": 18.8,
+      "h": 13.3,
+      "bind": "inkjet"
+    },
+    {
+      "id": "wrap_barcode_sni",
+      "panel": "wrap",
+      "x": 76.7,
+      "y": 80,
+      "w": 11.8,
+      "h": 14.5,
+      "bind": "barcode_sni"
+    },
+    {
+      "id": "wrap_bpom_qr",
+      "panel": "wrap",
+      "x": 89.3,
+      "y": 80,
+      "w": 6.2,
+      "h": 14.5,
+      "bind": "bpom_qr",
+      "domesticOnly": true
+    }
+  ]
+}
