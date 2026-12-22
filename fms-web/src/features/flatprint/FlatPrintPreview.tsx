@@ -52,7 +52,7 @@ export default function FlatPrintPreview({ payload, mode, showGuides = false, ex
   }
 
   const mismatch = plantMismatch(payload, expectedPlantCode);
-  const scale = layout.geometry.kind === "wrap" ? 0.55 : 1;
+  const scale = layout.geometry.kind === "wrap" ? 0.6 : 1;
   return (
     <div className="fp-root fp-print-root" data-mode={mode} data-kind={layout.geometry.kind}>
       {mismatch && (

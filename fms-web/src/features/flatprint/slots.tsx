@@ -12,8 +12,8 @@ const QrMatrix = lazy(() => import("./QrMatrix"));
 
 /** Starting text size of each slot kind in container-width percent; the fit step shrinks it from here. */
 const BASE: Record<SlotKind, number> = {
-  halal_badge: 1.7, bpom_md: 1.8, net_weight: 2.4, net_volume: 2.4, nutrition: 1.5, handling_care: 1.4, ingredients: 1.6,
-  manufacturer: 1.5, inkjet: 1.8, scan_strip: 1.4, ingredients_mfg: 1.3, barcode_sni: 1.2, bpom_qr: 1.2,
+  halal_badge: 2.6, bpom_md: 2.4, net_weight: 3.6, net_volume: 3.6, nutrition: 2.4, handling_care: 2, ingredients: 2.2,
+  manufacturer: 2, inkjet: 2.6, scan_strip: 2, ingredients_mfg: 2, barcode_sni: 1.6, bpom_qr: 1.6,
 };
 
 const T = {
@@ -153,7 +153,7 @@ export default function SlotView({ slot, payload, mode, scale, showGuides, onOve
     <div
       ref={ref}
       data-slot-id={slot.id}
-      className={`fp-slot fp-slot-${slot.bind}${showGuides ? " fp-guide" : ""}${overflow ? " fp-overflow" : ""}`}
+      className={`fp-slot fp-slot-${slot.bind}${slot.backing ? " fp-backed" : ""}${showGuides ? " fp-guide" : ""}${overflow ? " fp-overflow" : ""}`}
       style={{ left: `${slot.x}%`, top: `${slot.y}%`, width: `${slot.w}%`, height: `${slot.h}%`, fontSize: `${size.toFixed(2)}cqw` }}
     >
       {showGuides && <span className="fp-guide-id">{slot.id}</span>}

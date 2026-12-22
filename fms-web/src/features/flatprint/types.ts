@@ -19,6 +19,8 @@ export interface SlotDef {
   h: number;
   bind: SlotKind;
   domesticOnly?: boolean;
+  /** Draws a white box under the slot, for marks the plate leaves on a patterned ground. */
+  backing?: "white";
 }
 
 export interface LayoutConfig {

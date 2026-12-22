@@ -14,7 +14,8 @@
       "y": 86,
       "w": 8,
       "h": 9,
-      "bind": "halal_badge"
+      "bind": "halal_badge",
+      "backing": "white"
     },
     {
       "id": "front_bpom_md",
@@ -24,7 +25,8 @@
       "w": 35,
       "h": 4,
       "bind": "bpom_md",
-      "domesticOnly": true
+      "domesticOnly": true,
+      "backing": "white"
     },
     {
       "id": "front_net_wt",
@@ -87,7 +89,8 @@
       "y": 82,
       "w": 36,
       "h": 9,
-      "bind": "scan_strip"
+      "bind": "scan_strip",
+      "backing": "white"
     }
   ]
 }

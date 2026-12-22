@@ -80,4 +80,12 @@ describe("layouts", () => {
       }
     }
   });
+
+  it("backs the Loka marks that sit over the batik with white, because the plate has no white zone there", () => {
+    const backed = getLayout("BATIK_WHITE_GROUND_V1")!.slots.filter((s) => s.backing === "white").map((s) => s.id);
+    expect(backed.sort()).toEqual(["back_scan_strip", "front_bpom_md", "front_halal_badge"]);
+    for (const family of ["POP_ART_POUCH_V1", "WRAP_LABEL_PET_V1"]) {
+      expect(getLayout(family)!.slots.some((s) => s.backing), family).toBe(false);
+    }
+  });
 });

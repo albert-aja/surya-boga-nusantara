@@ -232,4 +232,15 @@ describe("FlatPrintPreview", () => {
     expect(screen.getByText("Kelapa", { selector: "strong" })).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("**");
   });
+
+  it("draws a white backing under the Loka marks that sit over the batik, and nowhere else", () => {
+    const loka = render(<FlatPrintPreview payload={payload()} mode="proof" />);
+    expect(slot(loka.container, "front_halal_badge")).toHaveClass("fp-backed");
+    expect(slot(loka.container, "front_bpom_md")).toHaveClass("fp-backed");
+    expect(slot(loka.container, "back_scan_strip")).toHaveClass("fp-backed");
+    expect(slot(loka.container, "front_net_wt")).not.toHaveClass("fp-backed");
+    loka.unmount();
+    const velo = render(<FlatPrintPreview payload={payload({ brand: "VELO", layout_family: "POP_ART_POUCH_V1", flavor_code: "CHEESE" })} mode="proof" />);
+    expect(slot(velo.container, "front_halal_badge")).not.toHaveClass("fp-backed");
+  });
 });
