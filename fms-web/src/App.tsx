@@ -29,6 +29,7 @@ const LedgerPage = lazy(() => import("./features/inventory/LedgerPage"));
 const StockPage = lazy(() => import("./features/inventory/StockPage"));
 const ItemListPage = lazy(() => import("./features/items/ItemListPage"));
 const SetupPage = lazy(() => import("./features/items/SetupPage"));
+const FlatPrintLabPage = lazy(() => import("./features/flatprint/FlatPrintLabPage"));
 const ItemDetailPage = lazy(() => import("./features/items/ItemDetailPage"));
 const BomListPage = lazy(() => import("./features/bom/BomListPage"));
 const BomDetailPage = lazy(() => import("./features/bom/BomDetailPage"));
@@ -98,6 +99,7 @@ export default function App() {
           <Route path="warehouse/putaway/:id" element={<ProtectedRoute requiredPermission="INV_VIEW"><PutawayDetailPage /></ProtectedRoute>} />
           <Route path="items" element={<ProtectedRoute requiredPermission="ITEM_VIEW"><ItemListPage /></ProtectedRoute>} />
           <Route path="items/setup" element={<ProtectedRoute requiredPermission="ITEM_VIEW"><SetupPage /></ProtectedRoute>} />
+          <Route path="packaging/lab" element={<ProtectedRoute requiredPermission="ITEM_VIEW"><FlatPrintLabPage /></ProtectedRoute>} />
           <Route path="items/:id" element={<ProtectedRoute requiredPermission="ITEM_VIEW"><ItemDetailPage /></ProtectedRoute>} />
           <Route path="bom" element={<ProtectedRoute requiredPermission="BOM_VIEW"><BomListPage /></ProtectedRoute>} />
           <Route path="bom/:id" element={<ProtectedRoute requiredPermission="BOM_VIEW"><BomDetailPage /></ProtectedRoute>} />

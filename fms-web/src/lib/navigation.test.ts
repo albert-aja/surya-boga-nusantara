@@ -31,7 +31,7 @@ describe("navigation", () => {
   });
 
   it("shows the item pages with ITEM_VIEW only", () => {
-    expect(paths(["ITEM_VIEW"])).toEqual(["/", "/items", "/items/setup"]);
+    expect(paths(["ITEM_VIEW"])).toEqual(["/", "/items", "/items/setup", "/packaging/lab"]);
     expect(paths(["ORG_VIEW"])).not.toContain("/items");
   });
 
