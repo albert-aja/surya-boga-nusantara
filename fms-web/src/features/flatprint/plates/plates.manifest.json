@@ -1,0 +1,277 @@
+{
+  "plates": [
+    {
+      "brand": "VELO",
+      "flavor_code": "CHEESE",
+      "layout_family": "POP_ART_POUCH_V1",
+      "status": "MOCK",
+      "files": {
+        "front": {
+          "path": "velo/cheese_front.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "eeef2321eb6bd82b6abd292b4f2a29d7c019fa180ee5128e35efb81c265eff81",
+          "source_sha256": "f52e0e4b40bf044fb82663792ee3226b80c802bd1afd297c37c5ac50761750c5"
+        },
+        "back": {
+          "path": "velo/cheese_back.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "c9a24bd4e151d97ee0c7ec8449e00446fa5c0f2ec345b1aa4d141b45c50c5472",
+          "source_sha256": "b4c0c928bdbbb80524e2fae857a265842ba7f6698461fcc1b4ba6df38d84e641"
+        }
+      }
+    },
+    {
+      "brand": "VELO",
+      "flavor_code": "SALT_PEPPER",
+      "layout_family": "POP_ART_POUCH_V1",
+      "status": "MOCK",
+      "files": {
+        "front": {
+          "path": "velo/salt_pepper_front.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "22b73dc0234e461f8efd6cc7371a141fc4e6f7ea16a48cac12c9476a15ffbaf9",
+          "source_sha256": "766d68144be4ed5941d577de1043486812d3a44e160eb1fd7201434bd4a8899c"
+        },
+        "back": {
+          "path": "velo/salt_pepper_back.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "22b404ebee9feabe4d620132bfefcf451d113aa4b5c5da9670a30c09d3d49807",
+          "source_sha256": "5e188a505c5e17b78febc987524a8d3c83b692a81cda415c4a9fac96b340897c"
+        }
+      }
+    },
+    {
+      "brand": "VELO",
+      "flavor_code": "SEAWEED",
+      "layout_family": "POP_ART_POUCH_V1",
+      "status": "MOCK",
+      "files": {
+        "front": {
+          "path": "velo/seaweed_front.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "77136b434deb8b52cc9dc14c217c3edaa05cc5fd617958162078ef12f25c24b0",
+          "source_sha256": "0cf34852d540a47519b2697686006f027f6dc6338bda965ab9f972cbb3fba3aa"
+        },
+        "back": {
+          "path": "velo/seaweed_back.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "3946c4f4494e66085a1ea656c6a426575cb0373322a91cc1b60b0b4fe4322cf4",
+          "source_sha256": "f62b543e8cb6ea0861ff85f78ab3a3c299706e642b3f2cb7dff706d98648506e"
+        }
+      }
+    },
+    {
+      "brand": "VELO",
+      "flavor_code": "BBQ",
+      "layout_family": "POP_ART_POUCH_V1",
+      "status": "MOCK",
+      "files": {
+        "front": {
+          "path": "velo/bbq_front.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "239c0ac873038d727e046dc9b0094c07fcf7da4cd01b618b4321f0c41899641e",
+          "source_sha256": "caa7cecd7c2fd38a8cbd6242f2a34e09d4bcd55beb5059e09e840fb0baf4ac20"
+        },
+        "back": {
+          "path": "velo/bbq_back.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "f21cae72b260a420d04b27835a729db577af7977ca91e303360ce0f22255ab35",
+          "source_sha256": "ca7d252ee7d82bcea494419ffdac6f6d52e7fe618e956067352d3f06558153e7"
+        }
+      }
+    },
+    {
+      "brand": "LOKA",
+      "flavor_code": "ORIGINAL",
+      "layout_family": "BATIK_WHITE_GROUND_V1",
+      "status": "MOCK",
+      "files": {
+        "front": {
+          "path": "loka/original_front.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "8c3049467339bc95584c16860402d11c7cf40ddcbb5d8d9e2784f1e5d5f870a2",
+          "source_sha256": "62e41d5a1aa9ad0076ec3865e7458e3a9aed7f662ba6792eb8e007df1aebd01a"
+        },
+        "back": {
+          "path": "loka/original_back.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "352a79c4ac9f5c6b1865f30eb65e7f2c10c0a4445a342931fc52f4035955798e",
+          "source_sha256": "52177b337c188d02f9879fbdbdd183b964b7d6b5c319db4205809e2ed965d487"
+        }
+      }
+    },
+    {
+      "brand": "LOKA",
+      "flavor_code": "JAGUNG_BAKAR",
+      "layout_family": "BATIK_WHITE_GROUND_V1",
+      "status": "MOCK",
+      "files": {
+        "front": {
+          "path": "loka/jagung_bakar_front.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "f74f325f25e5454419be704d4473a946bcbd3c6e2c21aca4ac98b9ab008156f6",
+          "source_sha256": "748d9e0a7c84c4a1746331175390f853546e01598337b782ad782085ac47233f"
+        },
+        "back": {
+          "path": "loka/jagung_bakar_back.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "d8b965b9bde782f4ce6463b6bd407cac7d01785886f0ecaa3dff803ec4273237",
+          "source_sha256": "296abc18d27d2b005d8a8e7451b779e68686faa54ffd5a52600c31a9eb4e3bcd"
+        }
+      }
+    },
+    {
+      "brand": "LOKA",
+      "flavor_code": "RENDANG",
+      "layout_family": "BATIK_WHITE_GROUND_V1",
+      "status": "MOCK",
+      "files": {
+        "front": {
+          "path": "loka/rendang_front.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "1142609b5d88509f20d7d70c412d083f398f01d8e1cf449638a7ff7534ef9ad2",
+          "source_sha256": "c268be407950d11fa6656491d80d97ddd44aa5ebc2b7b077820fac824b6400a1"
+        },
+        "back": {
+          "path": "loka/rendang_back.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "183c9eb5b254f7eddd4c9c17c5617dc86742351e35478373d98971c2ac602284",
+          "source_sha256": "41f429ff626f2a2401cae9a6919069b936bd4d27a84d74f38e1fd7ed365ec56c"
+        }
+      }
+    },
+    {
+      "brand": "LOKA",
+      "flavor_code": "KERAK_TELOR",
+      "layout_family": "BATIK_WHITE_GROUND_V1",
+      "status": "MOCK",
+      "files": {
+        "front": {
+          "path": "loka/kerak_telor_front.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "5ab72fb8f8a11fbaa876b92e3b3dd2db729c0745f046c7980264506f671d8fa3",
+          "source_sha256": "75e2a228a2faa5ff118a7f0abbe25024c09aa78463ac1382c1389088b72f547c"
+        },
+        "back": {
+          "path": "loka/kerak_telor_back.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "93379fc5d4c023c60dd8009c73bfe559b7c67c3519ef96f9ba1e78c7b71e93e5",
+          "source_sha256": "ea6f0007e5f568364d1f0304110e10b36992a4f41543470d64470db892643e10"
+        }
+      }
+    },
+    {
+      "brand": "LOKA",
+      "flavor_code": "DAUN_JERUK",
+      "layout_family": "BATIK_WHITE_GROUND_V1",
+      "status": "MOCK",
+      "files": {
+        "front": {
+          "path": "loka/daun_jeruk_front.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "28458fd5607bf2601712f774280dd7d5517c64adb7d7a36a59b5decc3027d303",
+          "source_sha256": "b40fab1d7031c88f95978834f6678ab658a511ab21b3fdb437f3dcdfcef05028"
+        },
+        "back": {
+          "path": "loka/daun_jeruk_back.webp",
+          "width": 1728,
+          "height": 2304,
+          "sha256": "709b3639fb2512f1d2f66bbdc1b396c01646afff2892113526be7c53746ef759",
+          "source_sha256": "a7956f3971a5ed9ed7f08307f568e6940fc177b801634bb094a69a826c936557"
+        }
+      }
+    },
+    {
+      "brand": "TEYA",
+      "flavor_code": "APPLE_TEA",
+      "layout_family": "WRAP_LABEL_PET_V1",
+      "status": "MOCK",
+      "files": {
+        "wrap": {
+          "path": "teya/apple_tea_wrap.webp",
+          "width": 2986,
+          "height": 1280,
+          "sha256": "0d73502122fc0d20bd310f055117cdcd4352b02a8e84c88b515fec37ac66becf",
+          "source_sha256": "d8aa3e734dc920e78e61ee4f4b7643617c89319f2b94fcaabb5a010d8a4b4231"
+        }
+      }
+    },
+    {
+      "brand": "TEYA",
+      "flavor_code": "LYCHEE",
+      "layout_family": "WRAP_LABEL_PET_V1",
+      "status": "MOCK",
+      "files": {
+        "wrap": {
+          "path": "teya/lychee_wrap.webp",
+          "width": 2986,
+          "height": 1280,
+          "sha256": "dc7b449c5781045c04a64807d1e029b9576c195545a212c64cba57534a1cda07",
+          "source_sha256": "26154e71a89bc11208feb1cdd47ce7d33553d45bb782f759b182ea2a10aeaebd"
+        }
+      }
+    },
+    {
+      "brand": "TEYA",
+      "flavor_code": "HONEY_LEMON",
+      "layout_family": "WRAP_LABEL_PET_V1",
+      "status": "MOCK",
+      "files": {
+        "wrap": {
+          "path": "teya/honey_lemon_wrap.webp",
+          "width": 2986,
+          "height": 1280,
+          "sha256": "0b132d3ebafc37fd3186d7078a3b2670096eebf4aa47cc4f50f9c3f5a97f5899",
+          "source_sha256": "0954fdfd21cdd2ab90209dab12e2100f07bd2ec80e7a0cbcb5162888bd358516"
+        }
+      }
+    },
+    {
+      "brand": "TEYA",
+      "flavor_code": "UNSWEETENED_JASMINE",
+      "layout_family": "WRAP_LABEL_PET_V1",
+      "status": "MOCK",
+      "files": {
+        "wrap": {
+          "path": "teya/unsweetened_jasmine_wrap.webp",
+          "width": 2986,
+          "height": 1280,
+          "sha256": "0f8b6cd61f786e52e38788aad6f84cfe184649c7f333c1d896b43ecf97641a3f",
+          "source_sha256": "a3a40f5e6133089f8d6a77dd414926e12e328f1361a00bd89e632ce50d85a34d"
+        }
+      }
+    },
+    {
+      "brand": "TEYA",
+      "flavor_code": "JASMINE_ORIGINAL",
+      "layout_family": "WRAP_LABEL_PET_V1",
+      "status": "MOCK",
+      "files": {
+        "wrap": {
+          "path": "teya/jasmine_original_wrap.webp",
+          "width": 2986,
+          "height": 1280,
+          "sha256": "fceafd9e408a7c5b004404379ed9b6cddf5e601f17e1c5d376dcae14d6f78a6d",
+          "source_sha256": "474569923db5cefe05aaa7488c1230878782a1f56a50a0cd472a2d5161fe7e68"
+        }
+      }
+    }
+  ]
+}
