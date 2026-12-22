@@ -147,6 +147,8 @@ export default function SlotView({ slot, payload, mode, scale, showGuides, onOve
   const base = BASE[slot.bind] * scale;
   const { size, overflow } = useFitText(ref, { start: base, floor: base * 0.55, step: base * 0.03, deps: [payload, mode] });
   useEffect(() => onOverflow(slot.id, overflow), [onOverflow, slot.id, overflow]);
+  // A slot that leaves the label (other brand, Export, plant mismatch) must not leave its overflow warning behind.
+  useEffect(() => () => onOverflow(slot.id, false), [onOverflow, slot.id]);
   const missing = slotMissing(slot, payload, mode);
   const notes: ReactNode = missing.map((m) => <div key={m} className="fp-missing">{`MISSING: ${m}`}</div>);
   return (

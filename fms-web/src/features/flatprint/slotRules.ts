@@ -44,7 +44,6 @@ export function slotMissing(slot: SlotDef, p: FlatPrintPayload, mode: Mode): str
       if (p["2_flavor_recipe"].nutrition.rows.length === 0) missing.push("nutrition");
       break;
     case "handling_care":
-      if (region.handling_icons.length === 0) missing.push("handling_icons");
       break;
     case "inkjet":
       if (mode === "proof") {
@@ -59,7 +58,12 @@ export function slotMissing(slot: SlotDef, p: FlatPrintPayload, mode: Mode): str
       break;
   }
   if (slot.bind === "ingredients" || slot.bind === "ingredients_mfg") {
-    if (!region.languages.some((l) => p["2_flavor_recipe"].ingredients_text[l])) missing.push("ingredients_text");
+    for (const lang of region.languages) {
+      if (!p["2_flavor_recipe"].ingredients_text[lang]) missing.push(`ingredients_text.${lang}`);
+    }
+  }
+  if (slot.bind === "handling_care" || slot.bind === "ingredients_mfg") {
+    if (region.handling_icons.length === 0) missing.push("handling_icons");
   }
   if (isManufacturerSlot(slot)) {
     if (p["1_plant"].address_lines.length === 0) missing.push("address_lines");
@@ -92,7 +96,7 @@ export function computeWarnings(layout: LayoutConfig, p: FlatPrintPayload, mode:
     if (domestic && qr && qr.length > QR_MAX_CHARS && (slot.bind === "scan_strip" || slot.bind === "bpom_qr")) {
       out.push({ slotId: slot.id, code: "QR_PAYLOAD_TOO_LONG", detail: `${qr.length} characters` });
     }
-    if (slot.bind === "handling_care") {
+    if (slot.bind === "handling_care" || slot.bind === "ingredients_mfg") {
       for (const code of p["4_market_region"].handling_icons) {
         if (!Object.hasOwn(HANDLING_LABELS, code)) out.push({ slotId: slot.id, code: "UNKNOWN_HANDLING_CODE", detail: code });
       }

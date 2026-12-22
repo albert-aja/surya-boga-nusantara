@@ -54,10 +54,16 @@ describe("FlatPrintLab", () => {
     expect(screen.getByText("back_scan_strip")).toBeInTheDocument();
   });
 
-  it("prints through the browser", async () => {
-    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+  it("prints only the previews, through the browser", async () => {
+    let marked = false;
+    const print = vi.spyOn(window, "print").mockImplementation(() => {
+      marked = document.body.classList.contains("fp-printing");
+    });
     render(<FlatPrintLab />);
     await userEvent.click(screen.getByRole("button", { name: "Print" }));
     expect(print).toHaveBeenCalledTimes(1);
+    expect(marked).toBe(true);
+    window.dispatchEvent(new Event("afterprint"));
+    expect(document.body.classList.contains("fp-printing")).toBe(false);
   });
 });

@@ -2,11 +2,11 @@
 .fp-root[data-kind="wrap"] .fp-panel { flex-basis: 100%; max-width: 1200px; }
 .fp-banner { flex-basis: 100%; padding: 8px 12px; border: 1px solid #f5c2c0; background: #fdecea; color: #611a15; font: 600 14px sans-serif; }
 
-.fp-panel { position: relative; container-type: size; flex: 1 1 320px; max-width: 560px; overflow: hidden; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25); }
+.fp-panel { print-color-adjust: exact; -webkit-print-color-adjust: exact; position: relative; container-type: size; flex: 1 1 320px; max-width: 560px; overflow: hidden; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25); }
 .fp-plate { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 .fp-slot { position: absolute; box-sizing: border-box; overflow: hidden; line-height: 1.15; color: #1a1a1a; font-family: Arial, Helvetica, sans-serif; }
-.fp-backed { padding: 0.3cqw 0.6cqw; border-radius: 0.6cqw; background: #fff; }
+.fp-backed { print-color-adjust: exact; -webkit-print-color-adjust: exact; padding: 0.3cqw 0.6cqw; border-radius: 0.6cqw; background: #fff; }
 .fp-guide { overflow: visible; outline: 1px dashed #e0245e; background: rgba(224, 36, 94, 0.08); }
 .fp-guide-id { position: absolute; top: 0; left: 0; z-index: 2; padding: 0 2px; transform: translateY(-100%); background: #e0245e; color: #fff; font-size: 0.9cqw; line-height: 1.2; white-space: nowrap; pointer-events: none; }
 .fp-overflow { outline: 2px solid #d00000; }
@@ -24,11 +24,11 @@
 .fp-mark { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; transform: rotate(-30deg); color: rgba(200, 0, 0, 0.35); font: 800 6cqw Arial, sans-serif; text-align: center; pointer-events: none; }
 .fp-mark-sample { top: 14%; font-size: 4cqw; }
 
-@page { size: landscape; margin: 8mm; }
+/* Print rules apply only while printPreview() has marked the page, so no other page of the app is affected. */
 @media print {
-  body * { visibility: hidden; }
-  .fp-print-root, .fp-print-root * { visibility: visible; }
-  .fp-print-root { position: absolute; inset: 0; box-shadow: none; }
-  .fp-panel { box-shadow: none; }
-  .fp-no-print { display: none !important; }
+  body.fp-printing * { visibility: hidden; }
+  body.fp-printing .fp-print-root, body.fp-printing .fp-print-root * { visibility: visible; }
+  body.fp-printing .fp-print-root { position: absolute; top: 0; left: 0; width: 100%; }
+  body.fp-printing .fp-panel { box-shadow: none; break-inside: avoid; }
+  body.fp-printing .fp-no-print { display: none !important; }
 }

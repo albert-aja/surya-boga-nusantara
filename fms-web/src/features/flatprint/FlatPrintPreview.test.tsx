@@ -67,6 +67,16 @@ function exportPayload(): FlatPrintPayload {
   });
 }
 
+function teyaPayload(): FlatPrintPayload {
+  return payload({
+    brand: "TEYA", layout_family: "WRAP_LABEL_PET_V1", flavor_code: "LYCHEE",
+    "3_pack_size": { size_code: "250mL", net_volume_display: "250 mL", servings_per_pack: 1 },
+  });
+}
+
+/** The barcodes load in a lazy chunk; the first load can take longer than the default wait on a busy machine. */
+const bars = (id: string) => screen.findByTestId(id, undefined, { timeout: 5000 });
+
 const slot = (container: HTMLElement, id: string) => container.querySelector(`[data-slot-id="${id}"]`) as HTMLElement | null;
 
 afterEach(() => {
@@ -92,7 +102,7 @@ describe("FlatPrintPreview", () => {
     expect(screen.queryByText(/SNI/)).not.toBeInTheDocument();
     expect(container.querySelector('[data-testid="qr-svg"]')).toBeNull();
     expect(slot(container, "front_bpom_md")).toBeNull();
-    expect(await screen.findByTestId("ean13-svg")).toBeInTheDocument();
+    expect(await bars("ean13-svg")).toBeInTheDocument();
     expect(screen.queryByTestId("qr-svg")).not.toBeInTheDocument();
     expect(screen.getByText("Product of Indonesia")).toBeInTheDocument();
     expect(screen.getByText(/Imported & Distributed by/)).toBeInTheDocument();
@@ -103,8 +113,8 @@ describe("FlatPrintPreview", () => {
     render(<FlatPrintPreview payload={payload()} mode="proof" />);
     expect(screen.getByText("BPOM RI MD 000000000000")).toBeInTheDocument();
     expect(screen.getByText("SNI 01-4305-1996")).toBeInTheDocument();
-    expect(await screen.findByTestId("qr-svg")).toBeInTheDocument();
-    expect(await screen.findByTestId("ean13-svg")).toBeInTheDocument();
+    expect(await bars("qr-svg")).toBeInTheDocument();
+    expect(await bars("ean13-svg")).toBeInTheDocument();
     expect(screen.getByText("Per Sajian")).toBeInTheDocument();
     expect(screen.getByText("%AKG")).toBeInTheDocument();
     expect(screen.queryByText(/Per 100/)).not.toBeInTheDocument();
@@ -242,5 +252,64 @@ describe("FlatPrintPreview", () => {
     loka.unmount();
     const velo = render(<FlatPrintPreview payload={payload({ brand: "VELO", layout_family: "POP_ART_POUCH_V1", flavor_code: "CHEESE" })} mode="proof" />);
     expect(slot(velo.container, "front_halal_badge")).not.toHaveClass("fp-backed");
+  });
+
+  it("forgets the overflow of a slot that is no longer on the label", async () => {
+    Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get: () => 1000 });
+    Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 10 });
+    const onWarnings = vi.fn();
+    const { rerender } = render(<FlatPrintPreview payload={payload()} mode="proof" onWarnings={onWarnings} />);
+    await waitFor(() => {
+      const w = onWarnings.mock.calls.at(-1)?.[0] as PreviewWarning[] | undefined;
+      expect(w).toContainEqual(expect.objectContaining({ code: "OVERFLOW", slotId: "back_ingredients" }));
+    });
+    rerender(<FlatPrintPreview payload={teyaPayload()} mode="proof" onWarnings={onWarnings} />);
+    await waitFor(() => {
+      const w = onWarnings.mock.calls.at(-1)?.[0] as PreviewWarning[];
+      expect(w.some((x) => x.slotId === "wrap_ingredients_mfg" && x.code === "OVERFLOW")).toBe(true);
+      expect(w.filter((x) => x.slotId.startsWith("back_") || x.slotId.startsWith("front_"))).toEqual([]);
+    });
+  });
+
+  it("checks the handling text inside the Teya combined slot too", () => {
+    const base = teyaPayload();
+    const unknown = vi.fn();
+    const { unmount } = render(<FlatPrintPreview payload={{ ...base, "4_market_region": { ...base["4_market_region"], handling_icons: ["WAT"] } }} mode="proof" onWarnings={unknown} />);
+    expect(unknown.mock.calls.at(-1)![0]).toContainEqual(expect.objectContaining({ code: "UNKNOWN_HANDLING_CODE", slotId: "wrap_ingredients_mfg", detail: "WAT" }));
+    unmount();
+    const none = vi.fn();
+    render(<FlatPrintPreview payload={{ ...base, "4_market_region": { ...base["4_market_region"], handling_icons: [] } }} mode="proof" onWarnings={none} />);
+    expect(none.mock.calls.at(-1)![0]).toContainEqual(expect.objectContaining({ code: "MISSING_FIELD", slotId: "wrap_ingredients_mfg", detail: "handling_icons" }));
+  });
+
+  it("flags each declared language that has no ingredients text", () => {
+    const base = payload();
+    const onWarnings = vi.fn();
+    const { container } = render(
+      <FlatPrintPreview payload={{ ...base, "4_market_region": { ...base["4_market_region"], languages: ["id", "en"] }, "2_flavor_recipe": { ...base["2_flavor_recipe"], ingredients_text: { id: "Singkong" } } }} mode="proof" onWarnings={onWarnings} />,
+    );
+    expect(onWarnings.mock.calls.at(-1)![0]).toContainEqual(expect.objectContaining({ code: "MISSING_FIELD", slotId: "back_ingredients", detail: "ingredients_text.en" }));
+    expect(within(slot(container, "back_ingredients")!).getByText("MISSING: ingredients_text.en")).toBeInTheDocument();
+  });
+
+  it("refuses a QR payload over 300 characters", async () => {
+    const base = payload();
+    const onWarnings = vi.fn();
+    render(<FlatPrintPreview payload={{ ...base, "4_market_region": { ...base["4_market_region"], regulatory: { ...base["4_market_region"].regulatory, bpom_qr_payload: "x".repeat(301) } } }} mode="proof" onWarnings={onWarnings} />);
+    expect(screen.getByText("QR payload too long")).toBeInTheDocument();
+    expect(await bars("ean13-svg")).toBeInTheDocument();
+    expect(screen.queryByTestId("qr-svg")).not.toBeInTheDocument();
+    expect(onWarnings.mock.calls.at(-1)![0]).toContainEqual(expect.objectContaining({ code: "QR_PAYLOAD_TOO_LONG", slotId: "back_scan_strip" }));
+  });
+
+  it("drops every domestic mark on the Teya wrap for Export, even when the payload carries them", async () => {
+    const base = teyaPayload();
+    const { container } = render(<FlatPrintPreview payload={{ ...base, market: "EXPORT_SG", "4_market_region": { ...base["4_market_region"], languages: ["en"], importer: "Sample Importer Pte Ltd", product_of: "Product of Indonesia" } }} mode="proof" />);
+    expect(screen.queryByText(/BPOM RI MD/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/SNI/)).not.toBeInTheDocument();
+    expect(slot(container, "wrap_front_bpom_md")).toBeNull();
+    expect(slot(container, "wrap_bpom_qr")).toBeNull();
+    expect(await bars("ean13-svg")).toBeInTheDocument();
+    expect(screen.queryByTestId("qr-svg")).not.toBeInTheDocument();
   });
 });
