@@ -20,6 +20,7 @@
     "@supabase/supabase-js": "^2.112.4",
     "@tanstack/react-query": "^5.102.8",
     "axios": "^1.20.0",
+    "bwip-js": "^4.11.4",
     "notistack": "^3.0.2",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
