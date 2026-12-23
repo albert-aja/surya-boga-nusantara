@@ -46,6 +46,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { path: "/items", label: "Items", permission: "ITEM_VIEW", enabled: true },
       { path: "/items/setup", label: "Units & categories", permission: "ITEM_VIEW", enabled: true },
       { path: "/packaging/specs", label: "Packaging specs", permission: "PACKAGING_VIEW", enabled: true },
+      { path: "/packaging/plant-profiles", label: "Plant print profiles", permission: "PACKAGING_VIEW", enabled: true },
       { path: "/packaging/lab", label: "Packaging layout lab", permission: "PACKAGING_VIEW", enabled: true },
       { path: "/bom", label: "Bills of material", permission: "BOM_VIEW", enabled: true },
       { path: "/routing", label: "Routings", permission: "ROUTING_VIEW", enabled: true },

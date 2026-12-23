@@ -31,7 +31,7 @@ describe("navigation", () => {
   });
 
   it("shows the packaging pages with PACKAGING_VIEW only", () => {
-    expect(paths(["PACKAGING_VIEW"])).toEqual(["/", "/packaging/specs", "/packaging/lab"]);
+    expect(paths(["PACKAGING_VIEW"])).toEqual(["/", "/packaging/specs", "/packaging/plant-profiles", "/packaging/lab"]);
     expect(paths(["ITEM_VIEW"])).not.toContain("/packaging/lab");
   });
 
