@@ -28,6 +28,7 @@ export default function NcrListPage() {
 
   const [newFactoryId, setNewFactoryId] = useState("");
   const [newItemId, setNewItemId] = useState("");
+  const [newLotNo, setNewLotNo] = useState("");
   const [newQty, setNewQty] = useState("1");
   const [newTitle, setNewTitle] = useState("");
   const [newDisposition, setNewDisposition] = useState<NcrDisposition>("REWORK");
@@ -54,6 +55,7 @@ export default function NcrListPage() {
         qty: Number(newQty),
         title: newTitle.trim(),
         description: newDescription.trim() || undefined,
+        lotNo: newLotNo.trim() || null,
         disposition: newDisposition,
       }, createKey.current),
     onSuccess: (res) => {
@@ -135,6 +137,8 @@ export default function NcrListPage() {
               {(items.data ?? []).map((i) => <MenuItem key={i.id} value={i.id}>{i.code} – {i.name}</MenuItem>)}
             </TextField>
             <Stack direction="row" spacing={2}>
+              <TextField label="Lot number" size="small" value={newLotNo} onChange={(e) => setNewLotNo(e.target.value)} fullWidth
+                helperText="The lot is held until this report is decided" />
               <TextField label="Quantity" type="number" size="small" value={newQty} onChange={(e) => setNewQty(e.target.value)} fullWidth />
               <TextField select label="Disposition" size="small" value={newDisposition} fullWidth
                 onChange={(e) => setNewDisposition(e.target.value as NcrDisposition)}>

@@ -16,6 +16,10 @@ function Line({ node, depth, root }: { node: TreeNode; depth: number; root: bool
           : <Link component={RouterLink} to={`/lots/${node.lotId}`}>{node.lotNo}</Link>}
         {node.status && <Chip size="small" label={node.status} color={lotStatusColor(node.status)} />}
         {node.woNo && <Typography variant="body2" color="text.secondary">via {node.woNo}</Typography>}
+        {node.possible && <Chip size="small" variant="outlined" color="warning" label="possible link" />}
+        {node.pallets.length > 0 && (
+          <Typography variant="body2" color="text.secondary">pallets {node.pallets.join(", ")}</Typography>
+        )}
         {node.repeat && <Typography variant="body2" color="text.secondary">(already above)</Typography>}
       </Stack>
       {node.children.map((c, i) => <Line key={`${c.lotId}-${i}`} node={c} depth={depth + 1} root={false} />)}

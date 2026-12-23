@@ -64,7 +64,7 @@ export interface CheckRow {
 
 /** Mirrors the backend LotLineage.Graph. Edges point from input lot to output lot. */
 export interface LotGraph {
-  nodes: { lotId: string; itemId: string; lotNo: string; status: string; origin: string; depth: number; role: string }[];
-  edges: { fromLotId: string; toLotId: string; woId: string; woNo: string; factoryId: string }[];
+  nodes: { lotId: string; itemId: string; lotNo: string; status: string; origin: string; depth: number; role: string; pallets?: string[] }[];
+  edges: { fromLotId: string; toLotId: string; woId: string; woNo: string; factoryId: string; confirmed?: boolean }[];
   truncated: boolean;
 }
