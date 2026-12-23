@@ -66,3 +66,11 @@ DB-backed tests use Testcontainers and need Docker running. The surefire config 
 - Scoped data returns **404** when out of scope; a user with no effective grant for the endpoint's permission gets 403.
 - Staff, grant, legal-entity and factory administration requires the permission with **ORG** scope.
 - Every important change writes to `audit.audit_log` in the same transaction.
+
+## Packaging sample data (dev only)
+
+Start with the `dev-seed` profile to load sample packaging data: 42 Velo, Loka and Teya finished-good items, an ACTIVE sample spec for each in `DOMESTIC_ID` and `EXPORT_SG`, and a sample plant print profile for every existing factory coded `TNG`, `NGW`, `SMK`, `BJM` or `MKS` (no factory is created: add the factories first, then restart). It is safe to run again. All values are sample text (`sample = true`), never real regulatory data.
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "dev-seed"; ./mvnw spring-boot:run
+```
