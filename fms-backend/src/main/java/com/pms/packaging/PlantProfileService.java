@@ -78,6 +78,12 @@ class PlantProfileService {
                 (rs, n) -> map(rs), visible.toArray());
     }
 
+    /** The factory's ACTIVE profile, if it has one. */
+    @Transactional(readOnly = true)
+    java.util.Optional<PlantProfile> activeFor(UUID factoryId) {
+        return jdbc.query("select * from packaging.plant_profile where factory_id = ? and status = 'ACTIVE'", (rs, n) -> map(rs), factoryId).stream().findFirst();
+    }
+
     @Transactional(readOnly = true)
     PlantProfile get(UUID id) {
         PlantProfile p = load(id, false);

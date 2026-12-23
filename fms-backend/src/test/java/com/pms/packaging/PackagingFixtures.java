@@ -1,6 +1,8 @@
 package com.pms.packaging;
 
+import java.util.TreeSet;
 import java.util.UUID;
+import tools.jackson.databind.JsonNode;
 
 /** Shared test data for the packaging ITs. */
 final class PackagingFixtures {
@@ -32,6 +34,24 @@ final class PackagingFixtures {
             .replace("\"importer\": null, \"product_of\": null", "\"importer\": \"Sample Importer Pte Ltd\", \"product_of\": \"Product of Indonesia\"");
 
     private PackagingFixtures() { }
+
+    /** Dotted key paths of a JSON tree; arrays contribute "[]" and the union of their elements. */
+    static TreeSet<String> paths(JsonNode node) {
+        TreeSet<String> out = new TreeSet<>();
+        collect(node, "", out);
+        return out;
+    }
+
+    private static void collect(JsonNode node, String prefix, TreeSet<String> out) {
+        if (node.isObject()) {
+            for (var e : node.properties()) collect(e.getValue(), prefix.isEmpty() ? e.getKey() : prefix + "." + e.getKey(), out);
+        } else if (node.isArray()) {
+            if (node.isEmpty()) out.add(prefix + "[]");
+            for (JsonNode child : node) collect(child, prefix + "[]", out);
+        } else {
+            out.add(prefix);
+        }
+    }
 
     static String withCheck(String base12) {
         int sum = 0;

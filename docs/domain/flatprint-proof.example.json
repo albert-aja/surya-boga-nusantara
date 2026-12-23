@@ -1,0 +1,49 @@
+{
+  "spec_status": "ACTIVE",
+  "sample": true,
+  "brand": "LOKA",
+  "layout_family": "BATIK_WHITE_GROUND_V1",
+  "flavor_code": "ORIGINAL",
+  "market": "DOMESTIC_ID",
+  "gtin": "8990000000013",
+  "1_plant": {
+    "plant_code": "TNG",
+    "name": "PT Surya Boga Nusantara",
+    "address_lines": ["Sample Industrial Estate", "Tangerang 15710, Indonesia"],
+    "halal_cert_id": "SAMPLE-HALAL-TNG",
+    "shared_line_allergens": {"id": "susu, kedelai", "en": "milk, soy"}
+  },
+  "2_flavor_recipe": {
+    "flavor_name": {"id": "Original", "en": "Original"},
+    "ingredients_text": {"id": "SAMPLE: singkong, **kelapa** contoh, garam", "en": "SAMPLE: cassava, **coconut** sample, salt"},
+    "allergens_bold": {"id": ["Kelapa"], "en": ["Coconut"]},
+    "nutrition": {
+      "serving_size": "30 g",
+      "rows": [
+        {"label": {"id": "Energi total", "en": "Total energy"}, "per_100": "500 kkal", "per_serving": "150 kkal", "akg_pct": "8%"}
+      ]
+    }
+  },
+  "3_pack_size": {"size_code": "30g", "net_weight_display": "30 g", "servings_per_pack": 1},
+  "4_market_region": {
+    "languages": ["id"],
+    "regulatory": {
+      "show_halal_front": true,
+      "bpom_md": "BPOM RI MD 000000000000",
+      "sni_standard_back": "SNI 01-4305-1996",
+      "bpom_qr_payload": "https://example.test/bpom-sample/000000000000"
+    },
+    "handling_icons": ["RESEAL", "DRY_PLACE"],
+    "consumer_care": {"id": "Layanan konsumen: contoh@example.test", "en": "Consumer care: sample@example.test"},
+    "importer": null,
+    "product_of": null
+  },
+  "5_live_overprint": {"kode_produksi": "TNG 21DEC26 SAMPLE", "best_before": "21 JUN 2027"},
+  "proof_meta": {
+    "spec_id": "00000000-0000-0000-0000-000000000001",
+    "version_no": 1,
+    "plant_factory_id": "00000000-0000-0000-0000-000000000002",
+    "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "generated_at": "2026-12-23T10:00:00Z"
+  }
+}
