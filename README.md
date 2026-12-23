@@ -7,7 +7,7 @@ Out of scope: retail, e-commerce, dispatch/shipments, selling price and P&L, kit
 Design and plans: `docs/superpowers/specs/2026-12-17-food-factory-pivot-design.md`, `docs/superpowers/plans/`. Source rules: `docs/domain/`. Older `docs/architecture/` files describe the furniture-era system and are kept as history.
 
 ```
-fms-backend/   Spring Boot modular monolith (Java 21, Postgres, Flyway; package still com.pms)
+fms-backend/   Spring Boot modular monolith (Java 21, Postgres, Flyway; package com.sbn)
 fms-web/       Factory web app (React)
 fms-mobile/    Factory mobile app (Flutter, offline queue)
 docker-compose.yml   Postgres + backend + web

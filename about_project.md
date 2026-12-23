@@ -35,7 +35,7 @@ Removed on 2026-12-17 in migration `V31__drop_dispatch_and_integration`:
 ### Repository Layout
 | Path | Description |
 |---|---|
-| `fms-backend/` | Java 21 / Spring Boot 4.1.1 modular monolith (legacy package root `com.pms`). 481 main Java files, 56 `@RestController` classes, 18 active DB schemas, Flyway `V1`–`V46`, 207 test files (88 `*IT` Testcontainers + 107 unit/arch + 12 helpers). |
+| `fms-backend/` | Java 21 / Spring Boot 4.1.1 modular monolith (package root `com.sbn`). 481 main Java files, 56 `@RestController` classes, 18 active DB schemas, Flyway `V1`–`V46`, 207 test files (88 `*IT` Testcontainers + 107 unit/arch + 12 helpers). |
 | `fms-web/` | React 19 / TypeScript 6 / Vite 8 / MUI 9 SPA (legacy package name `pms-web`). 60 lazy-loaded pages across 23 feature modules, 10 sidebar groups (35 menu entries) + standalone `/station` kiosk, 74 Vitest files / 327 test cases. |
 | `fms-mobile/` | Flutter factory-floor mobile app (legacy package `pms_mobile`, UI title `TATA Production`, Dart SDK `^3.12.0`, Flutter `>=3.44.0`). 39 Dart files, 22 flat GoRouter routes, AES-256-GCM encrypted offline write queue (24 command types), 15 test files / 69 tests. |
 | `docker-compose.yml` & `ops/` | 3-service local stack (`pms-postgres`, `pms-backend`, `pms-web`), backup/restore-drill scripts (`.sh`/`.ps1`), smoke tests, k6 load test, Nginx rate-limit config, and RLS spike SQL. |
@@ -56,7 +56,7 @@ Removed on 2026-12-17 in migration `V31__drop_dispatch_and_integration`:
   - `IdentityJwtConverter`: token asserts identity only. Validates trusted issuer + `app_metadata.principal_type` in `[staff]`, then loads active local `iam.staff_profile` by `(identity_issuer, auth_subject)` (else `NotAPmsStaffException` → 401). Live grants & permissions load from DB on every request via `ScopeService` → `PmsPrincipal`.
   - **4-tier data scope hierarchy**: `ORG` → `LEGAL_ENTITY` → `FACTORY` → `WAREHOUSE`, enforced in service/query layers via `ScopeContext`, `ScopeGuard`, and `ScopedSpec`. Out-of-scope returns **404**; missing permission returns **403**.
   - `AdminBootstrap`: creates initial `SUPER_ADMIN` (`ORG` scope) when `PMS_BOOTSTRAP_ADMIN_ISSUER` and `PMS_BOOTSTRAP_ADMIN_SUBJECT` are set.
-- **Cross-Cutting Platform Infrastructure** (`com.pms.platform.*`):
+- **Cross-Cutting Platform Infrastructure** (`com.sbn.platform.*`):
   - `CorrelationIdFilter` (`X-Correlation-Id` echo + MDC logging).
   - `AppVersionFilter` (`X-App-Version` / `X-App-Platform` → HTTP `426 UPGRADE_REQUIRED`).
   - Durable `Idempotency-Key` support (`platform.idempotency_key`, `V30`).
@@ -144,7 +144,7 @@ Per `GEMINI.md`, the project targets bilingual **English & Bahasa Indonesia** wi
 
 ### 3.7 Food-Safety Process Engine & Rules (`engine`, `process`)
 - **Pure Engine Architecture** (`V32`–`V35`, `V46`):
-  - `com.pms.engine.core` + `com.pms.engine.rules`: zero Spring/JPA/JDBC/module imports (enforced by `EngineBoundaryTest`).
+  - `com.sbn.engine.core` + `com.sbn.engine.rules`: zero Spring/JPA/JDBC/module imports (enforced by `EngineBoundaryTest`).
   - Deterministic `Rule<I>.evaluate(input, params) → RuleResult(metrics, flags, steps)` with severities `INFO`, `WARN`, `BLOCK`. Time-series rules implement `TimeSeriesRule<I>`.
   - **Versioned Process Profiles** (`engine.process_profile`): JSONB params validated by `RuleParamCatalog` + `ProfileParamValidator` (`NET_WEIGHT` & `MAP_GAS` require `itemId`). Lifecycle `DRAFT → ACTIVE → RETIRED`; activation **only** via `PROCESS_PROFILE` approval policy (`ProfileActivationOnlyViaApprovalTest`). Lookup prefers item-specific active profile on date, falling back to factory default.
   - **Immutable Audit Trace** (`engine.calculation_trace`): `RuleRunner.run(...)` writes inputs, formula steps, metrics, flags, `profile_id`, `profile_version`, `device_time`, and `server_received_at`. PostgreSQL triggers (`trg_calc_trace_append_only`, `trg_calc_trace_no_truncate`) block `UPDATE`, `DELETE`, and `TRUNCATE` (verified by `CalculationTraceImmutabilityIT`).
@@ -287,7 +287,7 @@ Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` (`fed9c
 ### 4.7 Stale Docs, Untracked Files & Legacy Naming
 - `docs/feature-recommendations.md` is an **obsolete pre-pivot SMS+PMS document** (not applicable to food-only FMS).
 - `fms-backend/README.md`, `fms-web/README.md`, and `fms-mobile/README.md` are severely outdated.
-- Legacy naming remains: `com.pms` package, `pms-web`, `pms_mobile`, `PMS_*` env vars, `"pms.theme"`, `"pms-mobile"` alert text in `StationPage`.
+- Legacy naming remains: `pms-web`, `pms_mobile`, `PMS_*` env vars, `"pms.theme"`, `"pms-mobile"` alert text in `StationPage`.
 - 6 already-merged local `food-pivot-*` git branches remain.
 
 ---
@@ -370,7 +370,7 @@ Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` (`fed9c
 
 ### 5.7 Priority 6 — Platform, Housekeeping & Engineering
 - [ ] **CI/CD pipeline**: Run backend unit + Docker Testcontainers `*IT` + Flyway `V1`→latest check, web lint/build/test, and mobile `flutter analyze`/`flutter test` on every PR.
-- [ ] **Mechanical package/env rename**: Rename `com.pms` → `com.sbn` and `PMS_*` / `pms-*` / `"pms.theme"` → `FMS_*` / `fms-*` in one coordinated commit.
+- [ ] **Mechanical package/env rename**: `com.pms` → `com.sbn` is done; still rename `PMS_*` / `pms-*` / `"pms.theme"` → `FMS_*` / `fms-*` in one coordinated commit.
 - [ ] **Resolve `RlsSpikeIT`**: Either re-implement Postgres RLS spike against the real schema or delete the disabled test and `ops/rls-spike/rls_spike.sql` if `ScopeGuard` remains the sole isolation layer.
 - [ ] **Cloud object storage for attachments**: Add S3 / Supabase Storage implementation of `AttachmentStore` alongside `LocalAttachmentStore`.
 - [ ] **Jobs, timezone & observability**: Enable/configure scheduled jobs (`pms.jobs.enabled`), enforce UTC storage + Asia/Jakarta (WIB) display with per-factory shift boundaries, add structured logs/metrics/alerts, and add OpenAPI-generated TS & Dart API clients.
