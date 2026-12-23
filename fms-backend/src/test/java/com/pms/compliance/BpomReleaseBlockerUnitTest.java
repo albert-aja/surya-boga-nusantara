@@ -16,7 +16,7 @@ class BpomReleaseBlockerUnitTest {
     private Instant expiry = Instant.parse("2027-12-01T00:00:00Z");
     private final LotQuery lots = new LotQuery() {
         public Optional<LotInfo> find(UUID id) {
-            return id.equals(LOT) ? Optional.of(new LotInfo(LOT, ITEM, lotNo, expiry, "QUARANTINE")) : Optional.empty();
+            return id.equals(LOT) ? Optional.of(new LotInfo(LOT, ITEM, lotNo, expiry, "QUARANTINE", Instant.parse("2026-12-01T08:00:00Z"))) : Optional.empty();
         }
         public java.util.Set<UUID> factoriesHolding(UUID id) { return java.util.Set.of(); }
     };

@@ -20,13 +20,14 @@ class LotQueryService implements LotQuery {
 
     @Override
     public Optional<LotInfo> find(UUID lotId) {
-        return jdbc.query("select id, item_id, lot_no, expires_at, status from inv.lot where id = ?",
+        return jdbc.query("select id, item_id, lot_no, expires_at, status, manufactured_at from inv.lot where id = ?",
                 (rs, n) -> new LotInfo(
                         rs.getObject("id", UUID.class),
                         rs.getObject("item_id", UUID.class),
                         rs.getString("lot_no"),
                         rs.getTimestamp("expires_at") == null ? null : rs.getTimestamp("expires_at").toInstant(),
-                        rs.getString("status")),
+                        rs.getString("status"),
+                        rs.getTimestamp("manufactured_at") == null ? null : rs.getTimestamp("manufactured_at").toInstant()),
                 lotId).stream().findFirst();
     }
 

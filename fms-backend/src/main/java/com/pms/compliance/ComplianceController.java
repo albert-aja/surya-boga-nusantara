@@ -97,7 +97,8 @@ class ComplianceController {
     ReleaseRulesResponse setReleaseRules(@PathVariable UUID itemId, @RequestBody ReleaseRulesRequest req) {
         requireOrgWide();
         ReleaseRulesResponse res = ReleaseRulesResponse.of(itemId, releaseRules.save(itemId, req.bpomRequired(),
-                req.qaReleaseRequired(), req.bpomRegNo(), req.batchCodePattern()));
+                req.qaReleaseRequired(), req.bpomRegNo(), req.batchCodePattern(),
+                req.bpomValidFrom(), req.bpomValidUntil()));
         audit.record("ITEM_RELEASE_RULES_SET", "item_release_rule", itemId, null, null, res);
         return res;
     }

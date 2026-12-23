@@ -28,6 +28,15 @@ class ReleaseRuleService {
 
     @Transactional
     ReleaseRules save(UUID itemId, boolean bpomRequired, boolean qaReleaseRequired, String regNo, String pattern) {
+        return save(itemId, bpomRequired, qaReleaseRequired, regNo, pattern, null, null);
+    }
+
+    @Transactional
+    ReleaseRules save(UUID itemId, boolean bpomRequired, boolean qaReleaseRequired, String regNo, String pattern,
+                      java.time.LocalDate validFrom, java.time.LocalDate validUntil) {
+        if (validFrom != null && validUntil != null && validUntil.isBefore(validFrom)) {
+            throw new BusinessRuleException("BPOM_VALIDITY_INVALID", "BPOM registration ends before it starts");
+        }
         ItemInfo item = items.find(itemId).orElseThrow(() -> new NotFoundException("Item not found"));
         if ((bpomRequired || qaReleaseRequired) && !item.lotTracked()) {
             throw new BusinessRuleException("RELEASE_RULE_NEEDS_LOT_TRACKING",
@@ -51,7 +60,7 @@ class ReleaseRuleService {
                 throw new BusinessRuleException("BATCH_PATTERN_INVALID", "Batch code pattern is not a valid regular expression");
             }
         }
-        ReleaseRules rules = new ReleaseRules(itemId, bpomRequired, qaReleaseRequired, reg, pat);
+        ReleaseRules rules = new ReleaseRules(itemId, bpomRequired, qaReleaseRequired, reg, pat, validFrom, validUntil);
         store.upsert(rules);
         return rules;
     }

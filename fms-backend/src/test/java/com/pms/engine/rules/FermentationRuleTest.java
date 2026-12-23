@@ -174,6 +174,12 @@ class FermentationRuleTest {
     }
 
     @Test
+    void aDropJustUnderTheActiveRateIsNotRoundedUpToActive() {
+        RuleResult res = run(3, r(0, "10", "6.0", "30"), r(1, "9.80004", "6.0", "30"));
+        assertThat(codes(res)).containsExactly("STAGE_LAG");
+    }
+
+    @Test
     void readingsLessThanAMillisecondApartDoNotCrash() {
         Instant a = T0, b = T0.plusNanos(500_000);
         RuleResult res = rule.evaluate(new FermentInput(List.of(

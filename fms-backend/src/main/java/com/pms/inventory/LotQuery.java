@@ -8,7 +8,11 @@ import java.util.UUID;
 /** The inventory module's public lot lookup for production and quality modules. They never touch inv tables. */
 public interface LotQuery {
 
-    record LotInfo(UUID id, UUID itemId, String lotNo, Instant expiresAt, String status) {
+    record LotInfo(UUID id, UUID itemId, String lotNo, Instant expiresAt, String status, Instant manufacturedAt) {
+        public LotInfo(UUID id, UUID itemId, String lotNo, Instant expiresAt, String status) {
+            this(id, itemId, lotNo, expiresAt, status, null);
+        }
+
         public LotInfo(UUID id, UUID itemId, String lotNo, Instant expiresAt) {
             this(id, itemId, lotNo, expiresAt, "AVAILABLE");
         }

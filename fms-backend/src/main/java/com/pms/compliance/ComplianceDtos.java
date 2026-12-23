@@ -29,11 +29,14 @@ record LotHoldResponse(UUID id, UUID factoryId, UUID lotId, String flagCodes, St
     }
 }
 
-record ReleaseRulesRequest(boolean bpomRequired, boolean qaReleaseRequired, String bpomRegNo, String batchCodePattern) { }
+record ReleaseRulesRequest(boolean bpomRequired, boolean qaReleaseRequired, String bpomRegNo, String batchCodePattern,
+                           java.time.LocalDate bpomValidFrom, java.time.LocalDate bpomValidUntil) { }
 
-record ReleaseRulesResponse(UUID itemId, boolean bpomRequired, boolean qaReleaseRequired, String bpomRegNo, String batchCodePattern) {
+record ReleaseRulesResponse(UUID itemId, boolean bpomRequired, boolean qaReleaseRequired, String bpomRegNo, String batchCodePattern,
+                            java.time.LocalDate bpomValidFrom, java.time.LocalDate bpomValidUntil) {
     static ReleaseRulesResponse of(UUID itemId, ReleaseRules r) {
-        return r == null ? new ReleaseRulesResponse(itemId, false, false, null, null)
-                : new ReleaseRulesResponse(itemId, r.bpomRequired(), r.qaReleaseRequired(), r.bpomRegNo(), r.batchCodePattern());
+        return r == null ? new ReleaseRulesResponse(itemId, false, false, null, null, null, null)
+                : new ReleaseRulesResponse(itemId, r.bpomRequired(), r.qaReleaseRequired(), r.bpomRegNo(), r.batchCodePattern(),
+                        r.bpomValidFrom(), r.bpomValidUntil());
     }
 }

@@ -56,15 +56,20 @@ public class RapidCoolingRule implements TimeSeriesRule<CoolingInput> {
         metrics.put("stage1Minutes", stage1);
         List<String> steps = new ArrayList<>();
         steps.add("stage 1 (>= " + hot + " to <= " + mid + "): " + stage1 + " min of " + max1 + (t1 == null ? " (still open)" : ""));
-        boolean breach = stage1.compareTo(max1) > 0;
+        boolean breach = over(start, t1 != null ? t1 : asOf, max1);
         if (t1 != null) {
             BigDecimal stage2 = minutes(t1, t2 != null ? t2 : asOf);
             metrics.put("stage2Minutes", stage2);
             steps.add("stage 2 (to <= " + cold + "): " + stage2 + " min of " + max2 + (t2 == null ? " (still open)" : ""));
-            if (stage2.compareTo(max2) > 0) breach = true;
+            if (over(t1, t2 != null ? t2 : asOf, max2)) breach = true;
         }
         List<Flag> flags = List.of(breach ? new Flag("DANGER_ZONE_BREACH_QUARANTINE", Severity.BLOCK) : new Flag("COOLING_ON_TRACK", Severity.INFO));
         return new RuleResult(metrics, flags, steps);
+    }
+
+    /** Compares the exact duration; the minutes in the metrics are rounded for reading only. */
+    private static boolean over(Instant from, Instant to, BigDecimal maxMinutes) {
+        return BigDecimal.valueOf(Duration.between(from, to).toNanos()).compareTo(maxMinutes.multiply(BigDecimal.valueOf(60_000_000_000L))) > 0;
     }
 
     private static BigDecimal minutes(Instant from, Instant to) {

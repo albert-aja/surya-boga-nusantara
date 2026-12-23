@@ -61,16 +61,20 @@ public class FermentationRule implements TimeSeriesRule<FermentInput> {
         metrics.put("lastTempC", last.tempC());
         List<String> steps = new ArrayList<>();
         BigDecimal rate = null;
+        boolean active = false;
         if (readings.size() >= 2) {
             FermentReading prev = readings.get(readings.size() - 2);
             rate = prev.brix().subtract(last.brix()).divide(hours(prev.at(), last.at(), 10), 3, RoundingMode.HALF_UP);
             metrics.put("brixDropRatePerHour", rate);
+            // exact comparison: drop >= activeRate * interval, without rounding the rate first
+            active = prev.brix().subtract(last.brix()).multiply(NANOS_PER_HOUR)
+                    .compareTo(activeRate.multiply(BigDecimal.valueOf(Duration.between(prev.at(), last.at()).toNanos()))) >= 0;
             steps.add("last interval brix drop " + rate + " per hour (active from " + activeRate + ")");
         }
 
         List<Flag> flags = new ArrayList<>();
         boolean phReached = last.ph().compareTo(targetPh) <= 0;
-        if (rate != null && rate.compareTo(activeRate) >= 0) {
+        if (active) {
             flags.add(new Flag("STAGE_ACTIVE", Severity.INFO));
         } else if (phReached) {
             flags.add(new Flag("STAGE_CONDITIONING", Severity.INFO));

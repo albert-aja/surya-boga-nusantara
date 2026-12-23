@@ -39,17 +39,20 @@ class ProcessCheckService {
     private final JsonMapper json;
     private final Clock clock;
     private final CalculationTraceReader reader;
+    private final java.util.List<com.pms.platform.process.SubjectItemLookup> subjects;
     /** Strict copy for turning request input into a rule record: a misspelled optional field must not be silently dropped. */
     private final JsonMapper strict;
 
     ProcessCheckService(RuleRegistry registry, ProcessProfileService profiles, RuleRunner runner, JsonMapper json, Clock clock,
-                        CalculationTraceReader reader) {
+                        CalculationTraceReader reader,
+                        java.util.List<com.pms.platform.process.SubjectItemLookup> subjects) {
         this.registry = registry;
         this.profiles = profiles;
         this.runner = runner;
         this.json = json;
         this.clock = clock;
         this.reader = reader;
+        this.subjects = subjects;
         this.strict = json.rebuild().enable(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     }
 
@@ -61,6 +64,12 @@ class ProcessCheckService {
         if (subjectType == null || !SUBJECT_TYPES.contains(subjectType) || subjectId == null) {
             throw new BusinessRuleException("SUBJECT_INVALID", "subjectType must be one of " + new java.util.TreeSet<>(SUBJECT_TYPES) + " and subjectId is required");
         }
+        UUID subjectItem = subjects.stream().filter(s -> s.subjectType().equals(subjectType))
+                .findFirst().flatMap(s -> s.itemOf(subjectId)).orElse(null);
+        if (itemId != null && subjectItem != null && !itemId.equals(subjectItem)) {
+            throw new BusinessRuleException("SUBJECT_ITEM_MISMATCH", "itemId is not the item of this " + subjectType);
+        }
+        UUID checkedItem = subjectItem != null ? subjectItem : itemId;
         Object typed;
         try {
             if (input == null) throw new IllegalArgumentException("input is required");
@@ -70,7 +79,7 @@ class ProcessCheckService {
         }
         ProcessProfile profile;
         try {
-            profile = profiles.getFor(factoryId, ruleCode, itemId, LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC));
+            profile = profiles.getFor(factoryId, ruleCode, checkedItem, LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC));
         } catch (IllegalStateException e) {
             throw new BusinessRuleException("PROFILE_MISSING", e.getMessage());
         }

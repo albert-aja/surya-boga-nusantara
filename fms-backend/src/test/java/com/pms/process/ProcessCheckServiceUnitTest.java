@@ -33,11 +33,18 @@ class ProcessCheckServiceUnitTest {
     private final JsonMapper json = JsonMapper.builder().build();
     private final RuleRunner runner = new RuleRunner(profiles, traces::add, CLOCK, json);
     private final ProcessCheckService service = new ProcessCheckService(new RuleRegistry(), profiles, runner, json, CLOCK,
-            (factory, type, subject, codes, limit) -> List.of());
+            (factory, type, subject, codes, limit) -> List.of(),
+            List.of(new com.pms.platform.process.SubjectItemLookup() {
+                public String subjectType() { return "LOT"; }
+                public java.util.Optional<UUID> itemOf(UUID id) { return java.util.Optional.ofNullable(subjectItems.get(id)); }
+            }));
 
-    private void profile(UUID item, String rule, Map<String, Object> params) {
+    private final java.util.Map<UUID, UUID> subjectItems = new java.util.HashMap<>();
+
+    private UUID profile(UUID item, String rule, Map<String, Object> params) {
         ProcessProfile p = profiles.create(FACTORY, rule, item, LocalDate.of(2026, 1, 1), params);
         ProfileTestSupport.activate(profiles, p.getId());
+        return p.getId();
     }
 
     private ProcessCheckService.CheckResult run(String rule, UUID item, String subjectType, UUID subjectId, Map<String, Object> input) {
@@ -46,6 +53,17 @@ class ProcessCheckServiceUnitTest {
 
     private static void assertCode(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, String code) {
         assertThatThrownBy(call).isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo(code);
+    }
+
+    @Test
+    void anItemThatIsNotTheSubjectsIsRefusedAndAnOmittedOneIsFilledIn() {
+        UUID real = UUID.randomUUID();
+        subjectItems.put(SUBJECT, real);
+        Map<String, Object> in = Map.of("saltMassKg", 1.9, "waterMassKg", 90, "productWaterMassKg", 8);
+        assertCode(() -> run("BRINE", UUID.randomUUID(), "LOT", SUBJECT, in), "SUBJECT_ITEM_MISMATCH");
+        UUID itemProfile = profile(real, "BRINE", Map.of("saltMinPct", 2.0));
+        run("BRINE", null, "LOT", SUBJECT, in);
+        assertThat(traces.get(traces.size() - 1).getProfileId()).isEqualTo(itemProfile);
     }
 
     @Test
@@ -135,7 +153,7 @@ class ProcessCheckServiceUnitTest {
     void readBackClampsTheLimitAndPassesTheSubject() {
         List<Integer> limits = new ArrayList<>();
         ProcessCheckService s = new ProcessCheckService(new RuleRegistry(), profiles, runner, json, CLOCK,
-                (factory, type, subject, codes, limit) -> { limits.add(limit); return List.of(); });
+                (factory, type, subject, codes, limit) -> { limits.add(limit); return List.of(); }, List.of());
         s.list(FACTORY, "LOT", SUBJECT, 0);
         s.list(FACTORY, "LOT", SUBJECT, 5000);
         s.list(FACTORY, "LOT", SUBJECT, 20);
@@ -146,7 +164,7 @@ class ProcessCheckServiceUnitTest {
     void readBackOnlyAsksForTheRegisteredProcessRules() {
         List<java.util.Collection<String>> seen = new ArrayList<>();
         ProcessCheckService s = new ProcessCheckService(new RuleRegistry(), profiles, runner, json, CLOCK,
-                (factory, type, subject, codes, limit) -> { seen.add(codes); return List.of(); });
+                (factory, type, subject, codes, limit) -> { seen.add(codes); return List.of(); }, List.of());
         s.list(FACTORY, "LOT", SUBJECT, 10);
         assertThat(seen).hasSize(1);
         assertThat(seen.get(0)).containsExactlyInAnyOrderElementsOf(new RuleRegistry().codes());

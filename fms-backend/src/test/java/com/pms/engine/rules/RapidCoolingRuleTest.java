@@ -42,6 +42,13 @@ class RapidCoolingRuleTest {
     }
 
     @Test
+    void aBreachBySecondsIsNotRoundedAway() {
+        TempReading late = new TempReading(at(120).plusSeconds(2), new BigDecimal("21"));
+        assertThat(codes(rule.evaluate(new CoolingInput(List.of(r(0, "70"), late), at(121)), params)))
+                .containsExactly("DANGER_ZONE_BREACH_QUARANTINE");
+    }
+
+    @Test
     void slowFirstStageIsABreach() {
         assertThat(codes(rule.evaluate(new CoolingInput(List.of(r(0, "70"), r(130, "21"), r(200, "5")), at(200)), params)))
                 .containsExactly("DANGER_ZONE_BREACH_QUARANTINE");

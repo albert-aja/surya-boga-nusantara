@@ -24,7 +24,7 @@ class BpomReleaseBlocker implements LotReleaseBlocker {
     @Transactional(readOnly = true)
     public Optional<String> blockReason(UUID lotId) {
         return lots.find(lotId).flatMap(lot -> store.find(lot.itemId()).map(rules -> {
-            List<String> reasons = BpomMetadataCheck.reasons(rules, lot.lotNo(), lot.expiresAt());
+            List<String> reasons = BpomMetadataCheck.reasons(rules, lot.lotNo(), lot.expiresAt(), lot.manufacturedAt());
             return reasons.isEmpty() ? null : "BPOM metadata incomplete: " + String.join("; ", reasons);
         }));
     }
