@@ -81,6 +81,56 @@ class NcrReworkApiIT extends PostgresIT {
         viewerA = TestUsers.create(jdbc, "VIEWER", "FACTORY", fa);
     }
 
+
+    @Autowired com.pms.inventory.LotStatusService lotStatuses;
+
+    private String openNcr(User user, UUID factory, UUID lot, String disposition, int expected) throws Exception {
+        MvcResult res = mvc.perform(post("/api/v1/qc/ncrs").header("Authorization", user.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"factoryId":"%s","itemId":"%s","lotId":"%s","qty":1,"title":"Hold me","disposition":"%s"}"""
+                                .formatted(factory, itemId, lot, disposition)))
+                .andExpect(status().is(expected))
+                .andReturn();
+        return expected == 201 ? JSON.readTree(res.getResponse().getContentAsString()).get("id").asText() : null;
+    }
+
+    @Test
+    void openNcrBlocksReleaseByAnyRoute() throws Exception {
+        openNcr(mgrA, fa, lotRework, "REWORK", 201);
+        var error = org.junit.jupiter.api.Assertions.assertThrows(com.pms.platform.web.BusinessRuleException.class,
+                () -> tx.executeWithoutResult(s -> lotStatuses.transitionStatus(lotRework, fa, "AVAILABLE", "TEST", UUID.randomUUID(), "x")));
+        org.junit.jupiter.api.Assertions.assertTrue(error.getMessage().contains("non-conformance"));
+
+        // USE_AS_IS approval cannot release past another open NCR on the same lot
+        String useAsIs = openNcr(mgrA, fa, lotRework, "USE_AS_IS", 201);
+        mvc.perform(post("/api/v1/qc/ncrs/{id}/submit", useAsIs).header("Authorization", mgrA.bearer())).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/qc/ncrs/{id}/approve", useAsIs).header("Authorization", mgrA2.bearer()))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void anotherFactoryCannotRaiseNcrOnALotItDoesNotHold() throws Exception {
+        openNcr(mgrB, fb, lotScrap, "SCRAP", 422);
+    }
+
+    @Test
+    void repeatReceiptThatQuarantinesAnAvailableLotIsAudited() {
+        String lotNo = "LOT-RPT-" + UUID.randomUUID().toString().substring(0, 8);
+        UUID lot = receipt(lotNo, "AVAILABLE");
+        receipt(lotNo, "QUARANTINE");
+        Integer rows = jdbc.queryForObject(
+                "select count(*) from audit.audit_log where entity_id = ? and action = 'LOT_STATUS_CHANGED'", Integer.class, lot);
+        org.junit.jupiter.api.Assertions.assertEquals(1, rows);
+    }
+
+    private UUID receipt(String lotNo, String status) {
+        return tx.execute(s -> posting.post(new PostingCommand(
+                fa, whA, binA, itemId, InventoryClass.RAW, MovementKind.RECEIPT,
+                BigDecimal.ONE, "PCS", new LotSpec(lotNo, null, null, null, status),
+                null, "TEST_RECEIPT", UUID.randomUUID(), "1", UUID.randomUUID(), null)).lotId());
+    }
+
     private UUID quarantinedLot(String lotNo) {
         return tx.execute(s -> posting.post(new PostingCommand(
                 fa, whA, binA, itemId, InventoryClass.RAW, MovementKind.RECEIPT,

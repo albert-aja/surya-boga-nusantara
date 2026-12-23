@@ -298,6 +298,15 @@ public class InventoryPostingService {
         return raw.toString().trim().toUpperCase(Locale.ROOT);
     }
 
+    /** A repeat receipt or output can pull an already released lot back to QUARANTINE; that change is audited. */
+    private void requarantine(UUID lotId, PostingCommand c) {
+        if (jdbc.update("update inv.lot set status = 'QUARANTINE', updated_at = now() where id = ? and status = 'AVAILABLE'", lotId) == 1) {
+            audit.record("LOT_STATUS_CHANGED", "lot", lotId, c.factoryId(),
+                    Map.of("status", "AVAILABLE"),
+                    Map.of("status", "QUARANTINE", "sourceDocType", c.sourceDocType(), "sourceDocId", c.sourceDocId()));
+        }
+    }
+
     private UUID resolveLot(ItemInfo item, PostingCommand c, boolean receiving, boolean reversal, OffsetDateTime now) {
         LotSpec spec = c.lot();
         String initialStatus = normalizeInitialLotStatus(spec.initialStatus());
@@ -309,7 +318,7 @@ public class InventoryPostingService {
             }
             lotId = found.get(0);
             if (receiving && "QUARANTINE".equals(initialStatus)) {
-                jdbc.update("update inv.lot set status = 'QUARANTINE', updated_at = now() where id = ? and status = 'AVAILABLE'", lotId);
+                requarantine(lotId, c);
             }
         } else {
             String lotNo = spec.lotNo().trim();
@@ -317,7 +326,7 @@ public class InventoryPostingService {
             if (!existing.isEmpty()) {
                 lotId = existing.get(0);
                 if (receiving && "QUARANTINE".equals(initialStatus)) {
-                    jdbc.update("update inv.lot set status = 'QUARANTINE', updated_at = now() where id = ? and status = 'AVAILABLE'", lotId);
+                    requarantine(lotId, c);
                 }
             } else {
                 if (!receiving) {

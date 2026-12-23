@@ -180,6 +180,10 @@ class NcrService {
             if (!lot.itemId().equals(item.id())) {
                 throw new BusinessRuleException("Lot does not belong to item " + item.code());
             }
+            Set<UUID> holders = lots.factoriesHolding(lot.id());
+            if (!holders.isEmpty() && !holders.contains(req.factoryId())) {
+                throw new BusinessRuleException("LOT_NOT_IN_FACTORY", "Lot " + lot.lotNo() + " is not held by this factory");
+            }
             lotNo = lot.lotNo();
         }
         if (req.inspectionId() != null) {
@@ -259,6 +263,12 @@ class NcrService {
         String note = req == null ? null : blankToNull(req.note());
         Instant now = clock.instant();
 
+        jdbc.update("""
+                update qc.ncr
+                   set status = 'APPROVED', approved_by = ?, decided_at = ?, decision_note = ?,
+                       updated_by = ?, updated_at = now(), version = version + 1
+                 where id = ?""", me, Timestamp.from(now), note, me, id);
+
         // Execute disposition effect atomically in the same transaction
         if ("USE_AS_IS".equals(h.disposition()) && h.lotId() != null) {
             lotStatuses.transitionStatus(h.lotId(), h.factoryId(), "AVAILABLE", "NCR", id, note);
@@ -278,11 +288,6 @@ class NcrService {
                     h.qty(), h.uom(), note != null ? note : h.description());
         }
 
-        jdbc.update("""
-                update qc.ncr
-                   set status = 'APPROVED', approved_by = ?, decided_at = ?, decision_note = ?,
-                       updated_by = ?, updated_at = now(), version = version + 1
-                 where id = ?""", me, Timestamp.from(now), note, me, id);
         NcrDetail after = loadDetail(loadHeader(id));
         audit.record("QC_NCR_APPROVED", "ncr", id, h.factoryId(),
                 Map.of("status", h.status()),
