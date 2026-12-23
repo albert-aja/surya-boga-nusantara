@@ -145,6 +145,30 @@ class StandaloneArchitectureTest {
                     .because("other modules use the platform.trace.LotLineage seam, never the trace module itself");
 
     @ArchTest
+    static final ArchRule packagingUsesOnlyPublicApis =
+            noClasses().that().resideInAPackage("com.pms.packaging..")
+                    .should().dependOnClassesThat().resideInAnyPackage("com.pms.wo..", "com.pms.procurement..", "com.pms.qc..",
+                            "com.pms.org..", "com.pms.iam..", "com.pms.packing..", "com.pms.compliance..", "com.pms.coldchain..",
+                            "com.pms.trace..", "com.pms.process..", "com.pms.cost..", "com.pms.bom..", "com.pms.routing..")
+                    .because("packaging reaches other modules only through platform seams, the item and inventory query APIs and approvals");
+
+    @ArchTest
+    static final ArchRule packagingUsesOnlyPublicItemAndInventoryApis =
+            noClasses().that().resideInAPackage("com.pms.packaging..")
+                    .should().dependOnClassesThat(JavaClass.Predicates.resideInAPackage("com.pms.item..").and(
+                            new DescribedPredicate<JavaClass>("not ItemQuery or ItemInfo") {
+                                @Override public boolean test(JavaClass c) {
+                                    return !java.util.Set.of("ItemQuery", "ItemInfo").contains(c.getSimpleName());
+                                }
+                            }).or(JavaClass.Predicates.resideInAPackage("com.pms.inventory..").and(
+                            new DescribedPredicate<JavaClass>("not InventoryTraceQuery or one of its nested types") {
+                                @Override public boolean test(JavaClass c) {
+                                    return !c.getName().startsWith("com.pms.inventory.InventoryTraceQuery");
+                                }
+                            })))
+                    .because("packaging may use only ItemQuery, ItemInfo and InventoryTraceQuery from the item and inventory modules");
+
+    @ArchTest
     static final ArchRule nobodyDependsOnPackaging =
             noClasses().that().resideOutsideOfPackage("com.pms.packaging..")
                     .should().dependOnClassesThat().resideInAPackage("com.pms.packaging..")
