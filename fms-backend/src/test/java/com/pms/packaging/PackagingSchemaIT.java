@@ -77,11 +77,13 @@ class PackagingSchemaIT extends PostgresIT {
     @Test
     void onlyOneActivePlantProfileForAFactoryAndForACode() {
         UUID a = UUID.randomUUID(), b = UUID.randomUUID();
-        plant(a, "TNG", 1, "ACTIVE");
-        assertThatThrownBy(() -> plant(a, "TNG", 2, "ACTIVE")).isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> plant(b, "TNG", 1, "ACTIVE")).isInstanceOf(DataIntegrityViolationException.class);
-        plant(b, "TNG", 1, "DRAFT");
-        plant(a, "TNG", 3, "SUPERSEDED");
+        // The ITs share one database, and the dev seed may hold an ACTIVE TNG: use a code of our own.
+        String code = "Z" + UUID.randomUUID().toString().replaceAll("[^A-F]", "A").substring(0, 5);
+        plant(a, code, 1, "ACTIVE");
+        assertThatThrownBy(() -> plant(a, code, 2, "ACTIVE")).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> plant(b, code, 1, "ACTIVE")).isInstanceOf(DataIntegrityViolationException.class);
+        plant(b, code, 1, "DRAFT");
+        plant(a, code, 3, "SUPERSEDED");
     }
 
     @Test
