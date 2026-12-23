@@ -8,7 +8,7 @@ import type { Brand, Lang } from "../flatprint/types";
 import { itemsApi } from "../items/api";
 import { useCreateSpec, useNewSpecVersion, useUpdateSpecVersion } from "./hooks";
 import {
-  contentToForm, emptyForm, emptyRow, flavorsOf, formLimits, formToContent, isVolumeBrand, type FormRow, type SpecForm,
+  contentToForm, emptyForm, emptyRow, flavorsOf, formLimits, formToContent, isVolumeBrand, MARKETS, type FormRow, type SpecForm,
 } from "./specForm";
 import type { SpecVersion } from "./types";
 
@@ -18,7 +18,6 @@ type Props = { open: boolean; onClose: () => void } & (
   | { mode: "newVersion"; specId: string; market: string; from: SpecVersion });
 
 const BRANDS: Brand[] = ["VELO", "LOKA", "TEYA"];
-const MARKETS = [{ code: "DOMESTIC_ID", label: "Domestic ID" }, { code: "EXPORT_SG", label: "Export SG" }];
 const LANGUAGES: { code: Lang; label: string }[] = [{ code: "id", label: "Indonesian" }, { code: "en", label: "English" }];
 const TITLES = { create: "New packaging spec", edit: "Edit draft", newVersion: "New version" } as const;
 

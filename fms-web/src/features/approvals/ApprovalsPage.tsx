@@ -9,7 +9,7 @@ import { useAuthStore } from "../../store/authStore";
 import { approvalPoliciesApi, approvalsApi } from "./api";
 import type { ApprovalPolicy, ApprovalPolicyRequest, ApprovalRequestSummary } from "./api";
 
-const DOC_TYPES = ["ADJUSTMENT", "PURCHASE_ORDER", "BOM_VERSION", "ROUTING_VERSION", "STOCK_COUNT"];
+const DOC_TYPES = ["ADJUSTMENT", "PURCHASE_ORDER", "BOM_VERSION", "ROUTING_VERSION", "STOCK_COUNT", "PACKAGING_SPEC", "PLANT_PRINT_PROFILE"];
 const STATUSES = ["PENDING", "APPROVED", "REJECTED", "CANCELLED", "SUPERSEDED"];
 const MODES = ["SEQUENTIAL", "PARALLEL_ALL", "PARALLEL_ANY"] as const;
 const SCOPE_RULES = ["DOCUMENT_LOCATION", "ORG", "NAMED"] as const;

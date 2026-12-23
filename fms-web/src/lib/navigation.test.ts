@@ -30,8 +30,13 @@ describe("navigation", () => {
     expect(paths(["STAFF_VIEW", "ORG_VIEW"], [])).toEqual(["/", "/admin/factories"]);
   });
 
+  it("shows the packaging pages with PACKAGING_VIEW only", () => {
+    expect(paths(["PACKAGING_VIEW"])).toEqual(["/", "/packaging/specs", "/packaging/lab"]);
+    expect(paths(["ITEM_VIEW"])).not.toContain("/packaging/lab");
+  });
+
   it("shows the item pages with ITEM_VIEW only", () => {
-    expect(paths(["ITEM_VIEW"])).toEqual(["/", "/items", "/items/setup", "/packaging/lab"]);
+    expect(paths(["ITEM_VIEW"])).toEqual(["/", "/items", "/items/setup"]);
     expect(paths(["ORG_VIEW"])).not.toContain("/items");
   });
 

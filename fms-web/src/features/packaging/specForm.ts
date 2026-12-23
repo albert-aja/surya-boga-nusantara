@@ -114,3 +114,6 @@ export function formToContent(f: SpecForm, market: string): SpecContent {
     },
   };
 }
+
+export const MARKETS = [{ code: "DOMESTIC_ID", label: "Domestic ID" }, { code: "EXPORT_SG", label: "Export SG" }] as const;
+export const marketLabel = (code: string) => MARKETS.find((m) => m.code === code)?.label ?? code;

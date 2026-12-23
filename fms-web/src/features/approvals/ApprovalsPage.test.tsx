@@ -40,6 +40,19 @@ describe("ApprovalsPage", () => {
     });
   });
 
+  it("offers the packaging document types in the filter", async () => {
+    vi.mocked(approvalsApi.inbox).mockResolvedValue([]);
+    vi.mocked(approvalsApi.list).mockResolvedValue([]);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ApprovalsPage />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("combobox", { name: "Document type" }));
+    expect(screen.getByRole("option", { name: "PACKAGING_SPEC" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "PLANT_PRINT_PROFILE" })).toBeInTheDocument();
+  });
+
   it("renders inbox items and approves with confirmation dialog", async () => {
     vi.mocked(approvalsApi.inbox).mockResolvedValue([
       {
