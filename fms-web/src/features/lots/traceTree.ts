@@ -7,6 +7,10 @@ export interface TreeNode {
   status: string;
   /** The work order that joins this lot to its parent line; null for the root. */
   woNo: string | null;
+  /** True when the link to the parent line is only possible: the work order mixed several lots. */
+  possible: boolean;
+  /** SSCC codes of the pallets holding this lot now. */
+  pallets: string[];
   children: TreeNode[];
   /** True when the lot is already on the path above it, so it is not expanded again. */
   repeat: boolean;
@@ -23,14 +27,14 @@ export function buildTree(graph: LotGraph, rootLotId: string, direction: "FORWAR
   const next = (lotId: string) =>
     graph.edges
       .filter((e) => (direction === "BACKWARD" ? e.toLotId === lotId : e.fromLotId === lotId))
-      .map((e) => ({ lotId: direction === "BACKWARD" ? e.fromLotId : e.toLotId, woNo: e.woNo }));
+      .map((e) => ({ lotId: direction === "BACKWARD" ? e.fromLotId : e.toLotId, woNo: e.woNo, possible: e.confirmed === false }));
 
-  const build = (lotId: string, woNo: string | null, path: Set<string>): TreeNode => {
+  const build = (lotId: string, woNo: string | null, possible: boolean, path: Set<string>): TreeNode => {
     const n = info.get(lotId);
-    const base = { lotId, lotNo: n?.lotNo ?? lotId, itemId: n?.itemId ?? "", status: n?.status ?? "", woNo };
+    const base = { lotId, lotNo: n?.lotNo ?? lotId, itemId: n?.itemId ?? "", status: n?.status ?? "", woNo, possible, pallets: n?.pallets ?? [] };
     if (path.has(lotId)) return { ...base, children: [], repeat: true };
     const onPath = new Set(path).add(lotId);
-    return { ...base, children: next(lotId).map((c) => build(c.lotId, c.woNo, onPath)), repeat: false };
+    return { ...base, children: next(lotId).map((c) => build(c.lotId, c.woNo, c.possible, onPath)), repeat: false };
   };
-  return build(rootLotId, null, new Set());
+  return build(rootLotId, null, false, new Set());
 }

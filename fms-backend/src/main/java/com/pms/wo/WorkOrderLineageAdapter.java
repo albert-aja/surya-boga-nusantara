@@ -17,10 +17,14 @@ import org.springframework.transaction.annotation.Transactional;
 class WorkOrderLineageAdapter implements LotLineagePort {
 
     private static final RowMapper<Edge> EDGE = (rs, n) -> new Edge(rs.getObject("wo_id", UUID.class), rs.getString("wo_no"),
-            rs.getObject("factory_id", UUID.class), rs.getObject("input_lot", UUID.class), rs.getObject("output_lot", UUID.class));
+            rs.getObject("factory_id", UUID.class), rs.getObject("input_lot", UUID.class), rs.getObject("output_lot", UUID.class), rs.getBoolean("confirmed"));
 
     private static final String BASE = """
-            select distinct w.id as wo_id, w.no as wo_no, w.factory_id, i.lot_id as input_lot, o.lot_id as output_lot
+            select distinct w.id as wo_id, w.no as wo_no, w.factory_id, i.lot_id as input_lot, o.lot_id as output_lot,
+                   (select count(distinct x.lot_id) = 1 from wo.wo_movement x
+                     where x.wo_id = w.id and x.item_id = i.item_id and x.kind in ('ISSUE', 'CONSUME'))
+                   and not exists (select 1 from wo.wo_movement r
+                     where r.wo_id = w.id and r.lot_id = i.lot_id and r.kind = 'RETURN') as confirmed
               from wo.wo_movement i
               join wo.work_order w on w.id = i.wo_id
               join wo.wo_movement o on o.wo_id = w.id and o.kind = 'OUTPUT' and o.lot_id is not null

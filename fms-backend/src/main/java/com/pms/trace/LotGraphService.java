@@ -99,13 +99,16 @@ class LotGraphService implements LotLineage {
 
         Map<UUID, List<StockSpot>> stock = stockByLot(keptSet, visibleFactories);
         Map<UUID, List<UUID>> receiptIds = receiptsByLot(kept, lotById, visibleFactories);
+        // SSCC codes of the pallets holding each lot now, so a recall can be worked from pallet labels
+        Map<UUID, List<InventoryTraceQuery.PalletSummary>> pallets = inventory.palletsForLots(keptSet, visibleFactories);
         List<Node> nodes = kept.stream().sorted(Comparator.<UUID>comparingInt(l -> depthOf.getOrDefault(l, 0))
                         .thenComparing(l -> lotById.get(l).lotNo()))
                 .map(l -> new Node(l, lotById.get(l).itemId(), lotById.get(l).lotNo(), lotById.get(l).status(), lotById.get(l).origin(),
-                        depthOf.getOrDefault(l, 0), role.get(l), stock.getOrDefault(l, List.of()), receiptIds.getOrDefault(l, List.of())))
+                        depthOf.getOrDefault(l, 0), role.get(l), stock.getOrDefault(l, List.of()), receiptIds.getOrDefault(l, List.of()),
+                        pallets.getOrDefault(l, List.of()).stream().map(InventoryTraceQuery.PalletSummary::code).distinct().sorted().toList()))
                 .toList();
         List<GraphEdge> graphEdges = edges.stream().filter(e -> keptSet.contains(e.inputLotId()) && keptSet.contains(e.outputLotId()))
-                .map(e -> new GraphEdge(e.inputLotId(), e.outputLotId(), e.woId(), e.woNo(), e.factoryId()))
+                .map(e -> new GraphEdge(e.inputLotId(), e.outputLotId(), e.woId(), e.woNo(), e.factoryId(), e.confirmed()))
                 .distinct().sorted(Comparator.comparing(GraphEdge::woNo)).toList();
         return new Graph(nodes, graphEdges, truncated);
     }

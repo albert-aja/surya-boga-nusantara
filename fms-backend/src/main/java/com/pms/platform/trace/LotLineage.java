@@ -19,10 +19,19 @@ public interface LotLineage {
      * {@code depth} counts hops from the nearest seed (a sibling: hops from the seed or upstream lot it was reached from).
      */
     record Node(UUID lotId, UUID itemId, String lotNo, String status, String origin, int depth, String role,
-                List<StockSpot> stock, List<UUID> receiptIds) { }
+                List<StockSpot> stock, List<UUID> receiptIds, List<String> pallets) {
+        public Node(UUID lotId, UUID itemId, String lotNo, String status, String origin, int depth, String role,
+                    List<StockSpot> stock, List<UUID> receiptIds) {
+            this(lotId, itemId, lotNo, status, origin, depth, role, stock, receiptIds, List.of());
+        }
+    }
 
     /** An edge always points in production direction: input lot to output lot of work order {@code woId}. */
-    record GraphEdge(UUID fromLotId, UUID toLotId, UUID woId, String woNo, UUID factoryId) { }
+    record GraphEdge(UUID fromLotId, UUID toLotId, UUID woId, String woNo, UUID factoryId, boolean confirmed) {
+        public GraphEdge(UUID fromLotId, UUID toLotId, UUID woId, String woNo, UUID factoryId) {
+            this(fromLotId, toLotId, woId, woNo, factoryId, false);
+        }
+    }
 
     record Graph(List<Node> nodes, List<GraphEdge> edges, boolean truncated) { }
 

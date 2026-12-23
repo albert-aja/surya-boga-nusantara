@@ -11,7 +11,15 @@ import java.util.UUID;
  */
 public interface LotLineagePort {
 
-    record Edge(UUID woId, String woNo, UUID factoryId, UUID inputLotId, UUID outputLotId) { }
+    /**
+     * {@code confirmed} means the input lot is certainly in the output lot (the work order used only that lot of the item).
+     * Otherwise the link is possible: the work order mixed several lots of the item into several outputs.
+     */
+    record Edge(UUID woId, String woNo, UUID factoryId, UUID inputLotId, UUID outputLotId, boolean confirmed) {
+        public Edge(UUID woId, String woNo, UUID factoryId, UUID inputLotId, UUID outputLotId) {
+            this(woId, woNo, factoryId, inputLotId, outputLotId, false);
+        }
+    }
 
     /** Edges whose input lot is one of {@code inputLotIds}, in work orders of the visible factories. */
     List<Edge> downstream(Collection<UUID> inputLotIds, Set<UUID> visibleFactories);

@@ -50,5 +50,16 @@ class WorkOrderLineageAdapterIT extends PostgresIT {
         assertThat(port.upstream(List.of(o1), Set.of(f))).extracting(LotLineagePort.Edge::inputLotId).containsExactlyInAnyOrder(l1, l2);
         assertThat(port.downstream(List.of(l1), Set.of(UUID.randomUUID()))).isEmpty();
         assertThat(port.downstream(List.of(), Set.of(f))).isEmpty();
+        // two input lots and two output lots: nothing is certain, but no link is dropped
+        assertThat(port.downstream(List.of(l1), Set.of(f))).extracting(LotLineagePort.Edge::confirmed).containsOnly(false);
+        // a second item issued from a single lot is in every output, so those links are confirmed
+        UUID other = UUID.randomUUID();
+        jdbc.update("insert into item.item(id, code, name, kind, base_uom, is_lot_tracked) values (?, ?, 'Y', 'RAW_MATERIAL', 'PCS', true)", other, "WL2" + tag);
+        UUID salt = lot(other, "S1-" + tag);
+        movement(wo, "CONSUME", req, other, salt, 5);
+        assertThat(port.downstream(List.of(salt), Set.of(f))).extracting(LotLineagePort.Edge::confirmed).containsOnly(true);
+        // part of it came back: no longer certain where the rest went
+        movement(wo, "RETURN", req, other, salt, 6);
+        assertThat(port.downstream(List.of(salt), Set.of(f))).extracting(LotLineagePort.Edge::confirmed).containsOnly(false);
     }
 }
