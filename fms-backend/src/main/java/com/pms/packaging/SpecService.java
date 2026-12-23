@@ -1,11 +1,13 @@
 package com.pms.packaging;
 
+import static com.pms.packaging.PackagingSupport.blankToNull;
+import static com.pms.packaging.PackagingSupport.currentStaff;
+
 import com.pms.approval.ApprovalService;
 import com.pms.approval.ApprovalSubmitCommand;
 import com.pms.item.ItemInfo;
 import com.pms.item.ItemQuery;
 import com.pms.platform.audit.AuditService;
-import com.pms.platform.audit.AuditablePrincipal;
 import com.pms.platform.compliance.LotComplianceLookup;
 import com.pms.platform.scope.ScopeGuard;
 import com.pms.platform.web.BusinessRuleException;
@@ -24,8 +26,6 @@ import java.util.UUID;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -317,20 +317,10 @@ class SpecService {
     }
 
     private void requireCreator(VersionRow v) {
-        if (!currentStaff().equals(v.createdBy())) throw new AccessDeniedException("Only the person who created this version can do this");
+        PackagingSupport.requireCreator(v.createdBy());
     }
 
     private static void requireStatus(VersionRow v, String expected, String message) {
-        if (!v.status().equals(expected)) throw new ConflictException(message + " (current status: " + v.status() + ")");
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
-    }
-
-    private static UUID currentStaff() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof AuditablePrincipal p) return p.auditId();
-        throw new AccessDeniedException("Not authenticated");
+        PackagingSupport.requireStatus(v.status(), expected, message);
     }
 }
