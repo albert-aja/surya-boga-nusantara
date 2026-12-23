@@ -27,15 +27,19 @@ class LotPlantResolver {
         this.inventory = inventory;
     }
 
-    /** The plant factory of the lot. A given {@code requestedFactoryId} that differs is PLANT_FACTORY_MISMATCH. */
-    UUID resolve(UUID lotId, UUID requestedFactoryId, Set<UUID> visible) {
-        UUID plant = pick(lineage.upstream(List.of(lotId), visible).stream().map(LotLineagePort.Edge::factoryId).toList());
-        if (plant == null) plant = pick(receipts.receiptLinesOf(lotId, visible).stream().map(ReceiptLineagePort.ReceiptLine::factoryId).toList());
-        if (plant == null) plant = pick(inventory.findLotStockLocations(List.of(lotId), visible).stream().map(InventoryTraceQuery.LotStockLocation::factoryId).toList());
-        if (plant == null) throw new BusinessRuleException("LOT_PLANT_UNKNOWN", "The plant of this lot cannot be worked out: it has no production, receipt or stock in a factory you can see");
-        if (requestedFactoryId != null && !requestedFactoryId.equals(plant)) {
-            throw new BusinessRuleException("PLANT_FACTORY_MISMATCH", "The lot belongs to another plant than the factory asked for");
+    /**
+     * The plant factory of the lot, worked out from ALL factories (never from what the caller may see: a hidden factory's
+     * evidence must still count, or a scoped user would get the next-weakest answer, which is a guess).
+     * A lot made by production whose work order left no trace is refused rather than placed by where its stock sits now.
+     */
+    UUID resolve(UUID lotId, boolean madeByProduction, Set<UUID> allFactories) {
+        UUID plant = pick(lineage.upstream(List.of(lotId), allFactories).stream().map(LotLineagePort.Edge::factoryId).toList());
+        if (plant == null && madeByProduction) {
+            throw new BusinessRuleException("LOT_PLANT_UNKNOWN", "The plant of this lot cannot be worked out: it was produced but its work order left no trace");
         }
+        if (plant == null) plant = pick(receipts.receiptLinesOf(lotId, allFactories).stream().map(ReceiptLineagePort.ReceiptLine::factoryId).toList());
+        if (plant == null) plant = pick(inventory.findLotStockLocations(List.of(lotId), allFactories).stream().map(InventoryTraceQuery.LotStockLocation::factoryId).toList());
+        if (plant == null) throw new BusinessRuleException("LOT_PLANT_UNKNOWN", "The plant of this lot cannot be worked out: it has no production, receipt or stock in a factory");
         return plant;
     }
 

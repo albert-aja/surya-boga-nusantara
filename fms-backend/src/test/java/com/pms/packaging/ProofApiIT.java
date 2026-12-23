@@ -279,6 +279,53 @@ class ProofApiIT extends PostgresIT {
     }
 
     @Test
+    void aScopedViewerNeverGetsAGuessedPlantForALotMadeInAFactoryTheyCannotSee() throws Exception {
+        plant(fb, codeB);
+        UUID madeInB = lot("MADEB-" + tag, null);
+        producedIn(fb, madeInB);
+        stock(fa, wa, madeInB);
+        // the admin sees the truth (B); the A-only viewer must not be handed A's address as if it were the plant
+        proof(admin, spec, 1, "lotId", madeInB.toString()).andExpect(jsonPath("$.proof_meta.plant_factory_id").value(fb.toString()));
+        proof(viewerA, spec, 1, "lotId", madeInB.toString()).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("LOT_PLANT_UNKNOWN"));
+
+        UUID inBoth = lot("BOTH-" + tag, null);
+        stock(fa, wa, inBoth);
+        stock(fb, wb, inBoth);
+        proof(admin, spec, 1, "lotId", inBoth.toString()).andExpect(jsonPath("$.code").value("LOT_PLANT_UNKNOWN"));
+        proof(viewerA, spec, 1, "lotId", inBoth.toString()).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("LOT_PLANT_UNKNOWN"));
+
+        UUID madeInA = lot("MADEA-" + tag, null);
+        producedIn(fa, madeInA);
+        proof(viewerA, spec, 1, "lotId", madeInA.toString()).andExpect(status().isOk()).andExpect(jsonPath("$.proof_meta.plant_factory_id").value(fa.toString()));
+    }
+
+    @Test
+    void aLotOfAnotherProductIsRefused() throws Exception {
+        UUID other = UUID.randomUUID();
+        jdbc.update("insert into item.item(id, code, name, kind, base_uom, status) values (?, ?, 'Velo Cheese 25 g', 'FINISHED_GOOD', 'PCS', 'ACTIVE')", other, "VELO-" + tag);
+        UUID foreign = UUID.randomUUID();
+        jdbc.update("insert into inv.lot(id, item_id, lot_no) values (?, ?, ?)", foreign, other, "FOREIGN-" + tag);
+        received(fa, wa, foreign);
+        proof(admin, spec, 1, "lotId", foreign.toString()).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("LOT_ITEM_MISMATCH"));
+    }
+
+    @Test
+    void aProducedLotWhoseWorkOrderLeftNoTraceIsNotGuessedFromItsStock() throws Exception {
+        UUID lot = UUID.randomUUID();
+        jdbc.update("insert into inv.lot(id, item_id, lot_no, origin) values (?, ?, ?, 'PRODUCTION')", lot, item, "UNTRACED-" + tag);
+        stock(fa, wa, lot); // moved here; no work-order edge and no receipt say where it was made
+        proof(admin, spec, 1, "lotId", lot.toString()).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("LOT_PLANT_UNKNOWN"));
+    }
+
+    @Test
+    void aSamplePlantProfileMarksTheProofAsSampleEvenForARealSpecVersion() throws Exception {
+        jdbc.update("update packaging.spec_version set sample = false where spec_id = ?", spec);
+        proof(admin, spec, 1, "factoryId", fa.toString()).andExpect(jsonPath("$.sample").value(true)); // the profile is sample data
+        jdbc.update("update packaging.plant_profile set sample = false where factory_id = ?", fa);
+        proof(admin, spec, 1, "factoryId", fa.toString()).andExpect(jsonPath("$.sample").value(false));
+    }
+
+    @Test
     void theResponseKeysMatchTheExampleFixture() throws Exception {
         String body = proof(admin, spec, 1, "factoryId", fa.toString()).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         JsonMapper json = JsonMapper.builder().build();
