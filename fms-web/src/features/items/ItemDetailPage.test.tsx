@@ -8,11 +8,14 @@ const setFactory = vi.fn();
 const deactivate = vi.fn();
 const activate = vi.fn();
 const itemConversions = vi.fn();
+const specList = vi.fn();
+const itemList = vi.fn();
+vi.mock("../packaging/api", () => ({ packagingApi: { specs: { list: (p: unknown) => specList(p), create: vi.fn() } } }));
 vi.mock("./api", () => ({
   itemsApi: {
     get: (id: string) => get(id), factories: (id: string) => factoriesOf(id), setFactory: (f: string, i: string, v: unknown) => setFactory(f, i, v),
     deactivate: (id: string) => deactivate(id), activate: (id: string) => activate(id), conversions: (id: string) => itemConversions(id),
-    uoms: vi.fn().mockResolvedValue([{ code: "KG", name: "Kilogram", dimension: "MASS" }]), categories: vi.fn().mockResolvedValue([]), update: vi.fn(),
+    list: () => itemList(), uoms: vi.fn().mockResolvedValue([{ code: "KG", name: "Kilogram", dimension: "MASS" }]), categories: vi.fn().mockResolvedValue([]), update: vi.fn(),
   },
 }));
 const orgFactories = vi.fn();
@@ -39,6 +42,11 @@ const open = () => renderWithProviders(<ItemDetailPage />, { path: "/items/:id",
 describe("ItemDetailPage", () => {
   beforeEach(() => {
     get.mockReset().mockResolvedValue(item);
+    specList.mockReset().mockResolvedValue([
+      { id: "s1", market: "DOMESTIC_ID", currentVersionNo: 1, currentStatus: "ACTIVE", latestVersionNo: 1, latestStatus: "ACTIVE" },
+      { id: "s2", market: "EXPORT_SG", currentVersionNo: null, currentStatus: null, latestVersionNo: 1, latestStatus: "DRAFT" },
+    ]);
+    itemList.mockReset().mockResolvedValue([{ id: "i1", code: "LOKA-30G", name: "Loka 30 g" }]);
     factoriesOf.mockReset().mockResolvedValue([{ itemId: "i1", factoryId: "fa", active: true, defaultWarehouseId: "wa", reorderPoint: 10, safetyStock: 5 }]);
     setFactory.mockReset().mockResolvedValue({});
     itemConversions.mockReset().mockResolvedValue([{ id: "cv9", itemId: "i1", fromUom: "CTN", toUom: "KG", factor: 12.5 }]);
@@ -51,6 +59,43 @@ describe("ItemDetailPage", () => {
     orgWarehouses.mockReset().mockResolvedValue([{ id: "wa", factoryId: "fa", code: "RM", name: "Raw store", type: "RAW", active: true }]);
     warehousesOfFactory.mockReset().mockImplementation(async (id: string) =>
       id === "fa" ? [{ id: "wa", factoryId: "fa", code: "RM", name: "Raw store", type: "RAW", active: true }] : [{ id: "wb", factoryId: "fb", code: "FG", name: "Finished store", type: "FG", active: true }]);
+  });
+
+  const finished = { ...item, code: "LOKA-30G", name: "Loka 30 g", kind: "FINISHED_GOOD" };
+
+  it("lists the packaging specs of a finished good with their status", async () => {
+    get.mockResolvedValue(finished);
+    as(["ITEM_VIEW", "PACKAGING_VIEW"], []);
+    open();
+    expect(await screen.findByRole("link", { name: "Domestic ID" })).toHaveAttribute("href", "/packaging/specs/s1");
+    expect(screen.getByRole("link", { name: "Export SG" })).toHaveAttribute("href", "/packaging/specs/s2");
+    expect(screen.getByText("v1 Draft")).toBeInTheDocument();
+    expect(specList).toHaveBeenCalledWith({ itemId: "i1" });
+    expect(screen.queryByRole("button", { name: "New spec" })).not.toBeInTheDocument();
+  });
+
+  it("has no packaging section for a raw material or without PACKAGING_VIEW", async () => {
+    as(["ITEM_VIEW", "PACKAGING_VIEW"], []);
+    const first = open();
+    await screen.findByText("Steel sheet");
+    expect(screen.queryByText("Packaging specs")).not.toBeInTheDocument();
+    first.unmount();
+    get.mockResolvedValue(finished);
+    as(["ITEM_VIEW"], []);
+    open();
+    await screen.findByText("Loka 30 g");
+    expect(screen.queryByText("Packaging specs")).not.toBeInTheDocument();
+    expect(specList).not.toHaveBeenCalled();
+  });
+
+  it("starts a new spec with this item locked", async () => {
+    get.mockResolvedValue(finished);
+    as(["ITEM_VIEW", "PACKAGING_VIEW", "PACKAGING_MANAGE"], ["PACKAGING_MANAGE"]);
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "New spec" }));
+    const product = screen.getByRole("combobox", { name: "Product" });
+    await waitFor(() => expect(product).toHaveTextContent("LOKA-30G"));
+    expect(product).toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows the master data and where the item is active", async () => {

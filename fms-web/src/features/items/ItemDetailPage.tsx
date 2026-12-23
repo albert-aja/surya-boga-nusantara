@@ -7,6 +7,7 @@ import {
 import PageSkeleton from "../../components/PageSkeleton";
 import { useAuthStore } from "../../store/authStore";
 import { orgApi } from "../org/api";
+import ItemPackagingSection from "../packaging/ItemPackagingSection";
 import { itemsApi } from "./api";
 import { useItem, useItemFactories, useSetItemActive } from "./hooks";
 import ItemFactoryDialog from "./ItemFactoryDialog";
@@ -25,6 +26,7 @@ export default function ItemDetailPage() {
   const setActive = useSetItemActive(id);
   const canManageMaster = useAuthStore((s) => s.hasOrgWide("ITEM_MANAGE"));
   const canManageSomewhere = useAuthStore((s) => s.hasPermission("ITEM_MANAGE"));
+  const canViewPackaging = useAuthStore((s) => s.hasPermission("PACKAGING_VIEW"));
   const [editOpen, setEditOpen] = useState(false);
   const [factoryOpen, setFactoryOpen] = useState(false);
 
@@ -102,6 +104,7 @@ export default function ItemDetailPage() {
           </TableBody>
         </Table>
       </TableContainer>
+      {i.kind === "FINISHED_GOOD" && canViewPackaging && <ItemPackagingSection itemId={id} />}
       {canManageMaster && editOpen && <ItemFormDialog open onClose={() => setEditOpen(false)} item={i} />}
       {canManageSomewhere && <ItemFactoryDialog itemId={id} open={factoryOpen} onClose={() => setFactoryOpen(false)} existing={rows.data ?? []} />}
     </Box>
