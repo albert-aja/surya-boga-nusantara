@@ -27,7 +27,10 @@ class LotHoldOverrideService {
         this.clock = clock;
     }
 
-    /** Marks the hold OVERRIDDEN, then releases the lot unless it still waits for QC. A repeat call changes nothing. */
+    /**
+     * Takes two people. The first call records the request and leaves the hold OPEN; a call by a different person marks it
+     * OVERRIDDEN and releases the lot unless it still waits for QC. A call after that changes nothing.
+     */
     @Transactional
     LotHold override(UUID lotId, UUID actor, String reason) {
         String why = reason == null ? "" : reason.trim();
@@ -37,6 +40,13 @@ class LotHoldOverrideService {
         }
         LotHold hold = store.findByLot(lotId).orElseThrow(() -> new NotFoundException("No compliance hold for this lot"));
         if (!"OPEN".equals(hold.status())) return hold;
+        if (hold.overrideRequestedBy() == null) {
+            store.requestOverride(lotId, why, actor, Instant.now(clock));
+            return store.findByLot(lotId).orElse(hold);
+        }
+        if (hold.overrideRequestedBy().equals(actor)) {
+            throw new BusinessRuleException("FOUR_EYES_VIOLATION", "You requested this override; another person must approve it");
+        }
         store.markOverridden(lotId, why, actor, Instant.now(clock));
         if (eligibility.canRelease(lotId)) {
             releaser.release(lotId, hold.factoryId(), "Halal hold overridden: " + why);

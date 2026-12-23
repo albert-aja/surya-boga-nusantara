@@ -9,6 +9,9 @@ interface PackCheckStore {
 
     List<PackCheck> forLot(UUID lotId);
 
+    /** Who recorded this check. */
+    Optional<UUID> recordedBy(UUID checkId);
+
     /** The newest check of this type for the lot. */
     Optional<PackCheck> latest(UUID lotId, String checkType);
 }

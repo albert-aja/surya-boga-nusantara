@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 class QaReleaseServiceUnitTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-18T03:00:00Z"), ZoneOffset.UTC);
-    private static final UUID FACTORY = UUID.randomUUID(), ITEM = UUID.randomUUID(), LOT = UUID.randomUUID(), USER = UUID.randomUUID();
+    private static final UUID FACTORY = UUID.randomUUID(), ITEM = UUID.randomUUID(), LOT = UUID.randomUUID(), USER = UUID.randomUUID(), CHECKER = UUID.randomUUID();
     private static final String NOTE = "QA reviewed the batch record";
 
     private String lotStatus = "QUARANTINE";
@@ -54,7 +54,7 @@ class QaReleaseServiceUnitTest {
 
     private void check(String type, boolean blocking) {
         store.insert(new PackCheck(UUID.randomUUID(), FACTORY, LOT, ITEM, type, UUID.randomUUID(), blocking ? "X" : "", blocking,
-                Instant.now(CLOCK), null), USER);
+                Instant.now(CLOCK), null), CHECKER);
     }
 
     @Test
@@ -63,6 +63,15 @@ class QaReleaseServiceUnitTest {
         lotStatus = "AVAILABLE";
         assertThatThrownBy(() -> service.release(FACTORY, LOT, NOTE, USER))
                 .isInstanceOf(ConflictException.class).extracting("code").isEqualTo("LOT_NOT_IN_QUARANTINE");
+    }
+
+    @Test
+    void whoeverRecordedTheLatestCheckCannotReleaseTheLot() {
+        activate("NET_WEIGHT");
+        check(PackCheckService.NET_WEIGHT, false);
+        assertThatThrownBy(() -> service.release(FACTORY, LOT, NOTE, CHECKER))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("FOUR_EYES_VIOLATION");
+        assertThat(released).isEmpty();
     }
 
     @Test

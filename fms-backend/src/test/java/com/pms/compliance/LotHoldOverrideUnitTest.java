@@ -42,23 +42,49 @@ class LotHoldOverrideUnitTest {
         assertThat(holds.blockReason(lot)).isPresent();
     }
 
+    private static final UUID SECOND = UUID.randomUUID();
+
+    private LotHold overrideByTwo(UUID lot) {
+        service.override(lot, ACTOR, "QA manager accepted supplier letter");
+        return service.override(lot, SECOND, "second person checked the letter");
+    }
+
     @Test
-    void overrideRecordsActorReasonAndReleasesTheLot() {
+    void firstPersonOnlyRequestsTheOverride() {
         UUID lot = heldLot();
         LotHold h = service.override(lot, ACTOR, "QA manager accepted supplier letter");
+        assertThat(h.status()).isEqualTo("OPEN");
+        assertThat(h.overrideRequestedBy()).isEqualTo(ACTOR);
+        assertThat(holds.blockReason(lot)).isPresent();
+        assertThat(released).isEmpty();
+    }
+
+    @Test
+    void samePersonCannotApproveTheirOwnRequest() {
+        UUID lot = heldLot();
+        service.override(lot, ACTOR, "QA manager accepted supplier letter");
+        assertThatThrownBy(() -> service.override(lot, ACTOR, "approving it myself now"))
+                .isInstanceOf(BusinessRuleException.class).extracting("code").isEqualTo("FOUR_EYES_VIOLATION");
+        assertThat(released).isEmpty();
+    }
+
+    @Test
+    void secondPersonOverridesAndReleasesTheLot() {
+        UUID lot = heldLot();
+        LotHold h = overrideByTwo(lot);
         assertThat(h.status()).isEqualTo("OVERRIDDEN");
-        assertThat(h.overriddenBy()).isEqualTo(ACTOR);
-        assertThat(h.overrideReason()).isEqualTo("QA manager accepted supplier letter");
+        assertThat(h.overrideRequestedBy()).isEqualTo(ACTOR);
+        assertThat(h.overriddenBy()).isEqualTo(SECOND);
         assertThat(h.overriddenAt()).isEqualTo(Instant.parse("2026-12-17T00:00:00Z"));
         assertThat(released).containsExactly(lot);
     }
 
     @Test
-    void secondOverrideIsANoOp() {
+    void overrideAfterItIsDoneIsANoOp() {
         UUID lot = heldLot();
-        service.override(lot, ACTOR, "QA manager accepted supplier letter");
+        overrideByTwo(lot);
         LotHold again = service.override(lot, UUID.randomUUID(), "another long enough reason");
-        assertThat(again.overriddenBy()).isEqualTo(ACTOR);
+        assertThat(again.overriddenBy()).isEqualTo(SECOND);
         assertThat(released).hasSize(1);
     }
 
@@ -72,7 +98,7 @@ class LotHoldOverrideUnitTest {
     void lotNotEligibleForReleaseStaysWhereItIs() {
         UUID lot = heldLot();
         notReleasable.add(lot); // e.g. waiting for QC, QC-rejected, or no longer in quarantine
-        LotHold h = service.override(lot, ACTOR, "QA manager accepted supplier letter");
+        LotHold h = overrideByTwo(lot);
         assertThat(h.status()).isEqualTo("OVERRIDDEN");
         assertThat(released).isEmpty();
     }

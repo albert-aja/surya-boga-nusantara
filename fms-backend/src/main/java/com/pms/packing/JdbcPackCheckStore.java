@@ -31,6 +31,12 @@ class JdbcPackCheckStore implements PackCheckStore {
     }
 
     @Override
+    public Optional<UUID> recordedBy(UUID checkId) {
+        return jdbc.queryForList("select created_by from pack.pack_check where id = ?", UUID.class, checkId)
+                .stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    @Override
     public List<PackCheck> forLot(UUID lotId) {
         return jdbc.query("select " + COLS + " from pack.pack_check where lot_id = ? order by created_at, id", MAP, lotId);
     }

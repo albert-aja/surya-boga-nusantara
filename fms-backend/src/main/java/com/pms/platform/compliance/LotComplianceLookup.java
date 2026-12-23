@@ -9,7 +9,7 @@ import java.util.UUID;
 public interface LotComplianceLookup {
 
     record HoldView(UUID lotId, UUID factoryId, UUID receiptLineId, List<String> flagCodes, String status,
-                    String overrideReason, Instant createdAt) { }
+                    String overrideReason, Instant createdAt, boolean overrideRequested) { }
 
     /** {@code bpomRegNo} is null when the item has none. */
     record ItemCompliance(boolean halalRequired, boolean qaReleaseRequired, String bpomRegNo) { }

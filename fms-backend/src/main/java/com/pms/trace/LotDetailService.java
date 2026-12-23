@@ -82,7 +82,10 @@ class LotDetailService {
 
         List<Hold> holds = new ArrayList<>();
         for (var h : complianceHolds) {
-            if ("OPEN".equals(h.status())) holds.add(new Hold("COMPLIANCE", lotId, null, h.factoryId(), h.status(), h.flagCodes(), true));
+            if ("OPEN".equals(h.status())) {
+                String state = h.overrideRequested() ? "AWAITING_SECOND_APPROVAL" : h.status();
+                holds.add(new Hold("COMPLIANCE", lotId, null, h.factoryId(), state, h.flagCodes(), true));
+            }
         }
         if (BLOCKING_LOT_STATUS.contains(lot.status())) {
             holds.add(new Hold("LOT_STATUS", lotId, lot.lotNo(), null, lot.status(), List.of(), false));

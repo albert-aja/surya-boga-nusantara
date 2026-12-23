@@ -27,7 +27,7 @@ class LotHoldService implements LotReleaseBlocker {
             return;
         }
         store.insert(new LotHold(UUID.randomUUID(), factoryId, lotId, receiptLineId,
-                String.join(",", decision.flagCodes()), decision.traceId(), "OPEN", null, null, null));
+                String.join(",", decision.flagCodes()), decision.traceId(), "OPEN", null, null, null, null));
     }
 
     @Override

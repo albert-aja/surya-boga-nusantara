@@ -55,17 +55,20 @@ class QaReleaseService {
             throw new BusinessRuleException("QC_INSPECTION_FAILED", "The lot has a failed quality inspection");
         }
         LocalDate today = LocalDate.ofInstant(Instant.now(clock), ZoneOffset.UTC);
-        requireCheck(factoryId, lot, today, PackCheckService.NET_WEIGHT, "NET_WEIGHT");
-        requireCheck(factoryId, lot, today, PackCheckService.MAP, "MAP_GAS");
+        requireCheck(factoryId, lot, today, PackCheckService.NET_WEIGHT, "NET_WEIGHT", by);
+        requireCheck(factoryId, lot, today, PackCheckService.MAP, "MAP_GAS", by);
         releaser.release(lotId, factoryId, "QA release: " + why);
         return new LotRef(lot.lotId(), lot.itemId(), "AVAILABLE", lot.factoryIds());
     }
 
-    private void requireCheck(UUID factoryId, LotRef lot, LocalDate today, String checkType, String ruleCode) {
+    private void requireCheck(UUID factoryId, LotRef lot, LocalDate today, String checkType, String ruleCode, UUID by) {
         java.util.Optional<PackCheck> latest = store.latest(lot.lotId(), checkType);
         // a blocking check always blocks, even if its profile has since been retired or replaced
         if (latest.isPresent() && latest.get().blocking()) {
             throw new BusinessRuleException("BLOCKING_PACK_CHECK", "The latest " + checkType + " check is blocking (" + latest.get().flagCodes() + ")");
+        }
+        if (latest.isPresent() && store.recordedBy(latest.get().id()).filter(by::equals).isPresent()) {
+            throw new BusinessRuleException("FOUR_EYES_VIOLATION", "The " + checkType + " check was recorded by you; another person must release the lot");
         }
         if (latest.isEmpty() && profiles.resolveActive(factoryId, ruleCode, lot.itemId(), today).isPresent()) {
             throw new BusinessRuleException("PACK_CHECK_REQUIRED", "A " + checkType + " check is required before release");

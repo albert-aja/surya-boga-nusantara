@@ -22,10 +22,10 @@ record ItemFlagResponse(UUID itemId, boolean halalRequired) { }
 record OverrideRequest(@NotBlank String reason) { }
 
 record LotHoldResponse(UUID id, UUID factoryId, UUID lotId, String flagCodes, String status, String overrideReason,
-                       UUID overriddenBy, java.time.Instant overriddenAt) {
+                       UUID overriddenBy, java.time.Instant overriddenAt, UUID overrideRequestedBy) {
     static LotHoldResponse of(LotHold h) {
         return new LotHoldResponse(h.id(), h.factoryId(), h.lotId(), h.flagCodes(), h.status(), h.overrideReason(),
-                h.overriddenBy(), h.overriddenAt());
+                h.overriddenBy(), h.overriddenAt(), h.overrideRequestedBy());
     }
 }
 

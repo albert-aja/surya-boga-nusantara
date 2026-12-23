@@ -32,7 +32,8 @@ export default function OverrideHoldDialog({ lotId, onClose }: { lotId: string; 
       <DialogTitle>Override compliance hold</DialogTitle>
       <DialogContent>
         <Typography variant="body2" sx={{ mb: 2 }}>
-          The lot is released for use even though its compliance check failed. The reason is kept in the audit log.
+          Two people are needed. The first records a request; a different person then approves it, which releases the lot for use even
+          though its compliance check failed. Both reasons are kept in the audit log.
         </Typography>
         {override.isError && <Alert severity="error" sx={{ mb: 2 }}>{errorMsg(override.error)}</Alert>}
         <TextField

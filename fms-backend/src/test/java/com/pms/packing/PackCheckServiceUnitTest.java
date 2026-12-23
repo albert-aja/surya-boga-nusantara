@@ -33,7 +33,9 @@ class PackCheckServiceUnitTest {
 
     static class MemStore implements PackCheckStore {
         final List<PackCheck> rows = new ArrayList<>();
-        public void insert(PackCheck c, UUID by) { rows.add(c); }
+        public void insert(PackCheck c, UUID by) { rows.add(c); recorders.put(c.id(), by); }
+        final java.util.Map<UUID, UUID> recorders = new java.util.HashMap<>();
+        public Optional<UUID> recordedBy(UUID checkId) { return Optional.ofNullable(recorders.get(checkId)); }
         public List<PackCheck> forLot(UUID lotId) { return rows.stream().filter(c -> c.lotId().equals(lotId)).toList(); }
         public Optional<PackCheck> latest(UUID lotId, String type) {
             return rows.stream().filter(c -> c.lotId().equals(lotId) && c.checkType().equals(type)).reduce((a, b) -> b);

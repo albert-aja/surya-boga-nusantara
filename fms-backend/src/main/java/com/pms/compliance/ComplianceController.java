@@ -116,7 +116,7 @@ class ComplianceController {
         if (!scope.can("HALAL_OVERRIDE", overrides.find(lotId).factoryId())) throw new NotFoundException("No compliance hold for this lot");
         return idempotency.execute("halal.override", key, req, 200, "lot_hold", LotHoldResponse::id, LotHoldResponse.class, () -> {
             LotHoldResponse res = LotHoldResponse.of(overrides.override(lotId, currentStaff(), req.reason()));
-            audit.record("HALAL_HOLD_OVERRIDDEN", "lot_hold", res.id(), res.factoryId(), null, res);
+            audit.record("OPEN".equals(res.status()) ? "HALAL_HOLD_OVERRIDE_REQUESTED" : "HALAL_HOLD_OVERRIDDEN", "lot_hold", res.id(), res.factoryId(), null, res);
             return res;
         });
     }

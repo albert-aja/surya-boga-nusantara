@@ -24,14 +24,16 @@ class LotComplianceLookupService implements LotComplianceLookup {
     public List<HoldView> holdsFor(UUID lotId, Set<UUID> visibleFactories) {
         if (lotId == null || visibleFactories == null || visibleFactories.isEmpty()) return List.of();
         return jdbc.query("""
-                select lot_id, factory_id, receipt_line_id, flag_codes, status, override_reason, created_at
+                select lot_id, factory_id, receipt_line_id, flag_codes, status, override_reason, created_at,
+                       override_requested_by is not null as override_requested
                   from compliance.lot_hold
                  where lot_id = :lot and factory_id in (:factories)
                  order by created_at desc""", new MapSqlParameterSource("lot", lotId).addValue("factories", visibleFactories),
                 (rs, n) -> new HoldView(rs.getObject("lot_id", UUID.class), rs.getObject("factory_id", UUID.class),
                         rs.getObject("receipt_line_id", UUID.class),
                         Arrays.stream(rs.getString("flag_codes").split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList(),
-                        rs.getString("status"), rs.getString("override_reason"), rs.getTimestamp("created_at").toInstant()));
+                        rs.getString("status"), rs.getString("override_reason"), rs.getTimestamp("created_at").toInstant(),
+                        rs.getBoolean("override_requested")));
     }
 
     @Override
