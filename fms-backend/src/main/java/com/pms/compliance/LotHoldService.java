@@ -31,6 +31,11 @@ class LotHoldService implements LotReleaseBlocker {
     }
 
     @Override
+    public boolean blocksUse() {
+        return true;
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<String> blockReason(UUID lotId) {
         return store.findByLot(lotId).filter(h -> "OPEN".equals(h.status()))

@@ -55,9 +55,12 @@ public class ReservationService {
     private final LocationDirectory locations;
     private final ScopeGuard scope;
     private final Clock clock;
+    private final LotReleaseGuard holds;
+    private final com.pms.engine.profile.ProcessProfileService profiles;
 
     ReservationService(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc, ItemQuery items,
-                       ScopeCatalog catalog, LocationDirectory locations, ScopeGuard scope, Clock clock) {
+                       ScopeCatalog catalog, LocationDirectory locations, ScopeGuard scope, Clock clock,
+                       LotReleaseGuard holds, com.pms.engine.profile.ProcessProfileService profiles) {
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
         this.items = items;
@@ -65,6 +68,15 @@ public class ReservationService {
         this.locations = locations;
         this.scope = scope;
         this.clock = clock;
+        this.holds = holds;
+        this.profiles = profiles;
+    }
+
+    /** Profile ALLOCATION_SHELF_LIFE: stock must still have this long left; no profile means "not expired". */
+    private Instant usableAfter(UUID factoryId, UUID itemId, Instant now) {
+        return profiles.resolveActive(factoryId, "ALLOCATION_SHELF_LIFE", itemId, java.time.LocalDate.ofInstant(now, java.time.ZoneOffset.UTC))
+                .map(p -> now.plus(java.time.Duration.ofDays(((Number) p.getParams().get("minRemainingDays")).longValue())))
+                .orElse(now);
     }
 
     /** Allocates available RAW/PACKAGING stock FEFO (earlier expiry first, skipping expired/quarantined/rejected lots). */
@@ -108,9 +120,9 @@ public class ReservationService {
             List<Object> args = new ArrayList<>();
             args.add(factoryId);
             args.add(line.itemId());
-            args.add(Timestamp.from(now));
+            args.add(Timestamp.from(usableAfter(factoryId, line.itemId(), now)));
             if (preferredWarehouseId != null) {
-                sql.append(" and b.warehouse_id = ?");
+                sql.append(" and b.warehouse_id = ? ");
                 args.add(preferredWarehouseId);
             }
             sql.append("""
@@ -127,6 +139,9 @@ public class ReservationService {
                 }
                 BigDecimal avail = (BigDecimal) row.get("avail");
                 if (avail == null || avail.signum() <= 0) {
+                    continue;
+                }
+                if (row.get("lot_id") != null && holds.useBlockReason((UUID) row.get("lot_id")).isPresent()) {
                     continue;
                 }
                 BigDecimal take = remainingNeed.min(avail);
@@ -201,6 +216,12 @@ public class ReservationService {
             }
             if ("EXPIRED".equals(status) || (expTs != null && !expTs.toInstant().isAfter(now))) {
                 throw new BusinessRuleException("LOT_EXPIRED", "Lot " + lotNo + " is expired and cannot be reserved");
+            }
+            holds.useBlockReason(lotId).ifPresent(reason -> {
+                throw new BusinessRuleException("LOT_ON_HOLD", reason);
+            });
+            if (expTs != null && !expTs.toInstant().isAfter(usableAfter(factoryId, itemId, now))) {
+                throw new BusinessRuleException("LOT_SHORT_SHELF_LIFE", "Lot " + lotNo + " has too little shelf life left to reserve");
             }
         } else if (lotId != null) {
             throw new BusinessRuleException(item.code() + " is not lot tracked: remove the lot");

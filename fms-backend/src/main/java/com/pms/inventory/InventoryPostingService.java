@@ -53,10 +53,12 @@ public class InventoryPostingService {
     private final LocationDirectory locations;
     private final ScopeGuard scope;
     private final AuditService audit;
+    private final LotReleaseGuard holds;
     private final Clock clock;
 
     InventoryPostingService(JdbcTemplate jdbc, ItemQuery items, UomService uoms, ScopeCatalog catalog, LocationDirectory locations,
-                            ScopeGuard scope, AuditService audit, Clock clock) {
+                            ScopeGuard scope, AuditService audit, Clock clock,
+                            LotReleaseGuard holds) {
         this.jdbc = jdbc;
         this.items = items;
         this.uoms = uoms;
@@ -64,6 +66,7 @@ public class InventoryPostingService {
         this.locations = locations;
         this.scope = scope;
         this.audit = audit;
+        this.holds = holds;
         this.clock = clock;
     }
 
@@ -385,6 +388,12 @@ public class InventoryPostingService {
             throw new BusinessRuleException("LOT_REJECTED",
                     "Lot " + lotNo + " is rejected and cannot be issued",
                     Map.of("lotId", lotId, "lotNo", lotNo));
+        }
+        // a held lot may still be moved or scrapped, but not fed into production or shipped
+        if (c.kind() != MovementKind.TRANSFER_OUT) {
+            holds.useBlockReason(lotId).ifPresent(reason -> {
+                throw new BusinessRuleException("LOT_ON_HOLD", reason, Map.of("lotId", lotId, "lotNo", lotNo));
+            });
         }
         boolean expired = "EXPIRED".equals(status) || (expiresAt != null && !expiresAt.isAfter(now));
         if (expired) {

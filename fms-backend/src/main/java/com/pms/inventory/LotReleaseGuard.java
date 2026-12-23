@@ -24,6 +24,12 @@ class LotReleaseGuard {
         this.blockers = blockers;
     }
 
+    /** Why this lot must not be reserved or issued, if a hold says so. */
+    java.util.Optional<String> useBlockReason(UUID lotId) {
+        return blockers.get().filter(LotReleaseBlocker::blocksUse).map(b -> b.blockReason(lotId))
+                .flatMap(java.util.Optional::stream).findFirst();
+    }
+
     void requireReleasable(UUID lotId) {
         blockers.get().map(b -> b.blockReason(lotId)).flatMap(java.util.Optional::stream).findFirst().ifPresent(reason -> {
             throw new BusinessRuleException("LOT_ON_COMPLIANCE_HOLD", reason);

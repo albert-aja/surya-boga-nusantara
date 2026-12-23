@@ -131,6 +131,47 @@ class NcrReworkApiIT extends PostgresIT {
                 null, "TEST_RECEIPT", UUID.randomUUID(), "1", UUID.randomUUID(), null)).lotId());
     }
 
+    @Autowired com.pms.inventory.ReservationService reservations;
+    @Autowired com.pms.engine.profile.ProcessProfileService profiles;
+
+    private java.math.BigDecimal allocate() {
+        UUID line = UUID.randomUUID();
+        var res = tx.execute(s -> reservations.reserveAuto(fa, "TEST", UUID.randomUUID(),
+                java.util.List.of(new com.pms.inventory.ReservationService.AutoLine(line, itemId, new BigDecimal("100"))), whA, null));
+        return res.reservedByLine().get(line);
+    }
+
+    private UUID availableLot(int daysLeft) {
+        return tx.execute(s -> posting.post(new PostingCommand(
+                fa, whA, binA, itemId, InventoryClass.RAW, MovementKind.RECEIPT, BigDecimal.ONE, "PCS",
+                new LotSpec("LOT-AL-" + UUID.randomUUID().toString().substring(0, 8), null, null,
+                        java.time.Instant.now().plus(java.time.Duration.ofDays(daysLeft)), "AVAILABLE"),
+                null, "TEST_RECEIPT", UUID.randomUUID(), "1", UUID.randomUUID(), null)).lotId());
+    }
+
+    @Test
+    void allocationSkipsHeldLotsAndLotsTooCloseToExpiry() throws Exception {
+        UUID held = availableLot(100), shortDated = availableLot(3), good = availableLot(60);
+        openNcr(mgrA, fa, held, "REWORK", 201);
+        var profile = profiles.create(fa, "ALLOCATION_SHELF_LIFE", null, java.time.LocalDate.now(java.time.ZoneOffset.UTC),
+                java.util.Map.of("minRemainingDays", 7));
+        com.pms.engine.profile.ProfileTestSupport.activate(profiles, profile.getId());
+
+        var got = allocate();
+
+        org.junit.jupiter.api.Assertions.assertEquals(0, got.compareTo(BigDecimal.ONE));
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(good), jdbc.queryForList(
+                "select lot_id from inv.reservation where factory_id = ? and lot_id in (?, ?, ?)", UUID.class, fa, held, shortDated, good));
+
+        for (var kind : java.util.List.of(MovementKind.ISSUE_TO_WO, MovementKind.CONSUME)) {
+            var error = org.junit.jupiter.api.Assertions.assertThrows(com.pms.platform.web.BusinessRuleException.class,
+                    () -> tx.execute(s -> posting.post(new PostingCommand(fa, whA, binA, itemId, InventoryClass.RAW, kind,
+                            BigDecimal.ONE.negate(), "PCS", new LotSpec(null, held, null, null, null),
+                            null, "TEST_ISSUE", UUID.randomUUID(), "1", UUID.randomUUID(), null))));
+            org.junit.jupiter.api.Assertions.assertEquals("LOT_ON_HOLD", error.code());
+        }
+    }
+
     private UUID quarantinedLot(String lotNo) {
         return tx.execute(s -> posting.post(new PostingCommand(
                 fa, whA, binA, itemId, InventoryClass.RAW, MovementKind.RECEIPT,

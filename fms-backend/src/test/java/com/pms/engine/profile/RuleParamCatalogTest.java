@@ -22,7 +22,7 @@ class RuleParamCatalogTest {
         assertThat(RuleParamCatalog.ruleCodes()).containsExactlyInAnyOrder("HALAL_CERT_GATE", "WATER_ACTIVITY", "AQL_SAMPLING",
                 "Q10_SHELF_LIFE", "BAKERS_PERCENT", "MOISTURE_CURVE", "NET_WEIGHT", "MAP_GAS", "PU_STERILITY", "RAPID_COOLING",
                 "FREEZING_TIME", "FRYING_OIL", "BRINE", "SEASONING_RATIO", "PEARSON_STANDARDIZATION", "FERMENTATION", "CIP_VERIFY",
-                "CHANGEOVER");
+                "CHANGEOVER", "ALLOCATION_SHELF_LIFE");
     }
 
     @Test

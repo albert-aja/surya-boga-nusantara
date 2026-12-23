@@ -41,6 +41,7 @@ public final class RuleParamCatalog {
                 pos("conductivityWPerMK"), pos("filmCoeffWPerM2K"), pos("shapeP"), pos("shapeR"), num("slowFactor"));
         rule("FRYING_OIL", nn("tpmFilterPct"), nn("tpmDiscardPct"), nn("ffaFilterPct"), nn("ffaDiscardPct"), optNn("maxHours"),
                 optNn("maxBatches"));
+        rule("ALLOCATION_SHELF_LIFE", nn("minRemainingDays"));
         rule("BRINE", nn("saltMinPct"), optNn("nitriteMaxPpm"));
         rule("SEASONING_RATIO", nn("minGPerKg"), nn("maxGPerKg"), nn("clumpingGPerKg"));
         rule("PEARSON_STANDARDIZATION");

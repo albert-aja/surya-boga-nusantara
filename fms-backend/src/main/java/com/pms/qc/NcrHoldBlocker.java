@@ -22,6 +22,11 @@ class NcrHoldBlocker implements LotReleaseBlocker {
     }
 
     @Override
+    public boolean blocksUse() {
+        return true;
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<String> blockReason(UUID lotId) {
         List<String> open = jdbc.queryForList("""

@@ -17,6 +17,11 @@ class RecallHoldBlocker implements LotReleaseBlocker {
     }
 
     @Override
+    public boolean blocksUse() {
+        return true;
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<String> blockReason(UUID lotId) {
         return store.activeHold(lotId).map(h -> h.viaSubject()
