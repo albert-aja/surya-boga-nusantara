@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,10 +23,13 @@ import tools.jackson.databind.node.ObjectNode;
  * Everything is sample text: nothing here is a real regulatory value, and every row says so ({@code sample = true}).
  * It runs only with the {@code dev-seed} profile and is safe to run again.
  * <p>
- * Dev-only exception to the module boundaries: it writes the item, compliance and packaging tables with JDBC and
- * depends on no packaging class, so the production modules stay free of it. It never creates a factory.
+ * Dev-only exception to the module boundaries: it writes the item and packaging tables with JDBC and depends on no
+ * packaging class, so the production modules stay free of it. It never creates a factory. The compliance rows of these
+ * items (Halal required, BPOM number) are written by {@code com.pms.compliance.ComplianceDevSeed}, which runs after it,
+ * because only the compliance module may touch the compliance tables.
  */
 @Profile("dev-seed")
+@Order(1)
 @Component
 public class PackagingDevSeed implements ApplicationRunner {
 
@@ -96,8 +100,6 @@ public class PackagingDevSeed implements ApplicationRunner {
                     values (?, ?, ?, 'FINISHED_GOOD', 'PCS', true, 180, ?, true, 'ACTIVE')""", id, code, name, gtin(brandNo, flavorIndex, sizeIndex));
             return id;
         });
-        jdbc.update("insert into compliance.item_compliance(item_id, halal_required) values (?, true) on conflict (item_id) do nothing", item);
-        jdbc.update("insert into compliance.item_release_rule(item_id, bpom_reg_no) values (?, 'BPOM RI MD 000000000000') on conflict (item_id) do nothing", item);
         seedSpec(item, "DOMESTIC_ID", content(brand, flavor, size, true));
         seedSpec(item, "EXPORT_SG", content(brand, flavor, size, false));
     }
