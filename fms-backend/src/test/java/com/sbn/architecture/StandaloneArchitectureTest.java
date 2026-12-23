@@ -145,6 +145,36 @@ class StandaloneArchitectureTest {
                     .because("other modules use the platform.trace.LotLineage seam, never the trace module itself");
 
     @ArchTest
+    static final ArchRule packagingUsesOnlyPublicApis =
+            noClasses().that().resideInAPackage("com.sbn.packaging..")
+                    .should().dependOnClassesThat().resideInAnyPackage("com.sbn.wo..", "com.sbn.procurement..", "com.sbn.qc..",
+                            "com.sbn.org..", "com.sbn.iam..", "com.sbn.packing..", "com.sbn.compliance..", "com.sbn.coldchain..",
+                            "com.sbn.trace..", "com.sbn.process..", "com.sbn.cost..", "com.sbn.bom..", "com.sbn.routing..")
+                    .because("packaging reaches other modules only through platform seams, the item and inventory query APIs and approvals");
+
+    @ArchTest
+    static final ArchRule packagingUsesOnlyPublicItemAndInventoryApis =
+            noClasses().that().resideInAPackage("com.sbn.packaging..")
+                    .should().dependOnClassesThat(JavaClass.Predicates.resideInAPackage("com.sbn.item..").and(
+                            new DescribedPredicate<JavaClass>("not ItemQuery or ItemInfo") {
+                                @Override public boolean test(JavaClass c) {
+                                    return !java.util.Set.of("ItemQuery", "ItemInfo").contains(c.getSimpleName());
+                                }
+                            }).or(JavaClass.Predicates.resideInAPackage("com.sbn.inventory..").and(
+                            new DescribedPredicate<JavaClass>("not InventoryTraceQuery or one of its nested types") {
+                                @Override public boolean test(JavaClass c) {
+                                    return !c.getName().startsWith("com.sbn.inventory.InventoryTraceQuery");
+                                }
+                            })))
+                    .because("packaging may use only ItemQuery, ItemInfo and InventoryTraceQuery from the item and inventory modules");
+
+    @ArchTest
+    static final ArchRule nobodyDependsOnPackaging =
+            noClasses().that().resideOutsideOfPackage("com.sbn.packaging..")
+                    .should().dependOnClassesThat().resideInAPackage("com.sbn.packaging..")
+                    .because("the packaging module sits on top of the platform seams; the dependency never points back");
+
+    @ArchTest
     static final ArchRule processUsesOnlyEngineAndPlatform =
             noClasses().that().resideInAPackage("com.sbn.process..")
                     .should().dependOnClassesThat().resideInAnyPackage("com.sbn.wo..", "com.sbn.procurement..", "com.sbn.qc..", "com.sbn.inventory..",
