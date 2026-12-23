@@ -145,6 +145,12 @@ class StandaloneArchitectureTest {
                     .because("other modules use the platform.trace.LotLineage seam, never the trace module itself");
 
     @ArchTest
+    static final ArchRule nobodyDependsOnPackaging =
+            noClasses().that().resideOutsideOfPackage("com.pms.packaging..")
+                    .should().dependOnClassesThat().resideInAPackage("com.pms.packaging..")
+                    .because("the packaging module sits on top of the platform seams; the dependency never points back");
+
+    @ArchTest
     static final ArchRule processUsesOnlyEngineAndPlatform =
             noClasses().that().resideInAPackage("com.pms.process..")
                     .should().dependOnClassesThat().resideInAnyPackage("com.pms.wo..", "com.pms.procurement..", "com.pms.qc..", "com.pms.inventory..",
