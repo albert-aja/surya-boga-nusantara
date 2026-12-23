@@ -17,8 +17,10 @@ class PlatformAdapters {
     }
 
     @Bean
-    ReleaseEligibility releaseEligibility(LotQuery lots, IncomingQcGate qcGate) {
+    ReleaseEligibility releaseEligibility(LotQuery lots, IncomingQcGate qcGate, LotStatusService lotStatuses) {
         return lotId -> lots.find(lotId).map(l -> "QUARANTINE".equals(l.status())).orElse(false)
-                && !qcGate.hasOpenIncomingInspection(lotId) && !qcGate.hasFailedIncomingInspection(lotId);
+                && !qcGate.hasOpenIncomingInspection(lotId) && !qcGate.hasFailedIncomingInspection(lotId)
+                // another hold keeps it where it is; clearing that one releases it
+                && !lotStatuses.releaseBlocked(lotId);
     }
 }

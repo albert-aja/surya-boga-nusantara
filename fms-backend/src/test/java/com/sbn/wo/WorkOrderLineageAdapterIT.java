@@ -57,7 +57,12 @@ class WorkOrderLineageAdapterIT extends PostgresIT {
         jdbc.update("insert into item.item(id, code, name, kind, base_uom, is_lot_tracked) values (?, ?, 'Y', 'RAW_MATERIAL', 'PCS', true)", other, "WL2" + tag);
         UUID salt = lot(other, "S1-" + tag);
         movement(wo, "CONSUME", req, other, salt, 5);
-        assertThat(port.downstream(List.of(salt), Set.of(f))).extracting(LotLineagePort.Edge::confirmed).containsOnly(true);
+        // consumed after both outputs were recorded: possible only
+        assertThat(port.downstream(List.of(salt), Set.of(f))).extracting(LotLineagePort.Edge::confirmed).containsOnly(false);
+        UUID o3 = lot(item, "O3-" + tag);
+        movement(wo, "OUTPUT", null, item, o3, 7);
+        assertThat(port.downstream(List.of(salt), Set.of(f))).filteredOn(e -> e.outputLotId().equals(o3))
+                .extracting(LotLineagePort.Edge::confirmed).containsExactly(true);
         // part of it came back: no longer certain where the rest went
         movement(wo, "RETURN", req, other, salt, 6);
         assertThat(port.downstream(List.of(salt), Set.of(f))).extracting(LotLineagePort.Edge::confirmed).containsOnly(false);

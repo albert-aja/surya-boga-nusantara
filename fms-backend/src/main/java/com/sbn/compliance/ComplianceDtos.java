@@ -29,6 +29,10 @@ record LotHoldResponse(UUID id, UUID factoryId, UUID lotId, String flagCodes, St
     }
 }
 
+record ProductionDateRequest(@jakarta.validation.constraints.NotNull UUID factoryId,
+                             @jakarta.validation.constraints.NotNull java.time.Instant manufacturedAt,
+                             @jakarta.validation.constraints.NotBlank String reason) { }
+
 record ReleaseRulesRequest(boolean bpomRequired, boolean qaReleaseRequired, String bpomRegNo, String batchCodePattern,
                            java.time.LocalDate bpomValidFrom, java.time.LocalDate bpomValidUntil) { }
 

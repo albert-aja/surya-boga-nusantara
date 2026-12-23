@@ -174,15 +174,29 @@ class NcrService {
 
         String disposition = QcPhase4bValidation.normalizeDisposition(req.disposition());
         ItemInfo item = items.find(req.itemId()).orElseThrow(() -> new BusinessRuleException("Item not found"));
+        // a report holds a lot only through lot_id, so resolve it from whatever the caller gave
         String lotNo = blankToNull(req.lotNo());
-        if (req.lotId() != null) {
-            LotInfo lot = lots.find(req.lotId()).orElseThrow(() -> new BusinessRuleException("Lot not found"));
+        UUID lotId = req.lotId();
+        if (lotId == null && lotNo != null) {
+            String wanted = lotNo;
+            lotId = lots.findByItemAndNo(item.id(), lotNo).map(LotInfo::id).orElseThrow(
+                    () -> new BusinessRuleException("LOT_UNKNOWN", "No lot " + wanted + " for item " + item.code()));
+        }
+        if (lotId == null && req.inspectionId() != null) {
+            lotId = jdbc.queryForList("select lot_id from qc.inspection where id = ? and item_id = ? and lot_id is not null",
+                    UUID.class, req.inspectionId(), item.id()).stream().findFirst().orElse(null);
+        }
+        if (lotId == null && item.lotTracked()) {
+            throw new BusinessRuleException("LOT_REQUIRED", "Item " + item.code() + " is lot tracked: give the lot number");
+        }
+        if (lotId != null) {
+            LotInfo lot = lots.find(lotId).orElseThrow(() -> new BusinessRuleException("Lot not found"));
             if (!lot.itemId().equals(item.id())) {
                 throw new BusinessRuleException("Lot does not belong to item " + item.code());
             }
-            Set<UUID> holders = lots.factoriesHolding(lot.id());
+            Set<UUID> holders = lots.factoriesEverHolding(lot.id());
             if (!holders.isEmpty() && !holders.contains(req.factoryId())) {
-                throw new BusinessRuleException("LOT_NOT_IN_FACTORY", "Lot " + lot.lotNo() + " is not held by this factory");
+                throw new BusinessRuleException("LOT_NOT_IN_FACTORY", "Lot " + lot.lotNo() + " was never held by this factory");
             }
             lotNo = lot.lotNo();
         }
@@ -205,7 +219,7 @@ class NcrService {
                 insert into qc.ncr(id, created_by, updated_by, no, factory_id, inspection_id, item_id, lot_id, lot_no,
                     qty, uom, title, description, disposition, status, command_id)
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?)""",
-                id, me, me, no, req.factoryId(), req.inspectionId(), item.id(), req.lotId(), lotNo,
+                id, me, me, no, req.factoryId(), req.inspectionId(), item.id(), lotId, lotNo,
                 req.qty(), uom, req.title().trim(), blankToNull(req.description()), disposition, commandId);
 
         NcrDetail detail = loadDetail(loadHeader(id));
@@ -271,9 +285,15 @@ class NcrService {
 
         // Execute disposition effect atomically in the same transaction
         if ("USE_AS_IS".equals(h.disposition()) && h.lotId() != null) {
-            lotStatuses.transitionStatus(h.lotId(), h.factoryId(), "AVAILABLE", "NCR", id, note);
+            // another hold (second report, Halal, recall) keeps the lot where it is; whoever clears the last one releases it
+            if (!lotStatuses.releaseBlocked(h.lotId())) {
+                lotStatuses.transitionStatus(h.lotId(), h.factoryId(), "AVAILABLE", "NCR", id, note);
+            }
         } else if ("SCRAP".equals(h.disposition()) && h.lotId() != null) {
             lotStatuses.transitionStatus(h.lotId(), h.factoryId(), "REJECTED", "NCR", id, note);
+        } else if ("RETURN_TO_SUPPLIER".equals(h.disposition()) && h.lotId() != null) {
+            // stays out of production even after the report is closed
+            lotStatuses.transitionStatus(h.lotId(), h.factoryId(), "QUARANTINE", "NCR", id, note);
         } else if ("REWORK".equals(h.disposition())) {
             if (h.lotId() != null) {
                 lotStatuses.transitionStatus(h.lotId(), h.factoryId(), "QUARANTINE", "NCR", id, note);
@@ -350,6 +370,11 @@ class NcrService {
             throw new ConflictException("Only OPEN or SUBMITTED NCRs can be cancelled (current: " + h.status() + ")");
         }
         UUID me = currentStaff();
+        if (h.lotId() != null) {
+            // cancelling lifts the hold on the lot, so it takes a second person like approval does
+            requireFactoryPerm(h.factoryId(), APPROVE);
+            QcPhase4bValidation.requireDifferentActor(h.createdBy(), me, "cancel");
+        }
         jdbc.update("""
                 update qc.ncr
                    set status = 'CANCELLED', closure_note = ?, updated_by = ?, updated_at = now(), version = version + 1

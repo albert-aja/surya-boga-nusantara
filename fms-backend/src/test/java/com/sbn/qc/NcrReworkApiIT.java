@@ -35,6 +35,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @AutoConfigureMockMvc
@@ -102,11 +103,6 @@ class NcrReworkApiIT extends PostgresIT {
                 () -> tx.executeWithoutResult(s -> lotStatuses.transitionStatus(lotRework, fa, "AVAILABLE", "TEST", UUID.randomUUID(), "x")));
         org.junit.jupiter.api.Assertions.assertTrue(error.getMessage().contains("non-conformance"));
 
-        // USE_AS_IS approval cannot release past another open NCR on the same lot
-        String useAsIs = openNcr(mgrA, fa, lotRework, "USE_AS_IS", 201);
-        mvc.perform(post("/api/v1/qc/ncrs/{id}/submit", useAsIs).header("Authorization", mgrA.bearer())).andExpect(status().isOk());
-        mvc.perform(post("/api/v1/qc/ncrs/{id}/approve", useAsIs).header("Authorization", mgrA2.bearer()))
-                .andExpect(status().isUnprocessableEntity());
     }
 
     @Test
@@ -170,6 +166,113 @@ class NcrReworkApiIT extends PostgresIT {
                             null, "TEST_ISSUE", UUID.randomUUID(), "1", UUID.randomUUID(), null))));
             org.junit.jupiter.api.Assertions.assertEquals("LOT_ON_HOLD", error.code());
         }
+    }
+
+    private void submitAndApprove(String ncr) throws Exception {
+        mvc.perform(post("/api/v1/qc/ncrs/{id}/submit", ncr).header("Authorization", mgrA.bearer())).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/qc/ncrs/{id}/approve", ncr).header("Authorization", mgrA2.bearer())).andExpect(status().isOk());
+    }
+
+    private String lotStatus(UUID lot) {
+        return jdbc.queryForObject("select status from inv.lot where id = ?", String.class, lot);
+    }
+
+    private void issue(UUID lot, UUID wo) {
+        tx.execute(s -> posting.post(new PostingCommand(fa, whA, binA, itemId, InventoryClass.RAW, MovementKind.ISSUE_TO_WO,
+                BigDecimal.ONE.negate(), "PCS", new LotSpec(null, lot, null, null, null),
+                null, "TEST_ISSUE", UUID.randomUUID(), "1", UUID.randomUUID(), wo)));
+    }
+
+    private void postNcr(String body, int expected) throws Exception {
+        mvc.perform(post("/api/v1/qc/ncrs").header("Authorization", mgrA.bearer())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().is(expected));
+    }
+
+    @Test
+    void anNcrAlwaysNamesTheLotItHolds() throws Exception {
+        UUID lot = availableLot(100);
+        String lotNo = jdbc.queryForObject("select lot_no from inv.lot where id = ?", String.class, lot);
+        String byNo = "{\"factoryId\":\"%s\",\"itemId\":\"%s\",\"lotNo\":\"%s\",\"qty\":1,\"title\":\"t\",\"disposition\":\"SCRAP\"}";
+        postNcr(byNo.formatted(fa, itemId, "NO-SUCH-LOT"), 422);
+        postNcr("{\"factoryId\":\"%s\",\"itemId\":\"%s\",\"qty\":1,\"title\":\"t\",\"disposition\":\"SCRAP\"}".formatted(fa, itemId), 422);
+        postNcr(byNo.formatted(fa, itemId, lotNo), 201);
+        org.junit.jupiter.api.Assertions.assertThrows(com.sbn.platform.web.BusinessRuleException.class, () -> issue(lot, UUID.randomUUID()));
+    }
+
+    @Test
+    void theLastOfSeveralDecisionsReleasesTheLot() throws Exception {
+        String first = openNcr(mgrA, fa, lotUseAsIs, "USE_AS_IS", 201), second = openNcr(mgrA, fa, lotUseAsIs, "USE_AS_IS", 201);
+        submitAndApprove(first);
+        org.junit.jupiter.api.Assertions.assertEquals("QUARANTINE", lotStatus(lotUseAsIs));
+        submitAndApprove(second);
+        org.junit.jupiter.api.Assertions.assertEquals("AVAILABLE", lotStatus(lotUseAsIs));
+    }
+
+    @Test
+    void oneAndTheSamePersonCannotLiftAHoldAndAReturnStaysOutOfProduction() throws Exception {
+        String ncr = openNcr(mgrA, fa, availableLot(100), "SCRAP", 201);
+        mvc.perform(post("/api/v1/qc/ncrs/{id}/cancel", ncr).header("Authorization", mgrA.bearer())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"raised by mistake\"}"))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(post("/api/v1/qc/ncrs/{id}/cancel", ncr).header("Authorization", mgrA2.bearer())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"raised by mistake\"}"))
+                .andExpect(status().isOk());
+        UUID back = availableLot(100);
+        submitAndApprove(openNcr(mgrA, fa, back, "RETURN_TO_SUPPLIER", 201));
+        org.junit.jupiter.api.Assertions.assertEquals("QUARANTINE", lotStatus(back));
+    }
+
+    @Test
+    void theReworkOrderCanUseTheQuarantinedLotButNothingElseCan() throws Exception {
+        UUID lot = availableLot(100), reworkWo = UUID.randomUUID();
+        String ncr = openNcr(mgrA, fa, lot, "REWORK", 201);
+        submitAndApprove(ncr);
+        jdbc.update("update qc.rework_request set status = 'IN_PROGRESS', wo_id = ? where lot_id = ?", reworkWo, lot);
+        org.junit.jupiter.api.Assertions.assertThrows(com.sbn.platform.web.BusinessRuleException.class, () -> issue(lot, UUID.randomUUID()));
+        issue(lot, reworkWo);
+    }
+
+    @Test
+    void aFactoryThatUsedUpItsShareCanStillReportTheLot() throws Exception {
+        UUID lot = availableLot(100);
+        issue(lot, UUID.randomUUID());
+        openNcr(mgrA, fa, lot, "SCRAP", 201);
+    }
+
+    @Test
+    void aFinalInspectionDoesNotDoQasReleaseAndOutputAlwaysGetsAProductionDate() throws Exception {
+        jdbc.update("insert into compliance.item_release_rule(item_id, bpom_required, qa_release_required) values (?, false, true)", itemId);
+        User admin = TestUsers.create(jdbc, "SUPER_ADMIN", "ORG", null);
+        UUID lot = tx.execute(s -> posting.post(new PostingCommand(fa, whA, binA, itemId, InventoryClass.FG, MovementKind.OUTPUT,
+                BigDecimal.ONE, "PCS", new LotSpec("LOT-OUT-" + UUID.randomUUID().toString().substring(0, 8), null, null,
+                java.time.Instant.now().plus(java.time.Duration.ofDays(30)), "QUARANTINE"),
+                null, "WO_OUTPUT", UUID.randomUUID(), "1", UUID.randomUUID(), null)).lotId());
+        org.junit.jupiter.api.Assertions.assertNotNull(
+                jdbc.queryForObject("select manufactured_at from inv.lot where id = ?", java.sql.Timestamp.class, lot));
+
+        String plan = JSON.readTree(mvc.perform(post("/api/v1/qc/plans").header("Authorization", admin.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"code":"QP-%s","name":"Final","appliesTo":"FINAL","itemId":"%s",
+                                 "checklistItems":[{"seq":1,"description":"Clean","checkType":"PASS_FAIL","critical":false,"required":true}]}"""
+                                .formatted(UUID.randomUUID().toString().substring(0, 6).toUpperCase(), itemId)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asText();
+        mvc.perform(post("/api/v1/qc/plans/{id}/activate", plan).header("Authorization", admin.bearer())).andExpect(status().isOk());
+        var insp = JSON.readTree(mvc.perform(post("/api/v1/qc/inspections").header("Authorization", mgrA.bearer())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON).content("""
+                                {"factoryId":"%s","inspectionType":"FINAL","subjectType":"LOT","subjectId":"%s","itemId":"%s",
+                                 "lotId":"%s","sampleQty":1,"uom":"PCS"}""".formatted(fa, lot, itemId, lot)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        String inspId = insp.get("id").asText();
+        mvc.perform(put("/api/v1/qc/inspections/{id}/results", inspId).header("Authorization", mgrA.bearer())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"results\":[{\"checklistItemId\":\"%s\",\"result\":\"PASS\"}]}"
+                        .formatted(insp.get("checklist").get(0).get("checklistItemId").asText())))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/qc/inspections/{id}/complete", inspId).header("Authorization", mgrA.bearer())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\":\"PASSED\"}"))
+                .andExpect(status().isOk());
+        org.junit.jupiter.api.Assertions.assertEquals("QUARANTINE", lotStatus(lot));
     }
 
     private UUID quarantinedLot(String lotNo) {

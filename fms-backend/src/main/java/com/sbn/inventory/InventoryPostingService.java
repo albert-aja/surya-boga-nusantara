@@ -338,7 +338,7 @@ public class InventoryPostingService {
                 Instant mfg = spec.manufacturedAt();
                 Instant expires = spec.expiresAt();
                 String origin = c.kind() == MovementKind.OUTPUT ? "PRODUCTION" : "RECEIPT";
-                if (c.kind() == MovementKind.OUTPUT && mfg == null && expires == null) {
+                if (c.kind() == MovementKind.OUTPUT && mfg == null) {
                     mfg = now.toInstant();
                 }
                 if (item.shelfLifeDays() != null && expires == null) {
@@ -379,7 +379,8 @@ public class InventoryPostingService {
         Timestamp expTs = (Timestamp) lot.get("expires_at");
         Instant expiresAt = expTs == null ? null : expTs.toInstant();
 
-        if ("QUARANTINE".equals(status)) {
+        boolean toProduction = c.kind() == MovementKind.ISSUE_TO_WO || c.kind() == MovementKind.CONSUME;
+        if ("QUARANTINE".equals(status) && !(toProduction && holds.permitsIssue(lotId, c.correlationId()))) {
             throw new BusinessRuleException("LOT_QUARANTINED",
                     "Lot " + lotNo + " is quarantined and cannot be issued",
                     Map.of("lotId", lotId, "lotNo", lotNo));
@@ -391,7 +392,7 @@ public class InventoryPostingService {
         }
         // a held lot may still be moved or scrapped, but not fed into production or shipped
         if (c.kind() != MovementKind.TRANSFER_OUT) {
-            holds.useBlockReason(lotId).ifPresent(reason -> {
+            holds.useBlockReason(lotId, c.correlationId()).ifPresent(reason -> {
                 throw new BusinessRuleException("LOT_ON_HOLD", reason, Map.of("lotId", lotId, "lotNo", lotNo));
             });
         }

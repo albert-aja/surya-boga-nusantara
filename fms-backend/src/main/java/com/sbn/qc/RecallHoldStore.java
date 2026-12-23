@@ -14,4 +14,9 @@ interface RecallHoldStore {
      * FOUND findings do not hold a lot (they are suspects until the quarantine step); CLEARED, RETURNED, REPLACED and DISPOSED release it.
      */
     Optional<Hold> activeHold(UUID lotId);
+
+    /** An active recall that has traced this lot (status FOUND) but not yet quarantined or disposed of it. */
+    default Optional<String> foundRecall(UUID lotId) {
+        return Optional.empty();
+    }
 }

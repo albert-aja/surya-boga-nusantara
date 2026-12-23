@@ -20,6 +20,15 @@ public interface LotQuery {
 
     Optional<LotInfo> find(UUID lotId);
 
+    default Optional<LotInfo> findByItemAndNo(UUID itemId, String lotNo) {
+        return Optional.empty();
+    }
+
+    /** Factories that hold this lot now or ever moved it. */
+    default Set<UUID> factoriesEverHolding(UUID lotId) {
+        return factoriesHolding(lotId);
+    }
+
     /** Factories that hold stock (quantity on hand above zero) of this lot; empty for an unknown lot or a lot without stock. */
     Set<UUID> factoriesHolding(UUID lotId);
 }

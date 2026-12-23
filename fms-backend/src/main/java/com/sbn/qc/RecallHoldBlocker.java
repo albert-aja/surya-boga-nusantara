@@ -17,8 +17,9 @@ class RecallHoldBlocker implements LotReleaseBlocker {
     }
 
     @Override
-    public boolean blocksUse() {
-        return true;
+    public Optional<String> useBlockReason(UUID lotId, UUID docId) {
+        return blockReason(lotId).or(() -> store.foundRecall(lotId)
+                .map(no -> "Lot is a suspect of recall " + no + " and not yet assessed"));
     }
 
     @Override

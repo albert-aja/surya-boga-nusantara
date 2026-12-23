@@ -8,6 +8,8 @@ Each item has a rough size: **S** (hours–1 day), **M** (a few days), **L** (a 
 
 ## 1. Fix first: known gaps in what exists ⚠
 
+**Status 2026-12-23:** 1.1–1.13 are addressed on branch `fix-known-gaps` (not merged). The table below describes the gaps as they were.
+
 These are real holes I know about. For a food factory, the first three are food-safety issues, not polish.
 
 | # | Item | Why it matters | Size |
@@ -83,7 +85,7 @@ These are real holes I know about. For a food factory, the first three are food-
 
 ## 5. Web UI / UX
 
-The web app is largely not built yet (design doc exists; plan 1 only covers flags and rule catalog), so these are cheaper to do now than to retrofit.
+The web app already has many screens (lots, traceability, quality, planning, costing). Check each item below against what exists before building it.
 
 **Principles**
 - **Two audiences, two designs.** Office users (planners, QA, finance) use dense tables and keyboard. Floor users (operators, warehouse, QC) use big touch targets and almost no typing. Don't force one layout on both.

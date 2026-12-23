@@ -31,8 +31,8 @@ class LotHoldService implements LotReleaseBlocker {
     }
 
     @Override
-    public boolean blocksUse() {
-        return true;
+    public Optional<String> useBlockReason(UUID lotId, UUID docId) {
+        return blockReason(lotId);
     }
 
     @Override

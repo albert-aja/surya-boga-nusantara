@@ -15,6 +15,16 @@ class JdbcRecallHoldStore implements RecallHoldStore {
     }
 
     @Override
+    public Optional<String> foundRecall(UUID lotId) {
+        return jdbc.queryForList("""
+                select r.no from qc.recall r
+                 where r.status in ('OPEN', 'ACTION_IN_PROGRESS')
+                   and exists (select 1 from qc.recall_finding f
+                                where f.recall_id = r.id and f.lot_id = ? and f.status = 'FOUND')
+                 order by r.opened_at limit 1""", String.class, lotId).stream().findFirst();
+    }
+
+    @Override
     public Optional<Hold> activeHold(UUID lotId) {
         Optional<String> bySubject = jdbc.queryForList("""
                 select r.no from qc.recall r

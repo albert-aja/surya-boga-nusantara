@@ -74,11 +74,21 @@ class InspectionService {
     private final Clock clock;
     private final IntakeCheckGuard intakeGuard;
 
+    private final org.springframework.beans.factory.ObjectProvider<com.sbn.platform.compliance.OutputReleaseGate> outputGate;
+
+    private boolean awaitsQaRelease(String inspectionType, UUID itemId, UUID lotId) {
+        var gate = outputGate.getIfAvailable();
+        return !"INCOMING".equals(inspectionType) && gate != null && "QUARANTINE".equals(gate.initialLotStatus(itemId))
+                && lots.find(lotId).map(l -> "QUARANTINE".equals(l.status())).orElse(false);
+    }
+
     InspectionService(JdbcTemplate jdbc, InspectionPlanService plans, ItemQuery items, LotQuery lots,
                       LotStatusService lotStatuses, FactoryDirectory factories, NumberingService numbering,
                       ScopeGuard scope, AuditService audit, ApplicationEventPublisher events, Clock clock,
-                      IntakeCheckGuard intakeGuard) {
+                      IntakeCheckGuard intakeGuard,
+                      org.springframework.beans.factory.ObjectProvider<com.sbn.platform.compliance.OutputReleaseGate> outputGate) {
         this.jdbc = jdbc;
+        this.outputGate = outputGate;
         this.named = new NamedParameterJdbcTemplate(jdbc);
         this.plans = plans;
         this.items = items;
@@ -441,7 +451,12 @@ class InspectionService {
 
         if (h.lotId() != null) {
             if ("PASSED".equals(outcome) || "CONDITIONAL".equals(outcome)) {
-                if (req.extendExpiresAt() != null) {
+                if (awaitsQaRelease(h.inspectionType(), h.itemId(), h.lotId())) {
+                    // leaving quarantine is QA's two-person release, not the inspector's
+                    if (req.extendExpiresAt() != null) {
+                        throw new BusinessRuleException("QA_RELEASE_REQUIRED", "This lot waits for QA release; its expiry cannot be extended here");
+                    }
+                } else if (req.extendExpiresAt() != null) {
                     lotStatuses.extendExpiry(h.lotId(), h.factoryId(), req.extendExpiresAt(), "QC_INSPECTION", id, note);
                 } else {
                     lotStatuses.transitionStatus(h.lotId(), h.factoryId(), "AVAILABLE", "QC_INSPECTION", id, note);

@@ -35,15 +35,20 @@ class ComplianceController {
     private final LotHoldOverrideService overrides;
     private final IdempotencyService idempotency;
     private final ReleaseRuleService releaseRules;
+    private final com.sbn.inventory.LotStatusService lotStatuses;
+    private final com.sbn.inventory.LotQuery lots;
 
     ComplianceController(HalalCertificateService service, ScopeGuard scope, AuditService audit,
-                         LotHoldOverrideService overrides, IdempotencyService idempotency, ReleaseRuleService releaseRules) {
+                         LotHoldOverrideService overrides, IdempotencyService idempotency, ReleaseRuleService releaseRules,
+                         com.sbn.inventory.LotStatusService lotStatuses, com.sbn.inventory.LotQuery lots) {
         this.service = service;
         this.scope = scope;
         this.audit = audit;
         this.overrides = overrides;
         this.idempotency = idempotency;
         this.releaseRules = releaseRules;
+        this.lotStatuses = lotStatuses;
+        this.lots = lots;
     }
 
     @GetMapping("/halal-certificates")
@@ -101,6 +106,17 @@ class ComplianceController {
                 req.bpomValidFrom(), req.bpomValidUntil()));
         audit.record("ITEM_RELEASE_RULES_SET", "item_release_rule", itemId, null, null, res);
         return res;
+    }
+
+    /** Corrects a lot that was booked without a production date, which BPOM release needs. */
+    @PostMapping("/lots/{lotId}/production-date")
+    @PreAuthorize("hasAuthority('HALAL_OVERRIDE')")
+    @org.springframework.transaction.annotation.Transactional
+    void recordProductionDate(@PathVariable UUID lotId, @Valid @RequestBody ProductionDateRequest req) {
+        if (!scope.can("HALAL_OVERRIDE", req.factoryId()) || !lots.factoriesEverHolding(lotId).contains(req.factoryId())) {
+            throw new NotFoundException("Lot not found");
+        }
+        lotStatuses.recordProductionDate(lotId, req.factoryId(), req.manufacturedAt(), req.reason().trim());
     }
 
     @GetMapping("/lot-holds")

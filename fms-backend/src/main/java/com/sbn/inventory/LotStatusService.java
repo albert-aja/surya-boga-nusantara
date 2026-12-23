@@ -69,6 +69,27 @@ public class LotStatusService {
         return new LotStatusChange(lotId, lotNo, previous, normalized, expiresAt);
     }
 
+    /** Whether some blocker would refuse moving this lot to AVAILABLE now. */
+    @Transactional(readOnly = true)
+    public boolean releaseBlocked(UUID lotId) {
+        return releaseGuard.releaseBlockReason(lotId).isPresent();
+    }
+
+    /** Fills in a missing production date; a date already recorded is never overwritten. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordProductionDate(UUID lotId, UUID factoryId, Instant manufacturedAt, String reason) {
+        if (manufacturedAt == null || manufacturedAt.isAfter(clock.instant())) {
+            throw new BusinessRuleException("The production date is required and cannot be in the future");
+        }
+        String lotNo = (String) lockLot(lotId).get("lot_no");
+        if (jdbc.update("update inv.lot set manufactured_at = ?, updated_at = now() where id = ? and manufactured_at is null",
+                Timestamp.from(manufacturedAt), lotId) != 1) {
+            throw new BusinessRuleException("PRODUCTION_DATE_ALREADY_SET", "Lot " + lotNo + " already has a production date");
+        }
+        audit.record("LOT_PRODUCTION_DATE_RECORDED", "lot", lotId, factoryId, Map.of("lotNo", lotNo),
+                Map.of("lotNo", lotNo, "manufacturedAt", manufacturedAt.toString(), "reason", reason));
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public LotStatusChange extendExpiry(UUID lotId, UUID factoryId, Instant newExpiresAt,
                                         String sourceDocType, UUID sourceDocId, String reason) {

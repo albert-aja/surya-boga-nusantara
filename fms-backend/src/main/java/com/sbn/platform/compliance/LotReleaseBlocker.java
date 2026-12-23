@@ -7,8 +7,16 @@ import java.util.UUID;
 public interface LotReleaseBlocker {
     Optional<String> blockReason(UUID lotId);
 
-    /** True for a hold: it also stops the lot being reserved or issued to production, not only released. */
-    default boolean blocksUse() {
+    /**
+     * Why the lot must not be reserved or issued for document {@code docId} (a work order; null when unknown).
+     * Holds override this; blockers that only concern release leave it empty.
+     */
+    default Optional<String> useBlockReason(UUID lotId, UUID docId) {
+        return Optional.empty();
+    }
+
+    /** True when this hold exists precisely so that {@code docId} can work on the lot (rework), even while quarantined. */
+    default boolean permitsIssue(UUID lotId, UUID docId) {
         return false;
     }
 }

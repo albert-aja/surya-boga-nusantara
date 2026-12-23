@@ -306,6 +306,18 @@ class RecallService {
                     new MapSqlParameterSource("recallId", id).addValue("lotIds", affectedLots).addValue("reason", reason));
         }
 
+        // lots reached through a pallet or serial subject need a finding too, or nothing holds them
+        for (var spot : traces.findLotStockLocations(affectedLots, visibleTraceFactories(h.factoryId()))) {
+            jdbc.update("""
+                    insert into qc.recall_finding(id, recall_id, factory_id, location_type, location_id,
+                        item_id, lot_id, lot_no, qty, status, note)
+                    select ?, ?, ?, 'WAREHOUSE', ?, ?, ?, ?, ?, 'QUARANTINED', ?
+                     where not exists (select 1 from qc.recall_finding f where f.recall_id = ? and f.lot_id = ?)
+                    on conflict do nothing""",
+                    UUID.randomUUID(), id, spot.factoryId(), spot.warehouseId(), spot.itemId(), spot.lotId(), spot.lotNo(),
+                    spot.qtyOnHand(), reason, id, spot.lotId());
+        }
+
         UUID me = currentStaff();
         if ("OPEN".equals(h.status())) {
             jdbc.update("update qc.recall set status = 'ACTION_IN_PROGRESS', updated_by = ?, updated_at = now(), version = version + 1 where id = ?",

@@ -32,6 +32,18 @@ class LotQueryService implements LotQuery {
     }
 
     @Override
+    public Optional<LotInfo> findByItemAndNo(UUID itemId, String lotNo) {
+        return jdbc.queryForList("select id from inv.lot where item_id = ? and lot_no = ?", UUID.class, itemId, lotNo)
+                .stream().findFirst().flatMap(this::find);
+    }
+
+    @Override
+    public Set<UUID> factoriesEverHolding(UUID lotId) {
+        return new LinkedHashSet<>(jdbc.queryForList(
+                "select distinct factory_id from inv.stock_ledger where lot_id = ?", UUID.class, lotId));
+    }
+
+    @Override
     public Set<UUID> factoriesHolding(UUID lotId) {
         return new LinkedHashSet<>(jdbc.queryForList(
                 "select distinct factory_id from inv.stock_balance where lot_id = ? and qty_on_hand > 0 "

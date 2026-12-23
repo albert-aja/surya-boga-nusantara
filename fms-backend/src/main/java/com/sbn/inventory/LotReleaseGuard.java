@@ -26,8 +26,19 @@ class LotReleaseGuard {
 
     /** Why this lot must not be reserved or issued, if a hold says so. */
     java.util.Optional<String> useBlockReason(UUID lotId) {
-        return blockers.get().filter(LotReleaseBlocker::blocksUse).map(b -> b.blockReason(lotId))
-                .flatMap(java.util.Optional::stream).findFirst();
+        return useBlockReason(lotId, null);
+    }
+
+    java.util.Optional<String> useBlockReason(UUID lotId, UUID docId) {
+        return blockers.get().map(b -> b.useBlockReason(lotId, docId)).flatMap(java.util.Optional::stream).findFirst();
+    }
+
+    boolean permitsIssue(UUID lotId, UUID docId) {
+        return docId != null && blockers.get().anyMatch(b -> b.permitsIssue(lotId, docId));
+    }
+
+    java.util.Optional<String> releaseBlockReason(UUID lotId) {
+        return blockers.get().map(b -> b.blockReason(lotId)).flatMap(java.util.Optional::stream).findFirst();
     }
 
     void requireReleasable(UUID lotId) {

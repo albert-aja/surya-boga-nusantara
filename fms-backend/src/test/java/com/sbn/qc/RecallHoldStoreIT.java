@@ -45,6 +45,9 @@ class RecallHoldStoreIT extends PostgresIT {
         jdbc.update("insert into qc.recall_subject(id, recall_id, subject_type, subject_id, subject_ref) values (?, ?, 'LOT', ?, 'x')", UUID.randomUUID(), open, subject);
         finding(closed, factory, item, inClosed, "QUARANTINED");
         assertThat(store.activeHold(found)).isEmpty();
+        // traced but not yet quarantined: not a release hold, but it must not be reserved or issued
+        assertThat(store.foundRecall(found)).isPresent();
+        assertThat(store.foundRecall(cleared)).isEmpty();
         assertThat(store.activeHold(quarantined)).isPresent().get().extracting(RecallHoldStore.Hold::viaSubject).isEqualTo(false);
         assertThat(store.activeHold(cleared)).isEmpty();
         assertThat(store.activeHold(subject)).isPresent().get().extracting(RecallHoldStore.Hold::viaSubject).isEqualTo(true);
