@@ -1,3 +1,4 @@
+import LotArtSection from "../packaging/LotArtSection";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { Alert, Box, Chip, Paper, Stack, Tab, Tabs, Typography } from "@mui/material";
@@ -40,6 +41,7 @@ export default function LotDetailPage() {
           </Stack>
         </Stack>
       </Paper>
+      <LotArtSection lotId={id} />
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 1 }}>
         <Tab value="checks" label="Checks" />
         <Tab value="holds" label="Holds" />

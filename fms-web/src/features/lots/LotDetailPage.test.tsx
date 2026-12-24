@@ -7,6 +7,7 @@ const checks = vi.fn();
 const overrideHold = vi.fn();
 const graph = vi.fn();
 
+vi.mock("../packaging/LotArtSection", () => ({ default: ({ lotId }: { lotId: string }) => <div>art of {lotId}</div> }));
 vi.mock("./api", () => ({
   lotsApi: {
     get: (id: string) => get(id),
@@ -56,6 +57,11 @@ describe("LotDetailPage", () => {
     expect(screen.getByText("BPOM MD 123")).toBeInTheDocument();
     expect(screen.getByText("Halal required")).toBeInTheDocument();
     expect(screen.getByLabelText(/\(blocks\)$/)).toBeInTheDocument();
+  });
+
+  it("shows the packaging art section for the lot", async () => {
+    render();
+    expect(await screen.findByText("art of l1")).toBeInTheDocument();
   });
 
   it("shows empty sections for a fresh lot", async () => {

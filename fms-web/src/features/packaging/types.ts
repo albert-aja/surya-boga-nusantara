@@ -69,3 +69,14 @@ export interface WorkOrderPackaging {
   } | null;
   problem: string | null;
 }
+
+export interface LotArtView {
+  applicable: boolean;
+  art: {
+    specId: string; versionNo: number; market: string; plantCode: string; source: "CONVERSION" | "SUPPLIER"; woId: string | null;
+    recordedAt: string; sample: boolean;
+  } | null;
+  choices: { specVersionId: string; specId: string; market: string; versionNo: number; status: SpecStatus }[];
+}
+
+export interface RecordArtInput { specVersionId: string; printedForFactoryId: string }

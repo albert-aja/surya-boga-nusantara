@@ -1,6 +1,6 @@
 import { apiClient } from "../../lib/apiClient";
 import type {
-  CreateSpecInput, PlantProfile, PlantProfileInput, ProofParams, ProofPayload, SpecDetail, SpecListParams, SpecSummary, SpecVersion, VersionInput, WorkOrderPackaging,
+  CreateSpecInput, PlantProfile, PlantProfileInput, ProofParams, ProofPayload, SpecDetail, SpecListParams, SpecSummary, SpecVersion, VersionInput, WorkOrderPackaging, LotArtView, RecordArtInput,
 } from "./types";
 
 const specs = "/api/v1/packaging/specs";
@@ -26,6 +26,10 @@ export const packagingApi = {
   },
   workOrders: {
     get: (woId: string) => apiClient.get<WorkOrderPackaging>(`/api/v1/packaging/work-orders/${woId}`).then((r) => r.data),
+  },
+  lotArt: {
+    get: (lotId: string) => apiClient.get<LotArtView>(`/api/v1/packaging/lots/${lotId}/art`).then((r) => r.data),
+    record: (lotId: string, input: RecordArtInput) => apiClient.post<LotArtView>(`/api/v1/packaging/lots/${lotId}/art`, input).then((r) => r.data),
   },
   profiles: {
     list: (factoryId?: string) => apiClient.get<PlantProfile[]>(profiles, { params: { factoryId } }).then((r) => r.data),

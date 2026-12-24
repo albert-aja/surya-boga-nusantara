@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { enqueueSnackbar } from "notistack";
 import { packagingApi } from "./api";
-import type { CreateSpecInput, PlantProfileInput, ProofParams, SpecListParams, VersionInput } from "./types";
+import type { RecordArtInput, CreateSpecInput, PlantProfileInput, ProofParams, SpecListParams, VersionInput } from "./types";
 
 export const useSpecs = (params: SpecListParams, enabled = true) =>
   useQuery({ queryKey: ["specs", params], queryFn: () => packagingApi.specs.list(params), enabled });
@@ -110,5 +110,16 @@ export function useSetPackagingItem(specId: string) {
   return useMutation({
     mutationFn: (packagingItemId: string | null) => packagingApi.specs.setPackagingItem(specId, packagingItemId),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["packaging"] }),
+  });
+}
+
+export const useLotArt = (lotId: string, enabled: boolean) =>
+  useQuery({ queryKey: ["packaging", "lot-art", lotId], queryFn: () => packagingApi.lotArt.get(lotId), enabled, retry: false });
+
+export function useRecordArt(lotId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RecordArtInput) => packagingApi.lotArt.record(lotId, input),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["packaging", "lot-art", lotId] }),
   });
 }
