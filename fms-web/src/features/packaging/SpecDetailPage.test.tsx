@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
-  get: vi.fn(), version: vi.fn(), list: vi.fn(), submit: vi.fn(), discard: vi.fn(), approve: vi.fn(), reject: vi.fn(), retire: vi.fn(), newVersion: vi.fn(),
+  get: vi.fn(), version: vi.fn(), list: vi.fn(), submit: vi.fn(), discard: vi.fn(), approve: vi.fn(), reject: vi.fn(), retire: vi.fn(), newVersion: vi.fn(), setPackagingItem: vi.fn(),
 }));
 vi.mock("./api", () => ({ packagingApi: { specs: api } }));
 vi.mock("./SpecProofPanel", () => ({ default: ({ versionNo }: { versionNo: number }) => <div>proof of v{versionNo}</div> }));
@@ -171,6 +171,18 @@ describe("SpecDetailPage", () => {
   it("names the printed packaging item of the spec", async () => {
     api.get.mockResolvedValue({ summary: { ...summary, packagingItemId: "pk1" }, versions: [version("DRAFT")] });
     show();
+    expect(await screen.findByText("Printed packaging: PKG-LOKA-30G – Loka pouch 30 g")).toBeInTheDocument();
+  });
+
+  it("shows the new printed packaging item as soon as it is set", async () => {
+    api.get
+      .mockResolvedValueOnce({ summary, versions: [version("DRAFT")] })
+      .mockResolvedValue({ summary: { ...summary, packagingItemId: "pk1" }, versions: [version("DRAFT")] });
+    api.setPackagingItem.mockResolvedValue({});
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Change" }));
+    await userEvent.click(await screen.findByRole("combobox", { name: "Printed packaging item" }));
+    await userEvent.click(await screen.findByRole("option", { name: /PKG-LOKA-30G/ }));
     expect(await screen.findByText("Printed packaging: PKG-LOKA-30G – Loka pouch 30 g")).toBeInTheDocument();
   });
 });

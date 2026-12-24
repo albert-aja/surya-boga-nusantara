@@ -74,4 +74,11 @@ describe("LotArtSection", () => {
     show();
     expect(await screen.findByText("The plant of this lot is not clear")).toBeInTheDocument();
   });
+
+  it("says another plant keeps the art when this user may not see it", async () => {
+    api.get.mockRejectedValue({ response: { status: 404, data: { message: "Lot not found" } } });
+    show();
+    expect(await screen.findByText("The art of this lot is kept by another plant.")).toBeInTheDocument();
+    expect(screen.queryByText("Lot not found")).not.toBeInTheDocument();
+  });
 });

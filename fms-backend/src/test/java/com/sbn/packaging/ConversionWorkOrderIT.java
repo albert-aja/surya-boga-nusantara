@@ -102,6 +102,15 @@ class ConversionWorkOrderIT extends PostgresIT {
         jdbc.update("update bom.bom set current_version_id = ? where id = ?", version, bom);
     }
 
+    private void approvedBomOf(UUID item, UUID component) {
+        UUID bom = UUID.randomUUID(), version = UUID.randomUUID();
+        jdbc.update("insert into bom.bom(id, item_id) values (?, ?)", bom, item);
+        jdbc.update("insert into bom.bom_version(id, bom_id, version_no, base_qty, base_uom, yield_pct) values (?, ?, 1, 1, 'PCS', 100)", version, bom);
+        jdbc.update("insert into bom.bom_line(bom_version_id, line_no, component_item_id, qty_per_base, uom, scrap_pct) values (?, 1, ?, 0.1, 'PCS', 0)", version, component);
+        jdbc.update("update bom.bom_version set status = 'APPROVED' where id = ?", version);
+        jdbc.update("update bom.bom set current_version_id = ? where id = ?", version, bom);
+    }
+
     private String woBody(UUID item) {
         return "{\"factoryId\":\"" + fa + "\",\"itemId\":\"" + item + "\",\"plannedQty\":10,\"uom\":\"PCS\",\"outputWarehouseId\":\"" + whA + "\"}";
     }
@@ -447,5 +456,42 @@ class ConversionWorkOrderIT extends PostgresIT {
         draftSpec(fg, "DOMESTIC_ID", LOKA_CONTENT, film);
         view(admin, draftWo(film)).andExpect(jsonPath("$.problem").value("PACKAGING_SPEC_NOT_ACTIVE"));
         view(admin, draftWo(item("PACKAGING"))).andExpect(status().isOk()).andExpect(jsonPath("$.kind").doesNotExist());
+    }
+
+    // ------------------------------------------------------------ using what was printed
+    @Test
+    void printedFilmCanBeReservedAndIssuedToAPackingRun() throws Exception {
+        approvedBom(film);
+        output(releasedConversion(""), UUID.randomUUID(), "FILM-USE").andExpect(status().isOk());
+        UUID lot = jdbc.queryForObject("select lot_id from wo.wo_movement where kind = 'OUTPUT' and item_id = ?", UUID.class, film);
+        approvedBomOf(fg, film);
+        UUID packing = createWo(fg);
+        release(packing, "").andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select reserved_qty from wo.wo_material_requirement where wo_id = ?", BigDecimal.class, packing)).isPositive();
+        send(post("/api/v1/work-orders/" + packing + "/issues").header("Idempotency-Key", UUID.randomUUID().toString()), admin,
+                "{\"warehouseId\":\"" + whA + "\",\"lines\":[{\"lineNo\":1,\"qty\":1,\"lotId\":\"" + lot + "\"}]}").andExpect(status().isOk());
+    }
+
+    @Test
+    void aRunCannotPutItsArtOnALotItDidNotPrint() throws Exception {
+        activeProfile(fa, codeA);
+        activeSpec("DOMESTIC_ID", LOKA_CONTENT, film);
+        approvedBom(film);
+        receivedLot(film, "SUP-MIX");
+        output(releasedConversion(""), UUID.randomUUID(), "SUP-MIX").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("LOT_ART_CONFLICT"));
+        assertThat(artOfFilm()).isEmpty();
+    }
+
+    @Test
+    void anUnpinnedRunCannotAddToALotThatCarriesArt() throws Exception {
+        activeProfile(fa, codeA);
+        UUID spec = activeSpec("DOMESTIC_ID", LOKA_CONTENT, film);
+        approvedBom(film);
+        UUID pinned = releasedConversion("");
+        setPackagingItem(spec, null).andExpect(status().isOk());
+        UUID unpinned = releasedConversion("");
+        output(pinned, UUID.randomUUID(), "FILM-MIX").andExpect(status().isOk());
+        output(unpinned, UUID.randomUUID(), "FILM-MIX").andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("LOT_ART_CONFLICT"));
     }
 }

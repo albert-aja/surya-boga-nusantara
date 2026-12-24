@@ -26,7 +26,7 @@ export default function SpecProofPanel({ specId, versionNo, factoryId }: { specI
   const payload = proof.isError ? undefined : proof.data;
   const factoryName = (id: string) => factories.data?.find((f) => f.id === id)?.name ?? "";
 
-  if (profiles.data && !plant) return <Alert severity="info">{factoryId ? "That plant has no active print profile." : "No active plant print profile yet."}</Alert>;
+  if (profiles.data && !plant) return <Alert severity="info">{factoryId ? "You cannot see an active print profile for that plant." : "No active plant print profile yet."}</Alert>;
   if (profiles.isError) return <Alert severity="warning">Could not load the plant print profiles.</Alert>;
 
   return (

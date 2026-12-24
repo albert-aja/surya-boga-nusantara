@@ -13,5 +13,5 @@ public interface WorkOrderPackagingPort {
     void pinAtRelease(Release release);
 
     /** Records the pinned art on an output lot. Runs in the output transaction. */
-    void recordOutputArt(UUID woId, UUID lotId);
+    void recordOutputArt(UUID woId, UUID lotId, boolean lotExisted);
 }

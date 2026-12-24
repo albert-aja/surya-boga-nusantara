@@ -83,19 +83,39 @@ class WorkOrderPackagingService implements WorkOrderPackagingPort {
                 .orElseThrow(() -> new BusinessRuleException("PACKAGING_MARKET_UNKNOWN", "No approved packaging spec for market " + market));
     }
 
+    /**
+     * A lot carries one art. A print run may add to a lot only when that lot is new or already holds the same
+     * in-house art; any other run may not add to a lot that carries art.
+     */
     @Override
-    public void recordOutputArt(UUID woId, UUID lotId) {
-        record Pinned(UUID versionId, String plantCode) { }
-        Pinned pin = jdbc.query("select spec_version_id, plant_code from packaging.wo_spec_pin where wo_id = ? and kind = 'CONVERSION'",
-                (rs, n) -> new Pinned(rs.getObject("spec_version_id", UUID.class), rs.getString("plant_code")), woId).stream().findFirst().orElse(null);
-        if (pin == null) return;
-        jdbc.update("""
-                insert into packaging.lot_spec(lot_id, spec_version_id, plant_code, source, wo_id, recorded_by) values (?, ?, ?, 'CONVERSION', ?, ?)
-                on conflict (lot_id) do nothing""", lotId, pin.versionId(), pin.plantCode(), woId, PackagingSupport.currentStaff());
-        Integer same = jdbc.queryForObject("select count(*) from packaging.lot_spec where lot_id = ? and spec_version_id = ? and plant_code = ?",
-                Integer.class, lotId, pin.versionId(), pin.plantCode());
-        if (same == null || same == 0) {
-            throw new BusinessRuleException("LOT_ART_CONFLICT", "This lot number already carries other art: use a new lot number");
+    public void recordOutputArt(UUID woId, UUID lotId, boolean lotExisted) {
+        Art pin = jdbc.query("select spec_version_id, plant_code from packaging.wo_spec_pin where wo_id = ? and kind = 'CONVERSION'",
+                (rs, n) -> new Art(rs.getObject("spec_version_id", UUID.class), rs.getString("plant_code"), "CONVERSION"), woId)
+                .stream().findFirst().orElse(null);
+        Art held = art(lotId);
+        if (pin == null) {
+            if (held != null) throw lotArtConflict();
+            return;
         }
+        if (held == null) {
+            if (lotExisted) throw lotArtConflict();
+            jdbc.update("""
+                    insert into packaging.lot_spec(lot_id, spec_version_id, plant_code, source, wo_id, recorded_by) values (?, ?, ?, 'CONVERSION', ?, ?)
+                    on conflict (lot_id) do nothing""", lotId, pin.versionId(), pin.plantCode(), woId, PackagingSupport.currentStaff());
+            held = art(lotId);
+        }
+        if (!pin.equals(held)) throw lotArtConflict();
     }
+
+    private Art art(UUID lotId) {
+        return jdbc.query("select spec_version_id, plant_code, source from packaging.lot_spec where lot_id = ?",
+                (rs, n) -> new Art(rs.getObject("spec_version_id", UUID.class), rs.getString("plant_code"), rs.getString("source")), lotId)
+                .stream().findFirst().orElse(null);
+    }
+
+    private static BusinessRuleException lotArtConflict() {
+        return new BusinessRuleException("LOT_ART_CONFLICT", "This lot number is already in use for other packaging: use a new lot number");
+    }
+
+    private record Art(UUID versionId, String plantCode, String source) { }
 }

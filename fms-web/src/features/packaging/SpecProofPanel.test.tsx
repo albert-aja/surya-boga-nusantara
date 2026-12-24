@@ -81,6 +81,12 @@ describe("SpecProofPanel", () => {
     expect(api.proof).not.toHaveBeenCalled();
   });
 
+  it("does not claim a fixed plant has no profile when this user just cannot see it", async () => {
+    renderWithProviders(<SpecProofPanel specId="s1" versionNo={2} factoryId="f9" />);
+    expect(await screen.findByText("You cannot see an active print profile for that plant.")).toBeInTheDocument();
+    expect(api.proof).not.toHaveBeenCalled();
+  });
+
   it("leaves the inkjet window blank in press mode", async () => {
     const view = renderWithProviders(<SpecProofPanel specId="s1" versionNo={2} />);
     await waitFor(() => expect(view.container).toHaveTextContent("TNG 21DEC26 SAMPLE"));

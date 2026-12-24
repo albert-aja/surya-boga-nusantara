@@ -109,7 +109,10 @@ export function useSetPackagingItem(specId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (packagingItemId: string | null) => packagingApi.specs.setPackagingItem(specId, packagingItemId),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["packaging"] }),
+    onSuccess: () => {
+      refreshSpecs(qc, specId);
+      enqueueSnackbar("Printed packaging saved", { variant: "success" });
+    },
   });
 }
 

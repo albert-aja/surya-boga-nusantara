@@ -18,7 +18,7 @@ import { useAuthStore } from "../../store/authStore";
 import WoPackagingSection from "./WoPackagingSection";
 import type { ReleaseChoice } from "../wo/types";
 
-const wo = (status: string) => ({ id: "w1", factoryId: "fa", status, plannedQty: 100, completedBaseQty: 40, uom: "PCS" });
+const wo = (status: string) => ({ id: "w1", factoryId: "fa", status, plannedQty: 10, plannedBaseQty: 100, completedBaseQty: 40, uom: "ROLL" });
 const pin = (over: object = {}) => ({
   specId: "s1", versionNo: 1, market: "DOMESTIC_ID", plantFactoryId: "fb", plantCode: "NGW", versionStatus: "ACTIVE", sample: false, ...over,
 });
@@ -78,7 +78,6 @@ describe("WoPackagingSection", () => {
     show("IN_PROGRESS");
     expect(await screen.findByText("Pinned: Domestic ID v1, plant NGW")).toBeInTheDocument();
     expect(screen.getByText("proof s1 v1 at fb")).toBeInTheDocument();
-    expect(screen.getByText("Planned 100 PCS, completed 40")).toBeInTheDocument();
     expect(await screen.findByText("Scrapped: 2 KG FILM-RAW")).toBeInTheDocument();
     expect(screen.queryByText(/no longer the approved one/)).not.toBeInTheDocument();
   });
@@ -93,5 +92,11 @@ describe("WoPackagingSection", () => {
     api.workOrder.mockResolvedValue(view({ pin: pin({ versionStatus: "SUPERSEDED" }) }));
     show("IN_PROGRESS");
     expect(await screen.findByText(/no longer the approved one/)).toBeInTheDocument();
+  });
+
+  it("compares planned and completed in the same unit", async () => {
+    api.workOrder.mockResolvedValue(view({ pin: pin() }));
+    show("IN_PROGRESS");
+    expect(await screen.findByText("Planned 100, completed 40 (base unit)")).toBeInTheDocument();
   });
 });

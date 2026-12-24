@@ -362,14 +362,17 @@ class WorkOrderExecutionService {
             }
             LotSpec lot = req.lotNo() == null || req.lotNo().isBlank() ? null : new LotSpec(req.lotNo().trim(), null, req.manufacturedAt(), req.expiresAt(), initialOutputStatus(item.id()));
             List<String> serials = resolveOutputSerials(item, base, req.serials());
+            boolean lotExisted = lot != null && lots.findByItemAndNo(item.id(), lot.lotNo()).isPresent();
+            // Printed packaging is a material for the next run, and issue and reservation take materials only.
+            InventoryClass stockClass = "PACKAGING".equals(item.kind()) ? InventoryClass.RAW : InventoryClass.FG;
             PostingResult p;
             try {
-                p = posting.post(new PostingCommand(o.factoryId(), warehouseId, req.binId(), item.id(), InventoryClass.FG, MovementKind.OUTPUT, req.qty(), uom, lot, serials,
+                p = posting.post(new PostingCommand(o.factoryId(), warehouseId, req.binId(), item.id(), stockClass, MovementKind.OUTPUT, req.qty(), uom, lot, serials,
                         "WO_OUTPUT", batch, "0", commandFor(batch, 0), o.id()));
             } catch (BusinessRuleException e) {
                 throw new BusinessRuleException(e.code(), "Output: " + e.getMessage(), e.details());
             }
-            packaging.recordOutputArt(o.id(), p.lotId());
+            packaging.recordOutputArt(o.id(), p.lotId(), lotExisted);
             String docNo = docNo(o, "WOOUT");
             jdbc.update("""
                     insert into wo.wo_movement(wo_id, kind, batch_id, line_idx, doc_no, item_id, item_code, lot_id, lot_no, qty, uom, qty_base, warehouse_id, bin_id, ledger_id, serials, recorded_by)

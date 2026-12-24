@@ -74,7 +74,7 @@ function RunQuantities({ workOrder }: { workOrder: WorkOrder }) {
   const scrap = (movements.data ?? []).filter((m) => m.kind === "SCRAP");
   return (
     <Box sx={{ mb: 1 }}>
-      <Typography>Planned {workOrder.plannedQty} {workOrder.uom}, completed {workOrder.completedBaseQty}</Typography>
+      <Typography>Planned {workOrder.plannedBaseQty}, completed {workOrder.completedBaseQty} (base unit)</Typography>
       {scrap.length > 0 && <Typography>Scrapped: {scrap.map((m) => `${m.qty} ${m.uom} ${m.itemCode}`).join(", ")}</Typography>}
     </Box>
   );

@@ -19,7 +19,11 @@ export default function LotArtSection({ lotId }: { lotId: string }) {
   const [recording, setRecording] = useState(false);
 
   if (!canView) return null;
-  if (view.isError) return <Alert severity="warning" sx={{ mb: 2 }}>{messageOf(view.error)}</Alert>;
+  // The lot page is open to every plant, the art record only to the plant that keeps it.
+  if (view.isError) {
+    const hidden = (view.error as { response?: { status?: number } } | null)?.response?.status === 404;
+    return <Alert severity={hidden ? "info" : "warning"} sx={{ mb: 2 }}>{hidden ? "The art of this lot is kept by another plant." : messageOf(view.error)}</Alert>;
+  }
   if (!view.data?.applicable) return null;
   const { art, choices } = view.data;
   const inHouse = art?.source === "CONVERSION";
