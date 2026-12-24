@@ -420,4 +420,32 @@ class ConversionWorkOrderIT extends PostgresIT {
         recordArt(TestUsers.create(jdbc, "VIEWER", "FACTORY", fa), lot, versionId(spec, 1), fa).andExpect(status().isForbidden());
         art(admin, receivedLot(raw, "RAW-1")).andExpect(jsonPath("$.applicable").value(false));
     }
+
+    // ------------------------------------------------------------ what a work order prints
+    private ResultActions view(User by, UUID wo) throws Exception {
+        return send(get("/api/v1/packaging/work-orders/" + wo), by, null);
+    }
+
+    @Test
+    void beforeReleaseTheViewListsTheMarketsAndAfterReleaseThePin() throws Exception {
+        activeProfile(fa, codeA);
+        activeSpec("DOMESTIC_ID", LOKA_CONTENT, film);
+        activeSpec("EXPORT_SG", LOKA_EXPORT_CONTENT, film);
+        UUID wo = draftWo(film);
+        view(admin, wo).andExpect(status().isOk()).andExpect(jsonPath("$.kind").value("CONVERSION"))
+                .andExpect(jsonPath("$.markets[0]").value("DOMESTIC_ID")).andExpect(jsonPath("$.markets[1]").value("EXPORT_SG"))
+                .andExpect(jsonPath("$.pin").doesNotExist()).andExpect(jsonPath("$.problem").doesNotExist());
+        release(wo, "?market=EXPORT_SG").andExpect(status().isOk());
+        view(admin, wo).andExpect(jsonPath("$.pin.market").value("EXPORT_SG")).andExpect(jsonPath("$.pin.versionNo").value(1))
+                .andExpect(jsonPath("$.pin.versionStatus").value("ACTIVE")).andExpect(jsonPath("$.pin.plantCode").value(codeA))
+                .andExpect(jsonPath("$.pin.plantFactoryId").value(fa.toString()));
+        view(TestUsers.create(jdbc, "VIEWER", "FACTORY", fb), wo).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theViewSaysWhenTheArtIsNotApprovedAndNothingForAPlainItem() throws Exception {
+        draftSpec(fg, "DOMESTIC_ID", LOKA_CONTENT, film);
+        view(admin, draftWo(film)).andExpect(jsonPath("$.problem").value("PACKAGING_SPEC_NOT_ACTIVE"));
+        view(admin, draftWo(item("PACKAGING"))).andExpect(status().isOk()).andExpect(jsonPath("$.kind").doesNotExist());
+    }
 }
