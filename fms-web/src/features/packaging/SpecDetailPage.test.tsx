@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("./api", () => ({ packagingApi: { specs: api } }));
 vi.mock("./SpecProofPanel", () => ({ default: ({ versionNo }: { versionNo: number }) => <div>proof of v{versionNo}</div> }));
-vi.mock("../items/api", () => ({ itemsApi: { list: vi.fn().mockResolvedValue([]) } }));
+vi.mock("../items/api", () => ({ itemsApi: { list: vi.fn().mockResolvedValue([{ id: "pk1", code: "PKG-LOKA-30G", name: "Loka pouch 30 g" }]) } }));
 
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { useAuthStore } from "../../store/authStore";
@@ -143,5 +143,34 @@ describe("SpecDetailPage", () => {
     expect(await screen.findByRole("link", { name: "Export SG" })).toHaveAttribute("href", "/packaging/specs/s2");
     expect(await screen.findByRole("link", { name: "60g" })).toHaveAttribute("href", "/packaging/specs/s3");
     expect(api.list).toHaveBeenCalledWith({ brand: "LOKA", flavorCode: "ORIGINAL", market: "DOMESTIC_ID" });
+  });
+
+  it("shows the new draft after New version is saved", async () => {
+    const v1 = version("ACTIVE");
+    const v2 = { ...version("DRAFT"), id: "v2", versionNo: 2 };
+    api.get
+      .mockResolvedValueOnce({ summary: { ...summary, currentVersionNo: 1, currentStatus: "ACTIVE" }, versions: [v1] })
+      .mockResolvedValue({ summary: { ...summary, currentVersionNo: 1, currentStatus: "ACTIVE", latestVersionNo: 2 }, versions: [v1, v2] });
+    api.version.mockImplementation((_id: string, no: number) => Promise.resolve(no === 2 ? v2 : v1));
+    api.newVersion.mockResolvedValue(v2);
+    show();
+    await ready();
+    await userEvent.click(screen.getByRole("button", { name: "New version" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("proof of v2")).toBeInTheDocument();
+  });
+
+  it("says so and offers a retry when the version cannot be loaded", async () => {
+    api.version.mockRejectedValueOnce(new Error("down"));
+    show();
+    expect(await screen.findByText("Could not load this version.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await ready();
+  });
+
+  it("names the printed packaging item of the spec", async () => {
+    api.get.mockResolvedValue({ summary: { ...summary, packagingItemId: "pk1" }, versions: [version("DRAFT")] });
+    show();
+    expect(await screen.findByText("Printed packaging: PKG-LOKA-30G – Loka pouch 30 g")).toBeInTheDocument();
   });
 });

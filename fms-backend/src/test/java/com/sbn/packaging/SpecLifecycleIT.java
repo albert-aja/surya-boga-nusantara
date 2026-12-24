@@ -185,6 +185,13 @@ class SpecLifecycleIT extends PostgresIT {
         assertThat(statuses(spec)).containsExactly("SUPERSEDED", "ACTIVE");
         assertThat(jdbc.queryForObject("select count(*) from packaging.spec_version where spec_id = ? and status = 'ACTIVE'", Integer.class, spec)).isEqualTo(1);
         send(get(BASE + "/{id}", spec), viewer, null).andExpect(jsonPath("$.summary.currentVersionNo").value(2));
+        // The version in force keeps its own sample flag when the newer draft differs.
+        jdbc.update("update packaging.spec_version set sample = true where spec_id = ? and version_no = 2", spec);
+        send(post(BASE + "/{id}/versions", spec), maker, PackagingFixtures.versionBody(LOKA_CONTENT)).andExpect(status().isCreated());
+        jdbc.update("update packaging.spec_version set sample = false where spec_id = ? and version_no = 3", spec);
+        send(get(BASE + "/{id}", spec), viewer, null)
+                .andExpect(jsonPath("$.summary.currentSample").value(true))
+                .andExpect(jsonPath("$.summary.sample").value(false));
     }
 
     @Test

@@ -15,7 +15,7 @@ import type { SpecVersion } from "./types";
 type Props = { open: boolean; onClose: () => void } & (
   | { mode: "create"; itemId?: string; market?: string; onCreated?: (specId: string) => void }
   | { mode: "edit"; specId: string; market: string; version: SpecVersion }
-  | { mode: "newVersion"; specId: string; market: string; from: SpecVersion });
+  | { mode: "newVersion"; specId: string; market: string; from: SpecVersion; onSaved?: (versionNo: number) => void });
 
 const BRANDS: Brand[] = ["VELO", "LOKA", "TEYA"];
 const LANGUAGES: { code: Lang; label: string }[] = [{ code: "id", label: "Indonesian" }, { code: "en", label: "English" }];
@@ -28,6 +28,7 @@ export default function SpecEditorDialog(props: Props) {
   const creating = props.mode === "create";
   const [market, setMarket] = useState(props.market ?? "DOMESTIC_ID");
   const [itemId, setItemId] = useState(props.mode === "create" ? props.itemId ?? "" : "");
+  const [packagingItemId, setPackagingItemId] = useState("");
   const [form, setForm] = useState<SpecForm>(() => {
     if (props.mode === "edit") return contentToForm(props.version.content, props.version);
     if (props.mode === "newVersion") {
@@ -38,6 +39,7 @@ export default function SpecEditorDialog(props: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const items = useQuery({ queryKey: ["items", { kind: "FINISHED_GOOD" }], queryFn: () => itemsApi.list({ kind: "FINISHED_GOOD" }), enabled: creating });
+  const printed = useQuery({ queryKey: ["items", { kind: "PACKAGING" }], queryFn: () => itemsApi.list({ kind: "PACKAGING" }), enabled: creating });
   const create = useCreateSpec();
   const update = useUpdateSpecVersion(props.mode === "edit" ? props.specId : "", props.mode === "edit" ? props.version.versionNo : 0);
   const newVersion = useNewSpecVersion(props.mode === "newVersion" ? props.specId : "");
@@ -63,10 +65,14 @@ export default function SpecEditorDialog(props: Props) {
     const input = { effectiveFrom: form.effectiveFrom, sample: form.sample, content: formToContent(form, market) };
     try {
       if (props.mode === "edit") await update.mutateAsync(input);
-      else if (props.mode === "newVersion") await newVersion.mutateAsync(input);
+      else if (props.mode === "newVersion") {
+        // Awaited first: an optional call would skip the save itself when nobody listens.
+        const saved = await newVersion.mutateAsync(input);
+        props.onSaved?.(saved.versionNo);
+      }
       else {
-        const made = await create.mutateAsync({ ...input, itemId, market });
-        props.onCreated?.(made.specId);
+        const made = await create.mutateAsync({ ...input, itemId, market, packagingItemId: packagingItemId || undefined });
+        props.onCreated?.(made.summary.id);
       }
       onClose();
     } catch (e) {
@@ -107,6 +113,12 @@ export default function SpecEditorDialog(props: Props) {
                 {MARKETS.map((m) => <MenuItem key={m.code} value={m.code}>{m.label}</MenuItem>)}
               </TextField>
             </Stack>
+          )}
+          {creating && (
+            <TextField select size="small" fullWidth label="Printed packaging item (optional)" value={packagingItemId} onChange={(e) => setPackagingItemId(e.target.value)}>
+              <MenuItem value="">None</MenuItem>
+              {(printed.data ?? []).map((i) => <MenuItem key={i.id} value={i.id}>{i.code} – {i.name}</MenuItem>)}
+            </TextField>
           )}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField select size="small" fullWidth label="Brand" value={form.brand}

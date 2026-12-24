@@ -16,7 +16,7 @@ function as(permissions: string[], orgWide: string[]) {
 
 const spec = (over: object) => ({
   id: "s1", itemId: "i1", itemCode: "LOKA-ORIGINAL-30G", itemName: "Loka Original 30 g", market: "DOMESTIC_ID", brand: "LOKA", flavorCode: "ORIGINAL",
-  sizeCode: "30g", packagingItemId: null, currentVersionNo: 1, currentStatus: "ACTIVE", latestVersionNo: 2, latestStatus: "IN_REVIEW", sample: true, ...over,
+  sizeCode: "30g", packagingItemId: null, currentVersionNo: 1, currentStatus: "ACTIVE", latestVersionNo: 2, latestStatus: "IN_REVIEW", sample: true, currentSample: true, ...over,
 });
 
 describe("SpecListPage", () => {
@@ -25,7 +25,7 @@ describe("SpecListPage", () => {
     list.mockReset().mockResolvedValue([
       spec({}),
       spec({ id: "s2", itemCode: "TEYA-LYCHEE-450ML", itemName: "Teya Lychee 450 mL", market: "EXPORT_SG", brand: "TEYA", flavorCode: "LYCHEE", sizeCode: "450mL",
-        currentVersionNo: null, currentStatus: null, latestVersionNo: 1, latestStatus: "DRAFT", sample: false }),
+        currentVersionNo: null, currentStatus: null, latestVersionNo: 1, latestStatus: "DRAFT", sample: false, currentSample: false }),
     ]);
   });
 
@@ -66,5 +66,12 @@ describe("SpecListPage", () => {
     as(["PACKAGING_VIEW", "PACKAGING_MANAGE"], ["PACKAGING_MANAGE"]);
     renderWithProviders(<SpecListPage />);
     expect(await screen.findByRole("button", { name: /new spec/i })).toBeInTheDocument();
+  });
+
+  it("marks Sample by the version in force, not by a newer draft", async () => {
+    list.mockResolvedValue([spec({ sample: true, currentSample: false })]);
+    renderWithProviders(<SpecListPage />);
+    const row = (await screen.findByText("LOKA-ORIGINAL-30G")).closest("tr") as HTMLElement;
+    expect(row).not.toHaveTextContent("Sample");
   });
 });

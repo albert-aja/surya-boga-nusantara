@@ -5,7 +5,7 @@ export type SpecStatus = "DRAFT" | "IN_REVIEW" | "ACTIVE" | "SUPERSEDED" | "RETI
 export interface SpecSummary {
   id: string; itemId: string; itemCode: string; itemName: string; market: string; brand: string; flavorCode: string; sizeCode: string;
   packagingItemId: string | null; currentVersionNo: number | null; currentStatus: SpecStatus | null; latestVersionNo: number;
-  latestStatus: SpecStatus; sample: boolean;
+  latestStatus: SpecStatus; sample: boolean; currentSample: boolean;
 }
 
 export interface SpecVersionSummary {

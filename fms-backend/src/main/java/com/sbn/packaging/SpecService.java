@@ -90,7 +90,7 @@ class SpecService {
 
     private List<SpecSummary> summaries(UUID itemId, String brand, String flavorCode, String market, UUID specId) {
         StringBuilder sql = new StringBuilder("""
-                select s.id, s.item_id, s.packaging_item_id, s.market, cv.version_no as current_no, cv.status as current_status,
+                select s.id, s.item_id, s.packaging_item_id, s.market, cv.version_no as current_no, cv.status as current_status, cv.sample as current_sample,
                        lv.version_no as latest_no, lv.status as latest_status, lv.sample as latest_sample, lv.content as latest_content
                   from packaging.spec s
                   left join packaging.spec_version cv on cv.id = s.current_version_id
@@ -112,7 +112,7 @@ class SpecService {
             return new SpecSummary(rs.getObject("id", UUID.class), item, info == null ? null : info.code(), info == null ? null : info.name(),
                     rs.getString("market"), content.path("brand").asString(null), content.path("flavor_code").asString(null),
                     content.path("3_pack_size").path("size_code").asString(null), rs.getObject("packaging_item_id", UUID.class), currentNo,
-                    rs.getString("current_status"), rs.getInt("latest_no"), rs.getString("latest_status"), rs.getBoolean("latest_sample"));
+                    rs.getString("current_status"), rs.getInt("latest_no"), rs.getString("latest_status"), rs.getBoolean("latest_sample"), rs.getBoolean("current_sample"));
         }, args.toArray());
     }
 

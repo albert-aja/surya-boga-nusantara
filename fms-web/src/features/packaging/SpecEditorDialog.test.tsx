@@ -5,7 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), newVersion: vi.fn() }));
 vi.mock("./api", () => ({ packagingApi: { specs: api } }));
 vi.mock("../items/api", () => ({
-  itemsApi: { list: vi.fn().mockResolvedValue([{ id: "i1", code: "LOKA-ORIGINAL-30G", name: "Loka Original 30 g" }]) },
+  itemsApi: {
+    list: vi.fn(({ kind }: { kind: string }) => Promise.resolve(kind === "PACKAGING"
+      ? [{ id: "pk1", code: "PKG-LOKA-30G", name: "Loka pouch 30 g" }]
+      : [{ id: "i1", code: "LOKA-ORIGINAL-30G", name: "Loka Original 30 g" }])),
+  },
 }));
 
 import { renderWithProviders } from "../../test/renderWithProviders";
@@ -35,7 +39,7 @@ const pick = async (label: string, option: string | RegExp) => {
 
 describe("SpecEditorDialog", () => {
   beforeEach(() => {
-    api.create.mockReset().mockResolvedValue({ specId: "new1" });
+    api.create.mockReset().mockResolvedValue({ summary: { id: "new1" }, versions: [] });
     api.update.mockReset().mockResolvedValue({});
     api.newVersion.mockReset().mockResolvedValue({});
   });
@@ -132,5 +136,14 @@ describe("SpecEditorDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
     expect(await within(screen.getByRole("dialog")).findByText("brand must be LOKA")).toBeInTheDocument();
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it("sends the chosen printed packaging item with a new spec", async () => {
+    renderWithProviders(<SpecEditorDialog open onClose={vi.fn()} mode="create" market="DOMESTIC_ID" itemId="i1" />);
+    await pick("Printed packaging item (optional)", /PKG-LOKA-30G/);
+    await type("Size code", "30g");
+    await type("Net weight", "30 g");
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ packagingItemId: "pk1" })));
   });
 });

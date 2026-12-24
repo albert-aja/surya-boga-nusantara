@@ -69,7 +69,7 @@ export default function SpecListPage() {
                 <TableCell>{s.flavorCode}</TableCell>
                 <TableCell>{s.sizeCode}</TableCell>
                 <TableCell><Versions s={s} /></TableCell>
-                <TableCell>{s.sample && <Chip size="small" variant="outlined" label="Sample" />}</TableCell>
+                <TableCell>{(s.currentVersionNo ? s.currentSample : s.sample) && <Chip size="small" variant="outlined" label="Sample" />}</TableCell>
               </TableRow>
             ))}
             {list.data && rows.length === 0 && <TableRow><TableCell colSpan={8}>No packaging specs to show.</TableCell></TableRow>}

@@ -16,10 +16,10 @@ record VersionRequest(@NotNull LocalDate effectiveFrom, Boolean sample, @NotNull
 
 record NoteRequest(@Size(max = 500) String note) { }
 
-/** brand, flavorCode and sizeCode come from the content of the latest version. */
+/** brand, flavorCode, sizeCode and sample come from the latest version; currentSample from the version in force. */
 record SpecSummary(UUID id, UUID itemId, String itemCode, String itemName, String market, String brand, String flavorCode,
                    String sizeCode, UUID packagingItemId, Integer currentVersionNo, String currentStatus, int latestVersionNo,
-                   String latestStatus, boolean sample) { }
+                   String latestStatus, boolean sample, boolean currentSample) { }
 
 record VersionSummary(int versionNo, String status, boolean sample, LocalDate effectiveFrom, UUID createdBy, UUID submittedBy,
                       UUID approvedBy, Instant decidedAt, String decisionNote) { }

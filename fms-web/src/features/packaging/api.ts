@@ -11,7 +11,7 @@ export const packagingApi = {
     list: (params: SpecListParams = {}) => apiClient.get<SpecSummary[]>(specs, { params }).then((r) => r.data),
     get: (id: string) => apiClient.get<SpecDetail>(`${specs}/${id}`).then((r) => r.data),
     version: (id: string, no: number) => apiClient.get<SpecVersion>(`${specs}/${id}/versions/${no}`).then((r) => r.data),
-    create: (input: CreateSpecInput) => apiClient.post<SpecVersion>(specs, input).then((r) => r.data),
+    create: (input: CreateSpecInput) => apiClient.post<SpecDetail>(specs, input).then((r) => r.data),
     newVersion: (id: string, input: VersionInput) => apiClient.post<SpecVersion>(`${specs}/${id}/versions`, input).then((r) => r.data),
     update: (id: string, no: number, input: VersionInput) => apiClient.put<SpecVersion>(`${specs}/${id}/versions/${no}`, input).then((r) => r.data),
     discard: (id: string, no: number) => apiClient.delete(`${specs}/${id}/versions/${no}`).then(() => undefined),

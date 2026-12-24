@@ -27,10 +27,13 @@ export default function ItemPackagingSection({ itemId }: { itemId: string }) {
               // The version in force, or the one being worked on when there is none yet.
               const no = s.currentVersionNo ?? s.latestVersionNo;
               const status = s.currentStatus ?? s.latestStatus;
+              const sample = s.currentVersionNo ? s.currentSample : s.sample;
               return (
                 <TableRow key={s.id}>
                   <TableCell><Link component={RouterLink} to={`/packaging/specs/${s.id}`}>{marketLabel(s.market)}</Link></TableCell>
-                  <TableCell><Chip size="small" color={specStatusColor(status)} label={`v${no} ${specStatusLabel(status)}`} /></TableCell>
+                  <TableCell><Chip size="small" color={specStatusColor(status)} label={`v${no} ${specStatusLabel(status)}`} />
+                    {sample && <Chip size="small" variant="outlined" label="Sample" sx={{ ml: 1 }} />}
+                  </TableCell>
                 </TableRow>
               );
             })}

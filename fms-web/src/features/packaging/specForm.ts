@@ -75,7 +75,8 @@ function localized(id: string, en: string): Localized {
   return out;
 }
 
-const list = (s: string) => s.split(",").map((a) => a.trim()).filter(Boolean);
+// A comma inside brackets belongs to the allergen name: "Susu (sapi, kambing)" is one.
+const list = (s: string) => s.split(/,(?![^()]*\))/).map((a) => a.trim()).filter(Boolean);
 
 /** Drops blank optional values from an object. */
 function defined<T extends object>(o: T): T {

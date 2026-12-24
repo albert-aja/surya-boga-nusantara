@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Box, Button, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import { useAuthStore } from "../../store/authStore";
 import { orgApi } from "../org/api";
 import DecisionDialog from "./DecisionDialog";
@@ -8,6 +8,7 @@ import { useProfileAction, useProfiles, type ProfileAction } from "./hooks";
 import ProfileDialog from "./ProfileDialog";
 import { specStatusColor, specStatusLabel } from "./statusColor";
 import type { PlantProfile } from "./types";
+import ProfileDetails from "./ProfileDetails";
 
 const messageOf = (e: unknown) => (e as { response?: { data?: { message?: string } } } | null)?.response?.data?.message ?? "The action failed";
 
@@ -27,9 +28,11 @@ export default function PlantProfilesPage() {
   const act = useProfileAction();
   const [editing, setEditing] = useState<PlantProfile | "new" | null>(null);
   const [decision, setDecision] = useState<Decision>(null);
+  const [viewing, setViewing] = useState<PlantProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const factoryName = (id: string) => factories.data?.find((f) => f.id === id)?.name ?? id;
+  const decided = list.data?.find((p) => p.id === decision?.id);
   const run = async (action: ProfileAction) => {
     setError(null);
     try {
@@ -76,6 +79,7 @@ export default function PlantProfilesPage() {
                   </TableCell>
                   <TableCell>{p.effectiveFrom}</TableCell>
                   <TableCell align="right">
+                    <Button size="small" onClick={() => setViewing(p)}>View</Button>
                     {canEdit && <Button size="small" onClick={() => setEditing(p)}>Edit</Button>}
                     {canEdit && <Button size="small" variant="contained" onClick={() => void run({ id: p.id, kind: "submit" })}>Submit</Button>}
                     {canDecide && <Button size="small" variant="contained" onClick={() => setDecision({ kind: "approve", id: p.id })}>Approve</Button>}
@@ -91,7 +95,14 @@ export default function PlantProfilesPage() {
         </Table>
       </TableContainer>
       {editing && <ProfileDialog open profile={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
-      {decision && <DecisionDialog open {...DECISIONS[decision.kind]} onClose={() => setDecision(null)} onConfirm={decide} />}
+      {viewing && (
+        <Dialog open onClose={() => setViewing(null)} fullWidth maxWidth="xs">
+          <DialogTitle>{factoryName(viewing.factoryId)} profile v{viewing.versionNo}</DialogTitle>
+          <DialogContent><ProfileDetails profile={viewing} /></DialogContent>
+          <DialogActions><Button onClick={() => setViewing(null)}>Close</Button></DialogActions>
+        </Dialog>
+      )}
+      {decision && <DecisionDialog open {...DECISIONS[decision.kind]} details={decided && <ProfileDetails profile={decided} />} onClose={() => setDecision(null)} onConfirm={decide} />}
     </Box>
   );
 }

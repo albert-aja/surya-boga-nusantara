@@ -109,4 +109,21 @@ describe("PlantProfilesPage", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm retire" }));
     await waitFor(() => expect(api.retire).toHaveBeenCalledWith("p1", undefined));
   });
+
+  it("lets a viewer read every value of a profile", async () => {
+    as("x", []);
+    renderWithProviders(<PlantProfilesPage />);
+    await userEvent.click(within(await row()).getByRole("button", { name: "View" }));
+    const dialog = screen.getByRole("dialog");
+    for (const value of ["PT Surya Boga Nusantara", "Jl. Satu", "H-1", "susu"]) expect(dialog).toHaveTextContent(value);
+  });
+
+  it("shows the values to the approver inside the approve dialog", async () => {
+    api.list.mockResolvedValue([profile("IN_REVIEW")]);
+    as("approver", ["PACKAGING_APPROVE"]);
+    renderWithProviders(<PlantProfilesPage />);
+    await userEvent.click(within(await row()).getByRole("button", { name: "Approve" }));
+    const dialog = screen.getByRole("dialog");
+    for (const value of ["PT Surya Boga Nusantara", "Jl. Satu", "H-1", "susu"]) expect(dialog).toHaveTextContent(value);
+  });
 });

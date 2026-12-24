@@ -104,3 +104,10 @@ describe("spec form", () => {
     }
   });
 });
+
+describe("allergens with a comma inside brackets", () => {
+  it("stay one allergen through an edit", () => {
+    const form = { ...emptyForm("DOMESTIC_ID"), allergensId: "Susu (sapi, kambing), Kacang" };
+    expect(formToContent(form, "DOMESTIC_ID")["2_flavor_recipe"].allergens_bold?.id).toEqual(["Susu (sapi, kambing)", "Kacang"]);
+  });
+});

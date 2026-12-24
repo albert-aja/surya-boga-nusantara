@@ -8,6 +8,8 @@ import { useSpec, useSpecAction, useSpecs, useSpecVersion, type SpecAction } fro
 import SpecEditorDialog from "./SpecEditorDialog";
 import SpecProofPanel from "./SpecProofPanel";
 import { marketLabel } from "./specForm";
+import { useQuery } from "@tanstack/react-query";
+import { itemsApi } from "../items/api";
 import { specStatusColor, specStatusLabel } from "./statusColor";
 import type { SpecSummary } from "./types";
 
@@ -20,6 +22,13 @@ const DECISIONS = {
   reject: { title: "Reject version", confirmLabel: "Confirm reject", requireNote: true, danger: true, hint: undefined },
   retire: { title: "Retire version", confirmLabel: "Confirm retire", requireNote: false, danger: true, hint: "This pack has no approved spec until a new version is approved." },
 } as const;
+
+/** The PACKAGING item this spec is printed on. */
+function PrintedPackaging({ itemId }: { itemId: string }) {
+  const items = useQuery({ queryKey: ["items", { kind: "PACKAGING" }], queryFn: () => itemsApi.list({ kind: "PACKAGING" }) });
+  const item = items.data?.find((i) => i.id === itemId);
+  return item ? <Typography color="text.secondary" gutterBottom>Printed packaging: {item.code} – {item.name}</Typography> : null;
+}
 
 /** The same product in other markets, and the same brand and flavor in other pack sizes: each is its own spec. */
 function Siblings({ spec }: { spec: SpecSummary }) {
@@ -114,6 +123,7 @@ function Spec({ id }: { id: string }) {
         {canManage && !hasOpen && v && <Button variant="outlined" onClick={() => setEditor("newVersion")}>New version</Button>}
       </Stack>
       <Typography color="text.secondary" gutterBottom>{marketLabel(s.market)} · {s.brand} · {s.flavorCode} · {s.sizeCode}</Typography>
+      {s.packagingItemId && <PrintedPackaging itemId={s.packagingItemId} />}
       <Siblings spec={s} />
 
       <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap" }}>
@@ -125,6 +135,9 @@ function Spec({ id }: { id: string }) {
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       {version.isLoading && <PageSkeleton />}
+      {version.isError && (
+        <Alert severity="error" action={<Button color="inherit" onClick={() => void version.refetch()}>Retry</Button>}>Could not load this version.</Alert>
+      )}
       {v && (
         <>
           <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 1, flexWrap: "wrap" }}>
@@ -149,7 +162,7 @@ function Spec({ id }: { id: string }) {
       {decision && <DecisionDialog open {...DECISIONS[decision]} onClose={() => setDecision(null)} onConfirm={decide} />}
       {v && editor === "edit" && <SpecEditorDialog open mode="edit" specId={id} market={s.market} version={v} onClose={() => setEditor(null)} />}
       {v && editor === "newVersion" && (
-        <SpecEditorDialog open mode="newVersion" specId={id} market={s.market} from={v} onClose={() => { setEditor(null); setPicked(null); }} />
+        <SpecEditorDialog open mode="newVersion" specId={id} market={s.market} from={v} onSaved={setPicked} onClose={() => setEditor(null)} />
       )}
     </Box>
   );
