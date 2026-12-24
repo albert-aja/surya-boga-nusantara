@@ -112,7 +112,7 @@ export function DowntimeChart() {
       <BarChart
         height={HEIGHT}
         layout="horizontal"
-        yAxis={[{ scaleType: "band", data: names, width: 150 }]}
+        yAxis={[{ scaleType: "band", data: names, width: 180 }]}
         series={[{ data: causes.map((c) => c.minutes), label: "Minutes", color: colors.series }]}
         borderRadius={4}
         hideLegend
@@ -152,7 +152,7 @@ export function ColdRoomChart() {
       <LineChart
         height={HEIGHT}
         xAxis={[{ scaleType: "time", data: readings.map((r) => new Date(r.measuredAt)) }]}
-        series={[{ data: readings.map((r) => r.tempC), label: "°C", color: colors.series, showMark: false }]}
+        series={[{ data: readings.map((r) => r.tempC), label: "°C", color: colors.series, showMark: false, curve: "linear" }]}
         hideLegend
       />
     </ChartCard>
