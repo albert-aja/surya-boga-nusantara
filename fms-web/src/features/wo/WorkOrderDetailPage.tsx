@@ -10,6 +10,9 @@ import { woApi } from "./api";
 import DefectDialog from "./DefectDialog";
 import ExecutionDialog from "./ExecutionDialog";
 import OutputDialog from "./OutputDialog";
+import WoPackagingSection from "../packaging/WoPackagingSection";
+import { useWorkOrderPackaging } from "../packaging/hooks";
+import type { ReleaseChoice } from "./types";
 import WorkOrderFormDialog from "./WorkOrderFormDialog";
 import { useDefects, useGenealogy, useMovements, useReservations, useWorkOrder, useWorkOrderAction } from "./hooks";
 import { woColor, woLabel } from "./statusColor";
@@ -49,6 +52,9 @@ export default function WorkOrderDetailPage() {
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [choice, setChoice] = useState<ReleaseChoice>({});
+  const canSeePackaging = useAuthStore((s) => s.hasPermission("PACKAGING_VIEW"));
+  const packaging = useWorkOrderPackaging(id, canSeePackaging);
 
   if (wo.isLoading) return <PageSkeleton />;
   if (wo.isError || !wo.data) {
@@ -62,6 +68,7 @@ export default function WorkOrderDetailPage() {
   const w = wo.data;
   const open = w.status === "DRAFT" || w.status === "RELEASED" || w.status === "ON_HOLD";
   const executing = w.status === "RELEASED" || w.status === "IN_PROGRESS";
+  const needsMarket = !!packaging.data && !packaging.data.pin && packaging.data.markets.length > 1 && !choice.market;
 
   const run = async (action: Parameters<typeof act.mutateAsync>[0]) => {
     setError(null);
@@ -109,7 +116,7 @@ export default function WorkOrderDetailPage() {
           <Chip color={woColor(w.status)} label={woLabel(w.status)} />
         </Stack>
         <Stack direction="row" spacing={1}>
-          {canRelease && w.status === "DRAFT" && <Button variant="contained" onClick={() => void run({ kind: "release" })}>Release</Button>}
+          {canRelease && w.status === "DRAFT" && <Button variant="contained" disabled={needsMarket} onClick={() => void run({ kind: "release", choice: Object.keys(choice).length ? choice : undefined })}>Release</Button>}
           {canManage && w.status === "DRAFT" && <Button variant="outlined" onClick={() => setEditOpen(true)}>Edit</Button>}
           {canExecute && w.status === "RELEASED" && <Button variant="contained" onClick={() => void run({ kind: "start", key: startKey.current })}>Start</Button>}
           {canManage && (w.status === "RELEASED" || w.status === "IN_PROGRESS") && <Button variant="outlined" onClick={() => setReasoned("hold")}>Put on hold</Button>}
@@ -122,6 +129,7 @@ export default function WorkOrderDetailPage() {
       {w.statusReason && <Typography color="text.secondary" gutterBottom>Reason: {w.statusReason}</Typography>}
       {w.status === "DRAFT" && <Alert severity="info" sx={{ my: 1 }}>Material requirements and operations are frozen from the approved BOM and routing when the order is released.</Alert>}
       {error && <Alert severity="error" sx={{ my: 2 }}>{error}</Alert>}
+      <WoPackagingSection workOrder={w} choice={choice} onChange={setChoice} />
 
       {(canExecute || canReserve) && executing && (
         <Stack direction="row" spacing={1} sx={{ my: 2, flexWrap: "wrap" }}>

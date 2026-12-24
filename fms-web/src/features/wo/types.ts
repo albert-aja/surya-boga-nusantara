@@ -70,3 +70,6 @@ export interface Defect {
   qty: number; uom: string; defectCode: string; severity: DefectSeverity; note: string | null; serials: string[]; recordedBy: string | null; recordedAt: string;
 }
 export interface DefectExecutionResult { duplicate: boolean; workOrder: WorkOrder; defect: Defect }
+
+/** The releaser's packaging choices; empty for a work order that prints nothing. */
+export interface ReleaseChoice { market?: string; printedForFactoryId?: string }

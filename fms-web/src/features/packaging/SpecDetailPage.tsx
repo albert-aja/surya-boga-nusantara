@@ -8,8 +8,7 @@ import { useSpec, useSpecAction, useSpecs, useSpecVersion, type SpecAction } fro
 import SpecEditorDialog from "./SpecEditorDialog";
 import SpecProofPanel from "./SpecProofPanel";
 import { marketLabel } from "./specForm";
-import { useQuery } from "@tanstack/react-query";
-import { itemsApi } from "../items/api";
+import PackagingItemControl from "./PackagingItemControl";
 import { specStatusColor, specStatusLabel } from "./statusColor";
 import type { SpecSummary } from "./types";
 
@@ -22,13 +21,6 @@ const DECISIONS = {
   reject: { title: "Reject version", confirmLabel: "Confirm reject", requireNote: true, danger: true, hint: undefined },
   retire: { title: "Retire version", confirmLabel: "Confirm retire", requireNote: false, danger: true, hint: "This pack has no approved spec until a new version is approved." },
 } as const;
-
-/** The PACKAGING item this spec is printed on. */
-function PrintedPackaging({ itemId }: { itemId: string }) {
-  const items = useQuery({ queryKey: ["items", { kind: "PACKAGING" }], queryFn: () => itemsApi.list({ kind: "PACKAGING" }) });
-  const item = items.data?.find((i) => i.id === itemId);
-  return item ? <Typography color="text.secondary" gutterBottom>Printed packaging: {item.code} – {item.name}</Typography> : null;
-}
 
 /** The same product in other markets, and the same brand and flavor in other pack sizes: each is its own spec. */
 function Siblings({ spec }: { spec: SpecSummary }) {
@@ -123,7 +115,7 @@ function Spec({ id }: { id: string }) {
         {canManage && !hasOpen && v && <Button variant="outlined" onClick={() => setEditor("newVersion")}>New version</Button>}
       </Stack>
       <Typography color="text.secondary" gutterBottom>{marketLabel(s.market)} · {s.brand} · {s.flavorCode} · {s.sizeCode}</Typography>
-      {s.packagingItemId && <PrintedPackaging itemId={s.packagingItemId} />}
+      <PackagingItemControl specId={s.id} itemId={s.packagingItemId} />
       <Siblings spec={s} />
 
       <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap" }}>

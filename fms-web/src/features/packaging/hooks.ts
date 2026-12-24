@@ -101,3 +101,14 @@ export function useProfileAction() {
     onSuccess: (_d, a) => { refreshProfiles(qc); enqueueSnackbar(`Profile ${DONE[a.kind]}`, { variant: "success" }); },
   });
 }
+
+export const useWorkOrderPackaging = (woId: string, enabled: boolean) =>
+  useQuery({ queryKey: ["packaging", "work-order", woId], queryFn: () => packagingApi.workOrders.get(woId), enabled, retry: false });
+
+export function useSetPackagingItem(specId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (packagingItemId: string | null) => packagingApi.specs.setPackagingItem(specId, packagingItemId),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["packaging"] }),
+  });
+}

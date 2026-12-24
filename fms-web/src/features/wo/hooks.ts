@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { enqueueSnackbar } from "notistack";
 import { woApi } from "./api";
-import type { DefectInput, ExecKind, OutputInput, ReserveInput, UseLinesInput, WarehouseLinesInput, WorkOrderInput, WorkOrderListParams } from "./types";
+import type { ReleaseChoice, DefectInput, ExecKind, OutputInput, ReserveInput, UseLinesInput, WarehouseLinesInput, WorkOrderInput, WorkOrderListParams } from "./types";
 
 export const useWorkOrders = (params: WorkOrderListParams) => useQuery({ queryKey: ["work-orders", params], queryFn: () => woApi.list(params) });
 export const useWorkOrder = (id: string) => useQuery({ queryKey: ["work-order", id], queryFn: () => woApi.get(id) });
@@ -32,7 +32,7 @@ export function useUpdateWorkOrder(id: string) {
 }
 
 export type WoAction =
-  | { kind: "release" }
+  | { kind: "release"; choice?: ReleaseChoice }
   | { kind: "start"; key: string }
   | { kind: "complete" }
   | { kind: "resume" }
@@ -57,7 +57,7 @@ export function useWorkOrderAction(id: string) {
   return useMutation({
     mutationFn: async (a: WoAction) => {
       switch (a.kind) {
-        case "release": return woApi.release(id);
+        case "release": return woApi.release(id, a.choice);
         case "start": return woApi.start(id, a.key);
         case "complete": return woApi.complete(id);
         case "resume": return woApi.resume(id);
@@ -70,6 +70,7 @@ export function useWorkOrderAction(id: string) {
     onSuccess: (_d, a) => {
       refresh(qc, id);
       void qc.invalidateQueries({ queryKey: ["stock"] });
+      void qc.invalidateQueries({ queryKey: ["packaging"] });
       enqueueSnackbar(a.kind === "reserve" || a.kind === "releaseReservations" ? `Work order: ${DONE[a.kind]}` : `Work order ${DONE[a.kind]}`, { variant: "success" });
     },
   });

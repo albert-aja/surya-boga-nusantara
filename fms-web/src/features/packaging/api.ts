@@ -1,6 +1,6 @@
 import { apiClient } from "../../lib/apiClient";
 import type {
-  CreateSpecInput, PlantProfile, PlantProfileInput, ProofParams, ProofPayload, SpecDetail, SpecListParams, SpecSummary, SpecVersion, VersionInput,
+  CreateSpecInput, PlantProfile, PlantProfileInput, ProofParams, ProofPayload, SpecDetail, SpecListParams, SpecSummary, SpecVersion, VersionInput, WorkOrderPackaging,
 } from "./types";
 
 const specs = "/api/v1/packaging/specs";
@@ -19,8 +19,13 @@ export const packagingApi = {
     approve: (id: string, no: number, note?: string) => apiClient.post<SpecVersion>(`${specs}/${id}/versions/${no}/approve`, { note }).then((r) => r.data),
     reject: (id: string, no: number, note: string) => apiClient.post<SpecVersion>(`${specs}/${id}/versions/${no}/reject`, { note }).then((r) => r.data),
     retire: (id: string, no: number, note?: string) => apiClient.post<SpecVersion>(`${specs}/${id}/versions/${no}/retire`, { note }).then((r) => r.data),
+    setPackagingItem: (id: string, packagingItemId: string | null) =>
+      apiClient.put<SpecDetail>(`${specs}/${id}/packaging-item`, { packagingItemId }).then((r) => r.data),
     proof: (id: string, no: number, params: ProofParams) =>
       apiClient.get<ProofPayload>(`${specs}/${id}/versions/${no}/proof`, { params }).then((r) => r.data),
+  },
+  workOrders: {
+    get: (woId: string) => apiClient.get<WorkOrderPackaging>(`/api/v1/packaging/work-orders/${woId}`).then((r) => r.data),
   },
   profiles: {
     list: (factoryId?: string) => apiClient.get<PlantProfile[]>(profiles, { params: { factoryId } }).then((r) => r.data),

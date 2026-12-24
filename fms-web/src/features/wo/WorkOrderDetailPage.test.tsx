@@ -9,7 +9,7 @@ const resume = vi.fn();
 const cancel = vi.fn();
 vi.mock("./api", () => ({
   woApi: {
-    get: (id: string) => get(id), release: (id: string) => release(id), hold: (id: string, r: string) => hold(id, r),
+    get: (id: string) => get(id), release: (id: string, c?: object) => (c ? release(id, c) : release(id)), hold: (id: string, r: string) => hold(id, r),
     resume: (id: string) => resume(id), cancel: (id: string, r: string) => cancel(id, r), update: vi.fn(),
     movements: vi.fn().mockResolvedValue([]), genealogy: vi.fn().mockResolvedValue({ workOrderId: "w1", workOrderNo: "x", inputs: [], outputs: [] }),
     complete: vi.fn(), execute: vi.fn(), start: vi.fn(),
@@ -17,6 +17,8 @@ vi.mock("./api", () => ({
     defects: vi.fn().mockResolvedValue([]), recordDefect: vi.fn(), trace: vi.fn().mockResolvedValue([]),
   },
 }));
+const packaging = vi.hoisted(() => ({ workOrder: vi.fn() }));
+vi.mock("../packaging/api", () => ({ packagingApi: { workOrders: { get: packaging.workOrder }, profiles: { list: vi.fn().mockResolvedValue([]) } } }));
 vi.mock("../org/api", () => ({ orgApi: { factories: vi.fn().mockResolvedValue([]), warehousesOfFactory: vi.fn().mockResolvedValue([]) } }));
 vi.mock("../items/api", () => ({ itemsApi: { list: vi.fn().mockResolvedValue([]), uoms: vi.fn().mockResolvedValue([]) } }));
 
@@ -104,5 +106,18 @@ describe("WorkOrderDetailPage", () => {
     await userEvent.type(screen.getByLabelText(/reason \(required\)/i), "customer cancelled");
     await userEvent.click(screen.getByRole("button", { name: /confirm cancel/i }));
     await waitFor(() => expect(cancel).toHaveBeenCalledWith("w1", "customer cancelled"));
+  });
+
+  it("blocks Release until the market is picked, then sends it", async () => {
+    get.mockResolvedValue(wo("DRAFT"));
+    packaging.workOrder.mockResolvedValue({ kind: "PACKING", markets: ["DOMESTIC_ID", "EXPORT_SG"], pin: null, problem: null });
+    as(["WO_VIEW", "WO_RELEASE", "PACKAGING_VIEW"]);
+    open();
+    const market = await screen.findByRole("combobox", { name: "Market" });
+    expect(screen.getByRole("button", { name: /^release/i })).toBeDisabled();
+    await userEvent.click(market);
+    await userEvent.click(await screen.findByRole("option", { name: "Export SG" }));
+    await userEvent.click(screen.getByRole("button", { name: /^release/i }));
+    await waitFor(() => expect(release).toHaveBeenCalledWith("w1", { market: "EXPORT_SG" }));
   });
 });

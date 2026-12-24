@@ -59,3 +59,13 @@ export type ProofPayload = FlatPrintPayload & {
 };
 
 export interface ProofParams { factoryId?: string; lotId?: string; plantCode?: string }
+
+/** What a work order prints: nothing when {@code kind} is null. */
+export interface WorkOrderPackaging {
+  kind: "CONVERSION" | "PACKING" | null;
+  markets: string[];
+  pin: {
+    specId: string; versionNo: number; market: string; plantFactoryId: string; plantCode: string; versionStatus: SpecStatus; sample: boolean;
+  } | null;
+  problem: string | null;
+}

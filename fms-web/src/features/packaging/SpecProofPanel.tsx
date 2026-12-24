@@ -10,30 +10,33 @@ import { useProfiles, useProof } from "./hooks";
 const messageOf = (e: unknown) => (e as { response?: { data?: { message?: string } } } | null)?.response?.data?.message ?? "The proof could not be loaded";
 
 /** The pack proof of one saved spec version, for one plant. It draws only what the server returns. */
-export default function SpecProofPanel({ specId, versionNo }: { specId: string; versionNo: number }) {
+/** With {@code factoryId} the plant is fixed (a released work order) and the panel opens in press mode. */
+export default function SpecProofPanel({ specId, versionNo, factoryId }: { specId: string; versionNo: number; factoryId?: string }) {
   const profiles = useProfiles();
   const factories = useQuery({ queryKey: ["factories"], queryFn: orgApi.factories });
   const [picked, setPicked] = useState("");
-  const [mode, setMode] = useState<Mode>("proof");
+  const [mode, setMode] = useState<Mode>(factoryId ? "press" : "proof");
   const [guides, setGuides] = useState(false);
   const [warnings, setWarnings] = useState<PreviewWarning[]>([]);
 
   const plants = (profiles.data ?? []).filter((p) => p.status === "ACTIVE");
-  const plant = plants.find((p) => p.factoryId === picked) ?? plants[0];
+  const plant = factoryId ? plants.find((p) => p.factoryId === factoryId) : plants.find((p) => p.factoryId === picked) ?? plants[0];
   const proof = useProof(specId, versionNo, { factoryId: plant?.factoryId });
   // A refetch that fails keeps the old data in the cache: draw nothing then.
   const payload = proof.isError ? undefined : proof.data;
   const factoryName = (id: string) => factories.data?.find((f) => f.id === id)?.name ?? "";
 
-  if (profiles.data && !plant) return <Alert severity="info">No active plant print profile yet.</Alert>;
+  if (profiles.data && !plant) return <Alert severity="info">{factoryId ? "That plant has no active print profile." : "No active plant print profile yet."}</Alert>;
   if (profiles.isError) return <Alert severity="warning">Could not load the plant print profiles.</Alert>;
 
   return (
     <Box>
       <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", mb: 2 }}>
-        <TextField select size="small" label="Plant" value={plant?.factoryId ?? ""} onChange={(e) => setPicked(e.target.value)} sx={{ minWidth: 220 }}>
-          {plants.map((p) => <MenuItem key={p.id} value={p.factoryId}>{p.plantCode} – {factoryName(p.factoryId)}</MenuItem>)}
-        </TextField>
+        {!factoryId && (
+          <TextField select size="small" label="Plant" value={plant?.factoryId ?? ""} onChange={(e) => setPicked(e.target.value)} sx={{ minWidth: 220 }}>
+            {plants.map((p) => <MenuItem key={p.id} value={p.factoryId}>{p.plantCode} – {factoryName(p.factoryId)}</MenuItem>)}
+          </TextField>
+        )}
         <ToggleButtonGroup size="small" exclusive value={mode} onChange={(_e, m: Mode | null) => m && setMode(m)}>
           <ToggleButton value="proof">Proof</ToggleButton>
           <ToggleButton value="press">Press</ToggleButton>
