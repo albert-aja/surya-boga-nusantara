@@ -67,4 +67,9 @@ class SpecController {
     VersionDetail retire(@PathVariable UUID id, @PathVariable int no, @Valid @RequestBody(required = false) NoteRequest req) {
         return service.retire(id, no, req == null ? null : req.note());
     }
+
+    @PutMapping("/{id}/packaging-item") @PreAuthorize("hasAuthority('PACKAGING_MANAGE')")
+    SpecDetail setPackagingItem(@PathVariable UUID id, @RequestBody PackagingItemRequest req) {
+        return service.setPackagingItem(id, req.packagingItemId());
+    }
 }

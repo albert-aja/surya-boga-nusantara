@@ -244,4 +244,23 @@ class SpecLifecycleIT extends PostgresIT {
         send(get(BASE).param("market", "EXPORT_SG").param("itemId", item.toString()), viewer, null)
                 .andExpect(jsonPath("$.length()").value(0));
     }
+
+    @Test
+    void thePackagingItemCanBeSetLaterAndBelongsToOneProductOnly() throws Exception {
+        UUID spec = createSpec(maker, "DOMESTIC_ID", LOKA_CONTENT);
+        String body = "{\"packagingItemId\":\"" + packagingItem + "\"}";
+        send(put(BASE + "/{id}/packaging-item", spec), viewer, body).andExpect(status().isForbidden());
+        send(put(BASE + "/{id}/packaging-item", spec), maker, body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.packagingItemId").value(packagingItem.toString()));
+        send(put(BASE + "/{id}/packaging-item", spec), maker, "{\"packagingItemId\":\"" + rawItem + "\"}")
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PACKAGING_ITEM_INVALID"));
+        UUID other = item("FINISHED_GOOD", "LOKA-OTHER-" + tag, null);
+        String second = send(post(BASE), maker, PackagingFixtures.createBody(other, "DOMESTIC_ID", LOKA_CONTENT))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String secondId = JsonMapper.builder().build().readTree(second).path("summary").path("id").asText();
+        send(put(BASE + "/{id}/packaging-item", secondId), maker, body)
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PACKAGING_ITEM_TAKEN"));
+        send(put(BASE + "/{id}/packaging-item", spec), maker, "{\"packagingItemId\":null}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.packagingItemId").doesNotExist());
+    }
 }

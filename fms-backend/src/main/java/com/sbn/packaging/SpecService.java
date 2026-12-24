@@ -121,11 +121,7 @@ class SpecService {
         requireOrgWide(MANAGE);
         ItemInfo item = items.find(req.itemId()).orElseThrow(() -> new BusinessRuleException("SPEC_ITEM_INVALID", "Item not found"));
         if (!"FINISHED_GOOD".equals(item.kind())) throw new BusinessRuleException("SPEC_ITEM_INVALID", "A spec belongs to a finished good, not " + item.kind());
-        if (req.packagingItemId() != null) {
-            ItemInfo packaging = items.find(req.packagingItemId())
-                    .orElseThrow(() -> new BusinessRuleException("PACKAGING_ITEM_INVALID", "Packaging item not found"));
-            if (!"PACKAGING".equals(packaging.kind())) throw new BusinessRuleException("PACKAGING_ITEM_INVALID", "The printed packaging item must have kind PACKAGING");
-        }
+        if (req.packagingItemId() != null) checkPackagingItem(req.packagingItemId(), req.itemId());
         SpecContentValidator.validateShape(req.market(), req.content());
         Integer existing = jdbc.queryForObject("select count(*) from packaging.spec where item_id = ? and market = ?", Integer.class, req.itemId(), req.market());
         if (existing != null && existing > 0) throw new ConflictException("A packaging spec already exists for this item and market");
@@ -269,6 +265,31 @@ class SpecService {
     }
 
     /** Locks the spec row and returns its market. */
+    /** Sets or clears the PACKAGING item that carries this spec's art. */
+    SpecDetail setPackagingItem(UUID specId, UUID packagingItemId) {
+        requireOrgWide(MANAGE);
+        lockSpec(specId);
+        SpecSummary before = get(specId).summary();
+        if (packagingItemId != null) checkPackagingItem(packagingItemId, before.itemId());
+        jdbc.update("update packaging.spec set packaging_item_id = ?, updated_at = now(), version = version + 1 where id = ?", packagingItemId, specId);
+        SpecDetail res = get(specId);
+        audit.record("PACKAGING_SPEC_ITEM_SET", "packaging_spec", specId, null, before, res.summary());
+        return res;
+    }
+
+    /** One packaging item carries one product's art (its markets), never two products'. */
+    private void checkPackagingItem(UUID packagingItemId, UUID itemId) {
+        ItemInfo packaging = items.find(packagingItemId)
+                .orElseThrow(() -> new BusinessRuleException("PACKAGING_ITEM_INVALID", "Packaging item not found"));
+        if (!"PACKAGING".equals(packaging.kind())) throw new BusinessRuleException("PACKAGING_ITEM_INVALID", "The printed packaging item must have kind PACKAGING");
+        jdbc.query("select pg_advisory_xact_lock(hashtext(?))", rs -> null, "packaging-item:" + packagingItemId);
+        Integer others = jdbc.queryForObject("select count(*) from packaging.spec where packaging_item_id = ? and item_id <> ?", Integer.class,
+                packagingItemId, itemId);
+        if (others != null && others > 0) {
+            throw new BusinessRuleException("PACKAGING_ITEM_TAKEN", "This packaging item already carries the art of another product");
+        }
+    }
+
     private String lockSpec(UUID specId) {
         try {
             return jdbc.queryForObject("select market from packaging.spec where id = ? for update", String.class, specId);

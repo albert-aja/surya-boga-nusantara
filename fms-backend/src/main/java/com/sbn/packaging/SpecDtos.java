@@ -14,6 +14,8 @@ record CreateSpecRequest(@NotNull UUID itemId, @NotBlank String market, UUID pac
 
 record VersionRequest(@NotNull LocalDate effectiveFrom, Boolean sample, @NotNull JsonNode content) { }
 
+record PackagingItemRequest(UUID packagingItemId) { }
+
 record NoteRequest(@Size(max = 500) String note) { }
 
 /** brand, flavorCode, sizeCode and sample come from the latest version; currentSample from the version in force. */

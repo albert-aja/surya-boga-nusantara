@@ -42,6 +42,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import com.sbn.platform.packaging.WorkOrderPackagingPort;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -78,12 +79,14 @@ class WorkOrderService {
     private final ScopeGuard scope;
     private final AuditService audit;
     private final Clock clock;
+    private final WorkOrderPackagingPort packaging;
     private final ApplicationEventPublisher events;
 
     WorkOrderService(JdbcTemplate jdbc, ItemQuery items, UomService uoms, BomQuery boms, RoutingQuery routings,
                      ReservationService reservations, ScopeCatalog catalog, FactoryDirectory factories,
                      WorkstationDirectory workstations, NumberingService numbering, ScopeGuard scope, AuditService audit,
-                     Clock clock, ApplicationEventPublisher events) {
+                     Clock clock, ApplicationEventPublisher events,
+                     WorkOrderPackagingPort packaging) {
         this.jdbc = jdbc;
         this.items = items;
         this.uoms = uoms;
@@ -98,6 +101,7 @@ class WorkOrderService {
         this.audit = audit;
         this.clock = clock;
         this.events = events;
+        this.packaging = packaging;
     }
 
     // ------------------------------------------------------------ queries
@@ -234,7 +238,7 @@ class WorkOrderService {
         return res;
     }
 
-    WorkOrderResponse release(UUID id, boolean reserve, UUID preferredWarehouseId) {
+    WorkOrderResponse release(UUID id, boolean reserve, UUID preferredWarehouseId, String market, UUID printedForFactoryId) {
         Row w = load(id, true);
         require(w, RELEASE);
         requireStatus(w, "DRAFT", "Only a draft work order can be released");
@@ -276,6 +280,8 @@ class WorkOrderService {
             operations.add(new Object[]{UUID.randomUUID(), id, o.seq(), o.operationId(), o.name(), o.workstationType(), o.workstationId(), wsCode, o.qcRequired(), minutes});
         }));
 
+        packaging.pinAtRelease(new WorkOrderPackagingPort.Release(id, w.factoryId(), item.id(), item.kind(), item.lotTracked(),
+                market, printedForFactoryId, currentStaff()));
         for (Object[] r : requirements) {
             jdbc.update("""
                     insert into wo.wo_material_requirement(id, wo_id, line_no, component_item_id, component_code, component_name, required_qty, uom, issue_method, is_optional)

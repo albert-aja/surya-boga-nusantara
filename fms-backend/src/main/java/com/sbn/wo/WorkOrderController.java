@@ -51,8 +51,10 @@ class WorkOrderController {
     @PostMapping("/{id}/release") @PreAuthorize("hasAuthority('WO_RELEASE')")
     WorkOrderResponse release(@PathVariable UUID id,
                               @RequestParam(defaultValue = "true") boolean reserve,
-                              @RequestParam(required = false) UUID warehouseId) {
-        return service.release(id, reserve, warehouseId);
+                              @RequestParam(required = false) UUID warehouseId,
+                              @RequestParam(required = false) String market,
+                              @RequestParam(required = false) UUID printedForFactoryId) {
+        return service.release(id, reserve, warehouseId, market, printedForFactoryId);
     }
 
     @GetMapping("/{id}/reservations") @PreAuthorize("hasAuthority('WO_VIEW')")
