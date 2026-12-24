@@ -40,11 +40,11 @@ class QaReleaseServiceUnitTest {
     private final LotLookup lots = id -> id.equals(LOT) ? Optional.of(new LotRef(LOT, ITEM, lotStatus, java.util.Set.of(FACTORY))) : Optional.empty();
     private boolean flagged = true, openInspection = false, failedInspection = false;
     private final ReleasePolicy policy = new ReleasePolicy() {
-        public boolean qaReleaseApplies(UUID itemId) { return flagged; }
+        public boolean qaReleaseApplies(UUID itemId, UUID lotId) { return flagged; }
         public boolean hasOpenInspection(UUID lotId) { return openInspection; }
         public boolean hasFailedInspection(UUID lotId) { return failedInspection; }
     };
-    private final QaReleaseService service = new QaReleaseService(lots, store, profiles, releaser, policy, CLOCK);
+    private final QaReleaseService service = new QaReleaseService(lots, store, profiles, releaser, policy, CLOCK, new NoPackMatch());
 
     private void activate(String rule) {
         ProcessProfile p = profiles.create(FACTORY, rule, null, LocalDate.of(2026, 1, 1),

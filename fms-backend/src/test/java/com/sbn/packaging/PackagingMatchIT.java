@@ -4,13 +4,21 @@ import static com.sbn.packaging.PackagingFixtures.LOKA_CONTENT;
 import static com.sbn.packaging.PackagingFixtures.LOKA_EXPORT_CONTENT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.sbn.platform.packaging.PackMatchPort;
+import com.sbn.platform.compliance.LotReleaseBlocker;
 import com.sbn.platform.web.BusinessRuleException;
+import com.sbn.support.TestUsers;
+import com.sbn.support.TestUsers.User;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.test.web.servlet.ResultActions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -22,6 +30,7 @@ import org.springframework.context.annotation.Import;
 class PackagingMatchIT extends PackingRunFixtures {
 
     @Autowired PackMatchPort port;
+    @Autowired List<LotReleaseBlocker> blockers;
 
     UUID spec;
     boolean filmReady, packingReady;
@@ -150,5 +159,209 @@ class PackagingMatchIT extends PackingRunFixtures {
         assertThat(second).isAfter(first);
         makeFg(wo, "FG-TIME");
         assertThat(port.lastLineChange(lot).orElseThrow()).isAfter(second);
+    }
+
+    // ------------------------------------------------------------ the check
+    private ResultActions check(User by, UUID factory, UUID lot, List<UUID> ids, List<String> nos) throws Exception {
+        return check(by, factory, lot, ids, nos, UUID.randomUUID());
+    }
+
+    private ResultActions check(User by, UUID factory, UUID lot, List<UUID> ids, List<String> nos, UUID key) throws Exception {
+        String body = "{\"factoryId\":\"" + factory + "\",\"packagingLotIds\":[" + quoted(ids) + "],\"packagingLotNos\":[" + quoted(nos)
+                + "],\"deviceTime\":\"2026-12-24T03:00:00Z\"}";
+        return send(post("/api/v1/packing/lots/" + lot + "/checks/packaging-match").header("Idempotency-Key", key.toString()), by, body);
+    }
+
+    private static String quoted(List<?> values) {
+        return values.stream().map(v -> "\"" + v + "\"").collect(Collectors.joining(","));
+    }
+
+    private ResultActions view(User by, UUID factory, UUID lot) throws Exception {
+        return send(get("/api/v1/packing/lots/" + lot + "/packaging-match?factoryId=" + factory), by, null);
+    }
+
+    /** A packing run with one good roll issued, and its finished lot. */
+    private UUID packedLot(String roll, String lotNo) throws Exception {
+        UUID film = filmRoll(roll);
+        UUID wo = packingRun();
+        move(wo, "issues", film, "0.3");
+        return makeFg(wo, lotNo);
+    }
+
+    private UUID otherPlantRoll(String lotNo) throws Exception {
+        activeProfile(fb, codeB);
+        if (!filmReady) approvedBom(film);
+        filmReady = true;
+        output(releasedConversion("?printedForFactoryId=" + fb), UUID.randomUUID(), lotNo).andExpect(status().isOk());
+        return lotId(film, lotNo);
+    }
+
+    @Test
+    void aMatchingRollIsVerifiedAndTraced() throws Exception {
+        lokaSpec();
+        UUID lot = packedLot("FILM-OK", "FG-OK");
+        check(admin, fa, lot, List.of(), List.of("FILM-OK")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.checkType").value("PACKAGING_MATCH")).andExpect(jsonPath("$.flagCodes").value("PACKAGING_MATCH_VERIFIED"))
+                .andExpect(jsonPath("$.blocking").value(false));
+        assertThat(jdbc.queryForObject("select count(*) from engine.calculation_trace where subject_id = ? and rule_code = 'PACKAGING_MATCH'",
+                Integer.class, lot)).isEqualTo(1);
+    }
+
+    @Test
+    void aWrongPlantRollBlocksWithItsReason() throws Exception {
+        lokaSpec();
+        UUID lot = makeFg(packingRun(), "FG-PLANT");
+        UUID wrong = otherPlantRoll("FILM-NGW");
+        check(admin, fa, lot, List.of(wrong), List.of()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.flagCodes").value("PACKAGING_MISMATCH_BLOCK,LOT_NOT_ISSUED_TO_WO,PLANT_MISMATCH"))
+                .andExpect(jsonPath("$.blocking").value(true));
+    }
+
+    @Test
+    void aWrongIssuedRollBlocksEvenWhenAGoodOneIsScanned() throws Exception {
+        lokaSpec();
+        UUID good = filmRoll("FILM-G"), wrong = otherPlantRoll("FILM-W");
+        UUID wo = packingRun();
+        move(wo, "issues", good, "0.3");
+        move(wo, "issues", wrong, "0.3");
+        UUID lot = makeFg(wo, "FG-MIX");
+        check(admin, fa, lot, List.of(good), List.of()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.flagCodes").value("PACKAGING_MISMATCH_BLOCK,PLANT_MISMATCH"));
+    }
+
+    @Test
+    void theViewShowsExpectedIssuedAndTheLastCheck() throws Exception {
+        lokaSpec();
+        UUID lot = packedLot("FILM-V", "FG-V");
+        view(admin, fa, lot).andExpect(status().isOk()).andExpect(jsonPath("$.required").value(true))
+                .andExpect(jsonPath("$.expected[0].plantCode").value(codeA)).andExpect(jsonPath("$.issued[0].lotNo").value("FILM-V"))
+                .andExpect(jsonPath("$.last").doesNotExist());
+        check(admin, fa, lot, List.of(), List.of("FILM-V")).andExpect(status().isCreated());
+        view(admin, fa, lot).andExpect(jsonPath("$.last.blocking").value(false)).andExpect(jsonPath("$.last.stale").value(false))
+                .andExpect(jsonPath("$.last.loaded[0].lotNo").value("FILM-V")).andExpect(jsonPath("$.last.loaded[0].art.versionNo").value(1));
+    }
+
+    @Test
+    void refusedForAnItemWithNoSpec() throws Exception {
+        UUID lot = makeFg(packingRun(), "FG-NOSPEC");
+        view(admin, fa, lot).andExpect(status().isOk()).andExpect(jsonPath("$.required").value(false));
+        check(admin, fa, lot, List.of(), List.of("X")).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PACKAGING_MATCH_NOT_REQUIRED"));
+    }
+
+    @Test
+    void notFoundForAnotherFactory() throws Exception {
+        lokaSpec();
+        UUID lot = packedLot("FILM-NF", "FG-NF");
+        User stranger = TestUsers.create(jdbc, "FACTORY_MANAGER", "FACTORY", fb);
+        check(stranger, fa, lot, List.of(), List.of("FILM-NF")).andExpect(status().isNotFound());
+        check(stranger, fb, lot, List.of(), List.of("FILM-NF")).andExpect(status().isNotFound());
+        view(stranger, fa, lot).andExpect(status().isNotFound());
+        view(stranger, fb, lot).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aRetriedCheckIsStoredOnce() throws Exception {
+        lokaSpec();
+        UUID lot = packedLot("FILM-R", "FG-R");
+        UUID key = UUID.randomUUID();
+        check(admin, fa, lot, List.of(), List.of("FILM-R"), key).andExpect(status().isCreated());
+        check(admin, fa, lot, List.of(), List.of("FILM-R"), key).andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject("select count(*) from pack.pack_check where lot_id = ?", Integer.class, lot)).isEqualTo(1);
+    }
+
+    // ------------------------------------------------------------ the gate
+    private ResultActions qaRelease(User by, UUID lot) throws Exception {
+        return send(post("/api/v1/packing/lots/" + lot + "/qa-release").header("Idempotency-Key", UUID.randomUUID().toString()), by,
+                "{\"factoryId\":\"" + fa + "\",\"note\":\"checked on the line\"}");
+    }
+
+    private void refusedRelease(User by, UUID lot, String code) throws Exception {
+        qaRelease(by, lot).andExpect(status().is4xxClientError()).andExpect(jsonPath("$.code").value(code));
+        assertThat(lotStatus(lot)).isEqualTo("QUARANTINE");
+    }
+
+    private String lotStatus(UUID lot) {
+        return jdbc.queryForObject("select status from inv.lot where id = ?", String.class, lot);
+    }
+
+    private String blockedBecause(UUID lot) {
+        return blockers.stream().map(b -> b.blockReason(lot)).flatMap(Optional::stream).collect(Collectors.joining("; "));
+    }
+
+    @Test
+    void outputOfASpecItemWaitsInQuarantineEvenWithoutAQaFlag() throws Exception {
+        lokaSpec();
+        jdbc.update("delete from compliance.item_release_rule where item_id = ?", fg);
+        UUID lot = packedLot("FILM-Q", "FG-Q");
+        assertThat(lotStatus(lot)).isEqualTo("QUARANTINE");
+        assertThat(blockedBecause(lot)).contains("PACKAGING_MATCH");
+        check(admin, fa, lot, List.of(), List.of("FILM-Q")).andExpect(status().isCreated());
+        assertThat(blockedBecause(lot)).doesNotContain("PACKAGING_MATCH");
+        qaRelease(checker, lot).andExpect(status().isOk());
+    }
+
+    @Test
+    void releaseIsRefusedWithoutAMatchAndAllowedAfterAPassByAnotherPerson() throws Exception {
+        lokaSpec();
+        UUID lot = packedLot("FILM-P", "FG-P");
+        refusedRelease(checker, lot, "PACK_CHECK_REQUIRED");
+        UUID wrong = otherPlantRoll("FILM-P-NGW");
+        check(admin, fa, lot, List.of(wrong), List.of()).andExpect(status().isCreated());
+        refusedRelease(checker, lot, "BLOCKING_PACK_CHECK");
+        check(admin, fa, lot, List.of(), List.of("FILM-P")).andExpect(status().isCreated());
+        refusedRelease(admin, lot, "FOUR_EYES_VIOLATION");
+        qaRelease(checker, lot).andExpect(status().isOk());
+        assertThat(lotStatus(lot)).isEqualTo("AVAILABLE");
+    }
+
+    @Test
+    void aPassGoesStaleAfterMoreOutputOrAnotherRoll() throws Exception {
+        lokaSpec();
+        UUID film = filmRoll("FILM-S1"), next = filmRoll("FILM-S2");
+        UUID wo = packingRun();
+        move(wo, "issues", film, "0.3");
+        UUID lot = makeFg(wo, "FG-S");
+        check(admin, fa, lot, List.of(), List.of("FILM-S1")).andExpect(status().isCreated());
+        makeFg(wo, "FG-S");
+        refusedRelease(checker, lot, "PACK_CHECK_STALE");
+        assertThat(blockedBecause(lot)).contains("out of date");
+        check(admin, fa, lot, List.of(), List.of("FILM-S1")).andExpect(status().isCreated());
+        move(wo, "issues", next, "0.3");
+        refusedRelease(checker, lot, "PACK_CHECK_STALE");
+    }
+
+    @Test
+    void stillGatedAfterTheSpecIsRetired() throws Exception {
+        lokaSpec();
+        approvedBomOf(fg, film);
+        packingReady = true;
+        UUID wo = packingRun();
+        send(post(SPECS + "/" + spec + "/versions/1/retire"), checker, "{\"note\":\"old\"}").andExpect(status().isOk());
+        jdbc.update("delete from compliance.item_release_rule where item_id = ?", fg);
+        UUID lot = makeFg(wo, "FG-LATE");
+        assertThat(lotStatus(lot)).isEqualTo("QUARANTINE");
+        refusedRelease(checker, lot, "PACK_CHECK_REQUIRED");
+    }
+
+    @Test
+    void anItemWithNoSpecOutputsAvailableAsBefore() throws Exception {
+        jdbc.update("delete from compliance.item_release_rule where item_id = ?", fg);
+        UUID lot = makeFg(packingRun(), "FG-FREE");
+        assertThat(lotStatus(lot)).isEqualTo("AVAILABLE");
+        assertThat(blockedBecause(lot)).isEmpty();
+    }
+
+    @Test
+    void moreOutputIntoAReleasedLotHoldsItAgainUntilANewCheck() throws Exception {
+        lokaSpec();
+        UUID film = filmRoll("FILM-L");
+        UUID wo = packingRun();
+        move(wo, "issues", film, "0.3");
+        UUID lot = makeFg(wo, "FG-L");
+        check(admin, fa, lot, List.of(), List.of("FILM-L")).andExpect(status().isCreated());
+        qaRelease(checker, lot).andExpect(status().isOk());
+        makeFg(wo, "FG-L");
+        refusedRelease(checker, lot, "PACK_CHECK_STALE");
     }
 }

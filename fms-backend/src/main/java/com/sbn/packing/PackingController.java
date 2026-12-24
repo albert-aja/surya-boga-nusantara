@@ -27,13 +27,15 @@ import org.springframework.web.bind.annotation.RestController;
 class PackingController {
 
     private final PackCheckService checks;
+    private final PackagingMatchService packagingMatch;
     private final ScopeGuard scope;
     private final IdempotencyService idempotency;
     private final QaReleaseService qaRelease;
     private final com.sbn.platform.audit.AuditService audit;
 
     PackingController(PackCheckService checks, ScopeGuard scope, IdempotencyService idempotency, QaReleaseService qaRelease,
-                      com.sbn.platform.audit.AuditService audit) {
+                      com.sbn.platform.audit.AuditService audit, PackagingMatchService packagingMatch) {
+        this.packagingMatch = packagingMatch;
         this.checks = checks;
         this.scope = scope;
         this.idempotency = idempotency;
@@ -59,6 +61,23 @@ class PackingController {
         return idempotency.execute("packing.check.map", key, Map.of("lotId", lotId, "req", req), 201, "pack_check",
                 PackCheckResponse::id, PackCheckResponse.class, () -> PackCheckResponse.of(
                         checks.runMap(req.factoryId(), lotId, req.o2Pct(), req.co2Pct(), req.sealTestPassed(), req.deviceTime(), currentStaff())));
+    }
+
+    @PostMapping("/checks/packaging-match")
+    @PreAuthorize("hasAuthority('PACK_CHECK')")
+    ResponseEntity<PackCheckResponse> packagingMatch(@PathVariable UUID lotId, @RequestHeader("Idempotency-Key") UUID key,
+                                                     @Valid @RequestBody PackagingMatchRequest req) {
+        requireScope("PACK_CHECK", req.factoryId());
+        return idempotency.execute("packing.check.packaging-match", key, Map.of("lotId", lotId, "req", req), 201, "pack_check",
+                PackCheckResponse::id, PackCheckResponse.class,
+                () -> PackCheckResponse.of(packagingMatch.run(lotId, req, currentStaff())));
+    }
+
+    @GetMapping("/packaging-match")
+    @PreAuthorize("hasAnyAuthority('QC_VIEW', 'PACK_CHECK')")
+    PackagingMatchView packagingMatchView(@PathVariable UUID lotId, @RequestParam UUID factoryId) {
+        if (!scope.can("QC_VIEW", factoryId) && !scope.can("PACK_CHECK", factoryId)) throw new NotFoundException("Lot not found");
+        return packagingMatch.view(factoryId, lotId);
     }
 
     @PostMapping("/qa-release")

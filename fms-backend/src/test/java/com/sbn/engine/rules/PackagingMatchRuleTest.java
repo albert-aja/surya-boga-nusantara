@@ -19,7 +19,7 @@ class PackagingMatchRuleTest {
     private static final PackArt PINNED = art("s1", "v1", "Loka", "BALADO", "item-30g", "DOMESTIC_ID", "TNG");
 
     private static PackArt art(String spec, String version, String brand, String flavor, String item, String market, String plant) {
-        return new PackArt(spec, version, brand, flavor, item, market, plant);
+        return new PackArt(spec, version, 1, brand, flavor, item, "CODE-" + item, market, plant);
     }
 
     private static LoadedArt roll(PackArt art) {

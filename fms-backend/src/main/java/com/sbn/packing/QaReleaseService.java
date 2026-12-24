@@ -1,5 +1,6 @@
 package com.sbn.packing;
 
+import com.sbn.platform.packaging.PackMatchPort;
 import com.sbn.engine.profile.ProcessProfileService;
 import com.sbn.platform.web.BusinessRuleException;
 import com.sbn.platform.web.ConflictException;
@@ -24,8 +25,11 @@ class QaReleaseService {
     private final LotReleaser releaser;
     private final ReleasePolicy policy;
     private final Clock clock;
+    private final PackMatchPort packaging;
 
-    QaReleaseService(LotLookup lots, PackCheckStore store, ProcessProfileService profiles, LotReleaser releaser, ReleasePolicy policy, Clock clock) {
+    QaReleaseService(LotLookup lots, PackCheckStore store, ProcessProfileService profiles, LotReleaser releaser, ReleasePolicy policy, Clock clock,
+                     PackMatchPort packaging) {
+        this.packaging = packaging;
         this.lots = lots;
         this.store = store;
         this.profiles = profiles;
@@ -45,7 +49,7 @@ class QaReleaseService {
         if (why.length() < MIN_NOTE_LENGTH) {
             throw new BusinessRuleException("RELEASE_NOTE_REQUIRED", "A release note of at least " + MIN_NOTE_LENGTH + " characters is required");
         }
-        if (!policy.qaReleaseApplies(lot.itemId())) {
+        if (!policy.qaReleaseApplies(lot.itemId(), lotId)) {
             throw new BusinessRuleException("ITEM_NOT_QA_FLAGGED", "This item is not flagged for QA release; use the normal QC route");
         }
         if (policy.hasOpenInspection(lotId)) {
@@ -57,8 +61,24 @@ class QaReleaseService {
         LocalDate today = LocalDate.ofInstant(Instant.now(clock), ZoneOffset.UTC);
         requireCheck(factoryId, lot, today, PackCheckService.NET_WEIGHT, "NET_WEIGHT", by);
         requireCheck(factoryId, lot, today, PackCheckService.MAP, "MAP_GAS", by);
+        requireMatch(lotId, by);
         releaser.release(lotId, factoryId, "QA release: " + why);
         return new LotRef(lot.lotId(), lot.itemId(), "AVAILABLE", lot.factoryIds());
+    }
+
+    private void requireMatch(UUID lotId, UUID by) {
+        if (!packaging.required(lotId)) return;
+        PackCheck latest = store.latest(lotId, PackCheckService.PACKAGING_MATCH)
+                .orElseThrow(() -> new BusinessRuleException("PACK_CHECK_REQUIRED", "A PACKAGING_MATCH check is required before release"));
+        if (latest.blocking()) {
+            throw new BusinessRuleException("BLOCKING_PACK_CHECK", "The latest PACKAGING_MATCH check is blocking (" + latest.flagCodes() + ")");
+        }
+        if (packaging.lastLineChange(lotId).map(at -> at.isAfter(latest.createdAt())).orElse(false)) {
+            throw new BusinessRuleException("PACK_CHECK_STALE", "The PACKAGING_MATCH check is out of date; check the line again");
+        }
+        if (store.recordedBy(latest.id()).filter(by::equals).isPresent()) {
+            throw new BusinessRuleException("FOUR_EYES_VIOLATION", "The PACKAGING_MATCH check was recorded by you; another person must release the lot");
+        }
     }
 
     private void requireCheck(UUID factoryId, LotRef lot, LocalDate today, String checkType, String ruleCode, UUID by) {

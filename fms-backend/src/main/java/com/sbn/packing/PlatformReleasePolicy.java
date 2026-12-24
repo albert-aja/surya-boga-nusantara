@@ -19,9 +19,8 @@ class PlatformReleasePolicy implements ReleasePolicy {
     }
 
     @Override
-    public boolean qaReleaseApplies(UUID itemId) {
-        OutputReleaseGate gate = outputGate.getIfAvailable();
-        return gate != null && "QUARANTINE".equals(gate.initialLotStatus(itemId));
+    public boolean qaReleaseApplies(UUID itemId, UUID lotId) {
+        return outputGate.stream().anyMatch(g -> g.appliesToLot(itemId, lotId));
     }
 
     @Override

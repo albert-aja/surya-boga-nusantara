@@ -35,6 +35,7 @@ public final class RuleParamCatalog {
         rule("MOISTURE_CURVE", pos("targetLossPct"), nn("overDryMarginPct"), pos("maxRatePctPerHour"));
         rule("NET_WEIGHT", pos("labelWeightG"), pos("mavG"), nn("giveawayWarnG"), nn("maxT1SharePct"));
         rule("MAP_GAS", nn("o2MaxPct"), opt("co2MinPct"), opt("co2MaxPct"));
+        rule("PACKAGING_MATCH");
         rule("PU_STERILITY", num("refTempC"), pos("zC"), pos("targetPu"), opt("maxPu"));
         rule("RAPID_COOLING", num("hotC"), num("midC"), num("coldC"), pos("stage1MaxMinutes"), pos("stage2MaxMinutes"));
         rule("FREEZING_TIME", num("freezingPointC"), num("targetCoreC"), pos("densityKgM3"), pos("latentHeatJPerKg"),
