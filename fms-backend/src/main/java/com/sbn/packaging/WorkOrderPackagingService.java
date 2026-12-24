@@ -85,6 +85,17 @@ class WorkOrderPackagingService implements WorkOrderPackagingPort {
 
     @Override
     public void recordOutputArt(UUID woId, UUID lotId) {
-        // Filled in with lot art.
+        record Pinned(UUID versionId, String plantCode) { }
+        Pinned pin = jdbc.query("select spec_version_id, plant_code from packaging.wo_spec_pin where wo_id = ? and kind = 'CONVERSION'",
+                (rs, n) -> new Pinned(rs.getObject("spec_version_id", UUID.class), rs.getString("plant_code")), woId).stream().findFirst().orElse(null);
+        if (pin == null) return;
+        jdbc.update("""
+                insert into packaging.lot_spec(lot_id, spec_version_id, plant_code, source, wo_id, recorded_by) values (?, ?, ?, 'CONVERSION', ?, ?)
+                on conflict (lot_id) do nothing""", lotId, pin.versionId(), pin.plantCode(), woId, PackagingSupport.currentStaff());
+        Integer same = jdbc.queryForObject("select count(*) from packaging.lot_spec where lot_id = ? and spec_version_id = ? and plant_code = ?",
+                Integer.class, lotId, pin.versionId(), pin.plantCode());
+        if (same == null || same == 0) {
+            throw new BusinessRuleException("LOT_ART_CONFLICT", "This lot number already carries other art: use a new lot number");
+        }
     }
 }

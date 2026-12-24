@@ -90,12 +90,14 @@ class WorkOrderExecutionService {
     private final JsonMapper json;
     private final Clock clock;
     private final org.springframework.beans.factory.ObjectProvider<OutputReleaseGate> outputGate;
+    private final com.sbn.platform.packaging.WorkOrderPackagingPort packaging;
 
     WorkOrderExecutionService(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc, InventoryPostingService posting,
                               ReservationService reservations, LotQuery lots, InventoryTraceQuery traceQuery,
                               ItemQuery items, UomService uoms, WorkOrderService orders, FactoryDirectory factories,
                               NumberingService numbering, ScopeGuard scope, AuditService audit, JsonMapper json, Clock clock,
-                              org.springframework.beans.factory.ObjectProvider<OutputReleaseGate> outputGate) {
+                              org.springframework.beans.factory.ObjectProvider<OutputReleaseGate> outputGate,
+                              com.sbn.platform.packaging.WorkOrderPackagingPort packaging) {
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
         this.posting = posting;
@@ -112,6 +114,7 @@ class WorkOrderExecutionService {
         this.json = json;
         this.clock = clock;
         this.outputGate = outputGate;
+        this.packaging = packaging;
     }
 
     /** Items flagged for QA/BPOM release start their output lots in quarantine; everything else is unchanged. */
@@ -366,6 +369,7 @@ class WorkOrderExecutionService {
             } catch (BusinessRuleException e) {
                 throw new BusinessRuleException(e.code(), "Output: " + e.getMessage(), e.details());
             }
+            packaging.recordOutputArt(o.id(), p.lotId());
             String docNo = docNo(o, "WOOUT");
             jdbc.update("""
                     insert into wo.wo_movement(wo_id, kind, batch_id, line_idx, doc_no, item_id, item_code, lot_id, lot_no, qty, uom, qty_base, warehouse_id, bin_id, ledger_id, serials, recorded_by)
