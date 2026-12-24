@@ -25,7 +25,7 @@ export default function RoutingEditorDialog({ open, onClose, version, routingId,
   const items = useItems({ status: "ACTIVE" });
   const create = useCreateRouting();
   const update = useUpdateRoutingVersion(routingId ?? "", version?.versionNo ?? 0);
-  const manufactured = (items.data ?? []).filter((i) => i.kind === "FINISHED_GOOD" || i.kind === "SEMI_FINISHED");
+  const manufactured = (items.data ?? []).filter((i) => i.kind === "FINISHED_GOOD" || i.kind === "SEMI_FINISHED" || i.kind === "PACKAGING");
 
   const [itemId, setItemId] = useState("");
   const [changeNote, setChangeNote] = useState(version?.changeNote ?? "");

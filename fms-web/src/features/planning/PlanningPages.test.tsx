@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -27,7 +27,7 @@ vi.mock("../org/api", () => ({
 }));
 vi.mock("../items/api", () => ({
   itemsApi: {
-    list: vi.fn().mockResolvedValue([{ id: "i1", code: "FG-1", name: "Motor", kind: "FINISHED_GOOD", baseUom: "PCS" }]),
+    list: vi.fn().mockResolvedValue([{ id: "i1", code: "FG-1", name: "Motor", kind: "FINISHED_GOOD", baseUom: "PCS" }, { id: "i2", code: "FILM-1", name: "Film", kind: "PACKAGING", baseUom: "PCS" }]),
   },
 }));
 vi.mock("../shifts/api", () => ({
@@ -189,6 +189,14 @@ describe("Phase 5b Planning Pages", () => {
     setUser(["PLAN_VIEW", "PLAN_MANAGE"]);
     wrap(<ProductionPlanListPage />);
     expect(await screen.findByRole("button", { name: "New production plan" })).toBeTruthy();
+  });
+
+  it("offers printed packaging as a plan line item", async () => {
+    setUser(["PLAN_VIEW", "PLAN_MANAGE"]);
+    wrap(<ProductionPlanListPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "New production plan" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("combobox", { name: "Item" }));
+    expect(await screen.findByRole("option", { name: /FILM-1/ })).toBeInTheDocument();
   });
 
   it("renders plan detail readiness shortage and triggers work order generation", async () => {

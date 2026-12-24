@@ -36,7 +36,7 @@ export default function WorkOrderFormDialog({ open, onClose, workOrder, onCreate
   const [invalid, setInvalid] = useState(false);
 
   const warehouses = useQuery({ queryKey: ["factory-warehouses", factoryId], queryFn: () => orgApi.warehousesOfFactory(factoryId), enabled: factoryId !== "" });
-  const manufactured = (items.data ?? []).filter((i) => i.kind === "FINISHED_GOOD" || i.kind === "SEMI_FINISHED");
+  const manufactured = (items.data ?? []).filter((i) => i.kind === "FINISHED_GOOD" || i.kind === "SEMI_FINISHED" || i.kind === "PACKAGING");
   const dateProblem = start !== "" && end !== "" && end < start;
   const valid = factoryId !== "" && itemId !== "" && Number(qty) > 0 && uom !== "" && !dateProblem && Number(priority) >= 1 && Number(priority) <= 9;
 

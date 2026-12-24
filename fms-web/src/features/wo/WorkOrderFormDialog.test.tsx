@@ -10,7 +10,7 @@ vi.mock("../org/api", () => ({
 }));
 vi.mock("../items/api", () => ({
   itemsApi: {
-    list: vi.fn().mockResolvedValue([item("fg", "TABLE", "FINISHED_GOOD"), item("rm", "SCREW", "RAW_MATERIAL")]),
+    list: vi.fn().mockResolvedValue([item("fg", "TABLE", "FINISHED_GOOD"), item("rm", "SCREW", "RAW_MATERIAL"), item("pk", "FILM", "PACKAGING")]),
     uoms: vi.fn().mockResolvedValue([{ code: "PCS", name: "Piece", dimension: "COUNT" }]),
   },
 }));
@@ -28,7 +28,7 @@ describe("WorkOrderFormDialog (create)", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("offers only finished and semi-finished products, then creates the order", async () => {
+  it("offers manufactured products only, then creates the order", async () => {
     const onCreated = vi.fn();
     renderWithProviders(<WorkOrderFormDialog open onClose={vi.fn()} onCreated={onCreated} />);
     await userEvent.click(await screen.findByLabelText("Factory"));
@@ -48,5 +48,11 @@ describe("WorkOrderFormDialog (create)", () => {
     await userEvent.type(await screen.findByLabelText("Planned start"), "2026-12-20");
     await userEvent.type(screen.getByLabelText("Planned end"), "2026-12-10");
     expect(await screen.findByText(/end cannot be before start/i)).toBeInTheDocument();
+  });
+
+  it("offers printed packaging as a product", async () => {
+    renderWithProviders(<WorkOrderFormDialog open onClose={vi.fn()} />);
+    await userEvent.click(await screen.findByLabelText("Product"));
+    expect(await screen.findByRole("option", { name: /FILM/ })).toBeInTheDocument();
   });
 });

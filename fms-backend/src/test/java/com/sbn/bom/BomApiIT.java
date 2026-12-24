@@ -123,7 +123,7 @@ class BomApiIT extends PostgresIT {
     }
 
     @Test void invalidContentIs422() throws Exception {
-        createRaw(author, createBody(rm1, line(rm2, "1"))).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.message", containsString("finished or semi-finished")));
+        createRaw(author, createBody(rm1, line(rm2, "1"))).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.message", containsString("semi-finished goods and packaging")));
         createRaw(author, createBody(fg, line(fg, "1"))).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.message", containsString("own component")));
         createRaw(author, createBody(fg, line(rm1, "1"), line(rm1, "2"))).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.message", containsString("twice")));
         createRaw(author, createBody(fg, line(inactive, "1"))).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.message", containsString("inactive")));

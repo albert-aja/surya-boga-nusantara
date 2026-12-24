@@ -136,7 +136,7 @@ class RoutingApiIT extends PostgresIT {
     @Test void invalidContentIsRejected() throws Exception {
         create(author, semi, op(10, "CUTTING", "1"));
         createRaw(author, semi, op(10, "CUTTING", "1")).andExpect(status().isConflict());
-        createRaw(author, rawItem, op(10, "CUTTING", "1")).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.message", containsString("finished or semi-finished")));
+        createRaw(author, rawItem, op(10, "CUTTING", "1")).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.message", containsString("semi-finished goods and packaging")));
         createRaw(author, fg, op(10, "CUTTING", "1"), op(10, "PACKING", "1")).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.message", containsString("used twice")));
         createRaw(author, fg, op(10, "CUTTING", "-1")).andExpect(status().isUnprocessableEntity());
         createRaw(author, fg, op(10, " ", "1")).andExpect(status().isBadRequest());

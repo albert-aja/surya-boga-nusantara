@@ -60,7 +60,7 @@ import org.springframework.transaction.annotation.Transactional;
 class WorkOrderService {
 
     private static final String VIEW = "WO_VIEW", MANAGE = "WO_MANAGE", RELEASE = "WO_RELEASE", RESERVE = "WO_RESERVE";
-    private static final Set<String> MANUFACTURED_KINDS = Set.of("FINISHED_GOOD", "SEMI_FINISHED");
+    private static final Set<String> MANUFACTURED_KINDS = Set.of("FINISHED_GOOD", "SEMI_FINISHED", "PACKAGING");
     private static final int CALC_SCALE = 10;
 
     record WorkOrderPage(List<WorkOrderSummary> items, long totalCount) { }
@@ -458,7 +458,7 @@ class WorkOrderService {
         ItemInfo item = items.find(itemId).orElseThrow(() -> new BusinessRuleException("Item not found"));
         if (!item.active()) throw new BusinessRuleException("Item " + item.code() + " is inactive");
         if (!MANUFACTURED_KINDS.contains(item.kind())) {
-            throw new BusinessRuleException("Item " + item.code() + " is " + item.kind() + "; only finished or semi-finished goods can be produced");
+            throw new BusinessRuleException("Item " + item.code() + " is " + item.kind() + "; only finished goods, semi-finished goods and packaging can be produced");
         }
         if (!items.isActiveInFactory(item.id(), factoryId)) throw new BusinessRuleException("Item " + item.code() + " is not active in this factory");
         BigDecimal base;

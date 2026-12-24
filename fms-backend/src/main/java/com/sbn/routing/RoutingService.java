@@ -41,7 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 class RoutingService {
 
     private static final String VIEW = "ROUTING_VIEW", MANAGE = "ROUTING_MANAGE", APPROVE = "ROUTING_APPROVE", ASSIGN = "ROUTING_ASSIGN";
-    private static final Set<String> MANUFACTURED_KINDS = Set.of("FINISHED_GOOD", "SEMI_FINISHED");
+    private static final Set<String> MANUFACTURED_KINDS = Set.of("FINISHED_GOOD", "SEMI_FINISHED", "PACKAGING");
 
     private final JdbcTemplate jdbc;
     private final ItemQuery items;
@@ -111,7 +111,7 @@ class RoutingService {
         ItemInfo item = items.find(req.itemId()).orElseThrow(() -> new NotFoundException("Item not found"));
         if (!item.active()) throw new BusinessRuleException("Item " + item.code() + " is inactive");
         if (!MANUFACTURED_KINDS.contains(item.kind())) {
-            throw new BusinessRuleException("Item " + item.code() + " is " + item.kind() + "; only finished or semi-finished goods have a routing");
+            throw new BusinessRuleException("Item " + item.code() + " is " + item.kind() + "; only finished goods, semi-finished goods and packaging have a routing");
         }
         Integer existing = jdbc.queryForObject("select count(*) from rtg.routing where item_id = ?", Integer.class, item.id());
         if (existing != null && existing > 0) throw new ConflictException("Item " + item.code() + " already has a routing; add a new version to it");

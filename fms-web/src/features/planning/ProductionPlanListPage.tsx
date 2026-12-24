@@ -53,7 +53,7 @@ export default function ProductionPlanListPage() {
     queryFn: () => itemsApi.list({ status: "ACTIVE" }),
     enabled: createOpen,
   });
-  const mfgItems = (items.data ?? []).filter((i) => i.kind === "FINISHED_GOOD" || i.kind === "SEMI_FINISHED");
+  const mfgItems = (items.data ?? []).filter((i) => i.kind === "FINISHED_GOOD" || i.kind === "SEMI_FINISHED" || i.kind === "PACKAGING");
 
   const list = useProductionPlans({
     factoryId: factoryId || undefined,

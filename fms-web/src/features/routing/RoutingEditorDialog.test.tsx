@@ -6,7 +6,7 @@ const create = vi.fn();
 vi.mock("./api", () => ({ routingApi: { create: (i: string, c: unknown) => create(i, c), update: vi.fn() } }));
 const item = vi.hoisted(() => (id: string, code: string, kind: string) => ({ id, code, name: code + " name", kind, baseUom: "PCS", status: "ACTIVE" }));
 vi.mock("../items/api", () => ({
-  itemsApi: { list: vi.fn().mockResolvedValue([item("fg", "TABLE", "FINISHED_GOOD"), item("rm", "SCREW", "RAW_MATERIAL")]), uoms: vi.fn().mockResolvedValue([]) },
+  itemsApi: { list: vi.fn().mockResolvedValue([item("fg", "TABLE", "FINISHED_GOOD"), item("rm", "SCREW", "RAW_MATERIAL"), item("pk", "FILM", "PACKAGING")]), uoms: vi.fn().mockResolvedValue([]) },
 }));
 
 import { renderWithProviders } from "../../test/renderWithProviders";
@@ -53,5 +53,12 @@ describe("RoutingEditorDialog (create)", () => {
     await userEvent.click(screen.getByRole("button", { name: /create routing/i }));
     expect((await screen.findAllByText(/seq \(unique\)/i)).length).toBeGreaterThan(0);
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it("offers printed packaging as the product", async () => {
+    renderWithProviders(<RoutingEditorDialog open onClose={vi.fn()} />);
+    await userEvent.click(await screen.findByLabelText("Product"));
+    expect(await screen.findByRole("option", { name: /FILM/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /SCREW/ })).not.toBeInTheDocument();
   });
 });

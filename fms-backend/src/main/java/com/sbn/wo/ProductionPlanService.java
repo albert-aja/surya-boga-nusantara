@@ -62,7 +62,7 @@ class ProductionPlanService {
     private static final String VIEW = "PLAN_VIEW";
     private static final String MANAGE = "PLAN_MANAGE";
     private static final String WO_MANAGE = "WO_MANAGE";
-    private static final Set<String> MANUFACTURED_KINDS = Set.of("FINISHED_GOOD", "SEMI_FINISHED");
+    private static final Set<String> MANUFACTURED_KINDS = Set.of("FINISHED_GOOD", "SEMI_FINISHED", "PACKAGING");
     private static final int CALC_SCALE = 10;
 
     record PlanPage(List<ProductionPlanSummary> items, long totalCount) { }
@@ -528,7 +528,7 @@ class ProductionPlanService {
                 throw new BusinessRuleException(prefix + "item " + item.code() + " is inactive");
             }
             if (!MANUFACTURED_KINDS.contains(item.kind())) {
-                throw new BusinessRuleException(prefix + "item " + item.code() + " is " + item.kind() + "; only finished or semi-finished goods can be planned");
+                throw new BusinessRuleException(prefix + "item " + item.code() + " is " + item.kind() + "; only finished goods, semi-finished goods and packaging can be planned");
             }
             if (!items.isActiveInFactory(item.id(), factoryId)) {
                 throw new BusinessRuleException(prefix + "item " + item.code() + " is not active in this factory");
