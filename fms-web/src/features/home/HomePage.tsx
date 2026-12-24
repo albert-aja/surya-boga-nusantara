@@ -1,48 +1,31 @@
-import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, Grid, List, ListItem, ListItemText, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import { useAuthStore } from "../../store/authStore";
-import { homeApi } from "./api";
+import AttentionSection from "./AttentionSection";
+import { ColdRoomChart, DowntimeChart, OeeChart, OutputChart } from "./Charts";
+
+const words = (code: string) => code.charAt(0) + code.slice(1).toLowerCase().replaceAll("_", " ");
 
 export default function HomePage() {
   const profile = useAuthStore((s) => s.profile);
-  const canSeeOrg = useAuthStore((s) => s.hasPermission("ORG_VIEW"));
-  const factories = useQuery({ queryKey: ["home", "factories"], queryFn: homeApi.factories, enabled: canSeeOrg });
-  const warehouses = useQuery({ queryKey: ["home", "warehouses"], queryFn: homeApi.warehouses, enabled: canSeeOrg });
+  const can = useAuthStore((s) => s.hasPermission);
   const grants = profile?.grants ?? [];
+  const reports = can("REPORT_VIEW") && can("WO_VIEW");
 
   return (
     <>
-      <Typography variant="h5" gutterBottom>Welcome{profile ? `, ${profile.fullName}` : ""}</Typography>
-      <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <Card><CardContent>
-            <Typography color="text.secondary">Factories you can see</Typography>
-            <Typography variant="h4" data-testid="factory-count">{factories.data?.length ?? "–"}</Typography>
-          </CardContent></Card>
-        </Grid>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <Card><CardContent>
-            <Typography color="text.secondary">Warehouses you can see</Typography>
-            <Typography variant="h4" data-testid="warehouse-count">{warehouses.data?.length ?? "–"}</Typography>
-          </CardContent></Card>
-        </Grid>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <Card><CardContent>
-            <Typography color="text.secondary">Your access</Typography>
-            {grants.length === 0 ? (
-              <Typography>You have no active access. Ask an administrator for a role.</Typography>
-            ) : (
-              <List dense>
-                {grants.map((g, i) => (
-                  <ListItem key={i} disableGutters>
-                    <ListItemText primary={g.roleCode} secondary={g.scopeType === "ORG" ? "Whole organization" : `${g.scopeType}: ${g.scopeName ?? g.scopeId}`} />
-                  </ListItem>
-                ))}
-              </List>
-            )}
-          </CardContent></Card>
-        </Grid>
-      </Grid>
+      <Typography variant="h5">Welcome{profile ? `, ${profile.fullName}` : ""}</Typography>
+      <Typography color="text.secondary" sx={{ mb: 2 }}>
+        {grants.length === 0
+          ? "You have no active access. Ask an administrator for a role."
+          : grants.map((g) => `${words(g.roleCode)} · ${g.scopeType === "ORG" ? "Whole organization" : g.scopeName ?? g.scopeId}`).join(", ")}
+      </Typography>
+      <AttentionSection />
+      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" } }}>
+        {reports && <OutputChart />}
+        {reports && <OeeChart />}
+        {can("DOWNTIME_VIEW") && <DowntimeChart />}
+        {can("COLD_VIEW") && can("ORG_VIEW") && <ColdRoomChart />}
+      </Box>
     </>
   );
 }
