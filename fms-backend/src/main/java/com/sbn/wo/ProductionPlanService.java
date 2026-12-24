@@ -700,7 +700,7 @@ class ProductionPlanService {
         }
         Map<UUID, ItemAvailability> fgAvail = itemIds.isEmpty()
                 ? Map.of()
-                : availability.factoryAvailability(p.factoryId(), itemIds, Set.of(InventoryClass.FG));
+                : availability.factoryAvailability(p.factoryId(), itemIds, Set.of(InventoryClass.FG, InventoryClass.RAW));
         Map<UUID, List<PlanLineWorkOrderRef>> wosByLine = loadWorkOrdersByLine(lines);
 
         List<PlanLineResponse> lineResponses = new ArrayList<>(lines.size());

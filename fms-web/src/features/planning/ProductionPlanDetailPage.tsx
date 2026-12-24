@@ -144,7 +144,7 @@ export default function ProductionPlanDetailPage() {
               <TableCell>#</TableCell>
               <TableCell>Item</TableCell>
               <TableCell align="right">Planned</TableCell>
-              <TableCell align="right">FG available</TableCell>
+              <TableCell align="right">Available</TableCell>
               <TableCell align="right">Remaining (base)</TableCell>
               <TableCell>Due date</TableCell>
               <TableCell>Priority</TableCell>

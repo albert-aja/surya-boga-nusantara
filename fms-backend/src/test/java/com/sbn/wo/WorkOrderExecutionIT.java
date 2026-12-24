@@ -339,4 +339,24 @@ class WorkOrderExecutionIT extends PostgresIT {
         assertThatThrownBy(() -> jdbc.update("update wo.wo_movement set qty = 1 where wo_id = ?", wo)).hasMessageContaining("append-only");
         assertThatThrownBy(() -> jdbc.update("delete from wo.wo_movement where wo_id = ?", wo)).hasMessageContaining("append-only");
     }
+
+    @Test
+    void aSemiFinishedLotMadeInHouseCanBeReservedAndIssuedToTheNextOrder() throws Exception {
+        UUID semi = item("SEMI_FINISHED", true);
+        UUID make = releasedWo(semi, "10", true);
+        exec(make, "outputs", "{\"qty\":10,\"binId\":\"" + binA + "\",\"lotNo\":\"SEMI-1\"}").andExpect(status().isOk());
+        UUID lot = jdbc.queryForObject("select id from inv.lot where item_id = ? and lot_no = 'SEMI-1'", UUID.class, semi);
+
+        UUID parent = item("FINISHED_GOOD", false);
+        approvedBom(parent, new Object[]{semi, "1"});
+        String json = mvc.perform(post("/api/v1/work-orders").header("Authorization", mgrA.bearer()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"factoryId\":\"" + fa + "\",\"itemId\":\"" + parent + "\",\"plannedQty\":4,\"uom\":\"PCS\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID wo = UUID.fromString(json.replaceAll(".*?\"id\":\"([0-9a-f-]{36})\".*", "$1"));
+        mvc.perform(post("/api/v1/work-orders/" + wo + "/release").header("Authorization", mgrA.bearer())).andExpect(status().isOk());
+
+        assertThat(jdbc.queryForObject("select reserved_qty from wo.wo_material_requirement where wo_id = ?", BigDecimal.class, wo)).isEqualByComparingTo("4");
+        exec(wo, "issues", whBody(whA, ln(1, "4", binA, lot, null))).andExpect(status().isOk());
+        assertThat(onHand(semi, "RAW")).isEqualByComparingTo("6");
+    }
 }

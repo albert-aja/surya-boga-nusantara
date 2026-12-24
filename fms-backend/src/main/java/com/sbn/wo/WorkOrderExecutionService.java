@@ -363,8 +363,8 @@ class WorkOrderExecutionService {
             LotSpec lot = req.lotNo() == null || req.lotNo().isBlank() ? null : new LotSpec(req.lotNo().trim(), null, req.manufacturedAt(), req.expiresAt(), initialOutputStatus(item.id()));
             List<String> serials = resolveOutputSerials(item, base, req.serials());
             boolean lotExisted = lot != null && lots.findByItemAndNo(item.id(), lot.lotNo()).isPresent();
-            // Printed packaging is a material for the next run, and issue and reservation take materials only.
-            InventoryClass stockClass = "PACKAGING".equals(item.kind()) ? InventoryClass.RAW : InventoryClass.FG;
+            // Semi-finished goods and printed packaging are materials for the next order, and issue and reservation take materials only.
+            InventoryClass stockClass = "FINISHED_GOOD".equals(item.kind()) ? InventoryClass.FG : InventoryClass.RAW;
             PostingResult p;
             try {
                 p = posting.post(new PostingCommand(o.factoryId(), warehouseId, req.binId(), item.id(), stockClass, MovementKind.OUTPUT, req.qty(), uom, lot, serials,

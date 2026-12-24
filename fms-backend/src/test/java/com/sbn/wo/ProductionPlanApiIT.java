@@ -247,4 +247,19 @@ class ProductionPlanApiIT extends PostgresIT {
 
         assertThat(line1Id).isNotNull();
     }
+
+    @Test
+    void aPlanLineShowsSemiFinishedStockAsAvailable() throws Exception {
+        UUID semi = insertItem("SEMI-" + UUID.randomUUID().toString().substring(0, 8), "SEMI_FINISHED");
+        tx.executeWithoutResult(st -> posting.post(new PostingCommand(
+                fa, whA, binA, semi, InventoryClass.RAW, MovementKind.RECEIPT, new BigDecimal("7"), "PCS",
+                null, List.of(), "GRN", UUID.randomUUID(), "1", UUID.randomUUID(), null)));
+        String body = """
+                {"factoryId":"%s","name":"Semi","periodFrom":"2026-12-14","periodTo":"2026-12-20",
+                 "lines":[{"itemId":"%s","plannedQty":2,"uom":"PCS","dueDate":"2026-12-17","priority":3,"source":"MANUAL"}]}"""
+                .formatted(fa, semi);
+        mvc.perform(post("/api/v1/production-plans").header("Authorization", mgrA.bearer()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[0].fgAvailableBaseQty").value(7));
+    }
 }
