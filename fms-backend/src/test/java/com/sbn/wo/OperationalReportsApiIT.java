@@ -189,4 +189,82 @@ class OperationalReportsApiIT extends PostgresIT {
         mvc.perform(get("/api/v1/reports/production").param("factoryId", fa.toString()).header("Authorization", mgrB.bearer()))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void outputPlanSetsWhatWasDueAgainstWhatWasMadeEachDay() throws Exception {
+        jdbc.update("update org.factory set timezone = 'UTC' where id = ?", fa);
+        // a cancelled order is not part of the plan
+        jdbc.update("""
+                insert into wo.work_order(id, no, factory_id, item_id, item_code, item_name, planned_qty, uom, planned_base_qty, status, planned_end)
+                values (?, ?, ?, ?, 'X', 'X', 99, 'PCS', 99, 'CANCELLED', ?)""",
+                UUID.randomUUID(), "WO/CX/" + fgItemId.toString().substring(0, 8), fa, fgItemId, Date.valueOf(today));
+
+        mvc.perform(get("/api/v1/reports/output-plan").param("factoryId", fa.toString()).header("Authorization", viewerA.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.to").value(today.toString()))
+                .andExpect(jsonPath("$.from").value(today.minusDays(6).toString()))
+                .andExpect(jsonPath("$.rows", hasSize(1)))
+                .andExpect(jsonPath("$.rows[0].date").value(today.toString()))
+                .andExpect(jsonPath("$.rows[0].uom").value("PCS"))
+                .andExpect(jsonPath("$.rows[0].planned").value(10))
+                .andExpect(jsonPath("$.rows[0].actual").value(10));
+
+        mvc.perform(get("/api/v1/reports/output-plan").header("Authorization", mgrB.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows", hasSize(0)));
+        mvc.perform(get("/api/v1/reports/output-plan").param("days", "91").header("Authorization", viewerA.bearer()))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void downtimeCausesAddUpMinutesPerCategoryWithinTheCallersFactories() throws Exception {
+        UUID mech = jdbc.queryForObject("select id from wo.downtime_category where code = 'MECH'", UUID.class);
+        UUID changeover = jdbc.queryForObject("select id from wo.downtime_category where code = 'CHGO'", UUID.class);
+        downtime(mech, "MECH", false, 600);
+        downtime(mech, "MECH", false, 300);
+        downtime(changeover, "CHGO", true, 1800);
+
+        mvc.perform(get("/api/v1/reports/downtime-causes").header("Authorization", mgrA.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].code").value("CHGO"))
+                .andExpect(jsonPath("$[0].name").value("Changeover / setup"))
+                .andExpect(jsonPath("$[0].planned").value(true))
+                .andExpect(jsonPath("$[0].minutes").value(30))
+                .andExpect(jsonPath("$[1].minutes").value(15));
+
+        mvc.perform(get("/api/v1/reports/downtime-causes").header("Authorization", mgrB.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    private void downtime(UUID categoryId, String code, boolean planned, int seconds) {
+        Instant start = Instant.now().minus(1, ChronoUnit.HOURS);
+        jdbc.update("""
+                insert into wo.downtime_event(id, factory_id, workstation_id, workstation_code, category_id, category_code, planned, started_at, ended_at, duration_seconds, recorded_by)
+                values (?, ?, ?, 'AA-WS1', ?, ?, ?, ?, ?, ?, ?)""",
+                UUID.randomUUID(), fa, wsWithData, categoryId, code, planned,
+                Timestamp.from(start), Timestamp.from(start.plusSeconds(seconds)), seconds, UUID.randomUUID());
+    }
+
+    @Test
+    void lotAttentionCountsQuarantinedAndExpiringStockTheCallerHolds() throws Exception {
+        // the fixture lot expires in 90 days: not yet a concern
+        mvc.perform(get("/api/v1/stock/lot-attention").header("Authorization", viewerA.bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quarantined").value(0))
+                .andExpect(jsonPath("$.expiringSoon").value(0))
+                .andExpect(jsonPath("$.lots", hasSize(0)));
+
+        mvc.perform(get("/api/v1/stock/lot-attention").param("days", "120").header("Authorization", viewerA.bearer()))
+                .andExpect(jsonPath("$.expiringSoon").value(1))
+                .andExpect(jsonPath("$.lots[0].status").value("AVAILABLE"));
+
+        jdbc.update("update inv.lot set status = 'QUARANTINE' where item_id = ?", fgItemId);
+        mvc.perform(get("/api/v1/stock/lot-attention").header("Authorization", viewerA.bearer()))
+                .andExpect(jsonPath("$.quarantined").value(1))
+                .andExpect(jsonPath("$.lots[0].status").value("QUARANTINE"));
+        mvc.perform(get("/api/v1/stock/lot-attention").header("Authorization", mgrB.bearer()))
+                .andExpect(jsonPath("$.quarantined").value(0));
+    }
 }

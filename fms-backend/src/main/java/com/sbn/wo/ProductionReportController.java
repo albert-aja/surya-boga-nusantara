@@ -38,6 +38,19 @@ class ProductionReportController {
         return service.productionCsv(factoryId, from, to);
     }
 
+    @GetMapping("/output-plan")
+    @PreAuthorize("hasAuthority('REPORT_VIEW') and hasAuthority('WO_VIEW')")
+    OutputPlanResponse outputPlan(@RequestParam(required = false) UUID factoryId, @RequestParam(defaultValue = "7") int days) {
+        return service.outputPlan(factoryId, days);
+    }
+
+    @GetMapping("/downtime-causes")
+    @PreAuthorize("hasAuthority('DOWNTIME_VIEW')")
+    java.util.List<DowntimeCauseRow> downtimeCauses(@RequestParam(required = false) UUID factoryId,
+                                                    @RequestParam(defaultValue = "7") int days) {
+        return service.downtimeCauses(factoryId, days);
+    }
+
     @GetMapping("/oee")
     @PreAuthorize("hasAuthority('REPORT_VIEW') and hasAuthority('WO_VIEW')")
     OeeReportResponse oee(

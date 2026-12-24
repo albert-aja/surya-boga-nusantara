@@ -113,6 +113,23 @@ class StockQueryService {
                         instant(rs, "manufactured_at"), instant(rs, "expires_at"), rs.getString("status")));
     }
 
+    /** Lots still in stock that are quarantined, or available but expiring within {@code days}. */
+    LotAttention lotAttention(int days) {
+        MapSqlParameterSource p = new MapSqlParameterSource("days", days);
+        String flagged = """
+                 from inv.lot lot join item.item i on i.id = lot.item_id
+                where exists (select 1 from inv.stock_balance b where b.lot_id = lot.id and b.qty_on_hand > 0 and %s)
+                  and (lot.status = 'QUARANTINE'
+                       or (lot.status = 'AVAILABLE' and lot.expires_at <= now() + make_interval(days => :days)))""".formatted(scopeSql("b", p));
+        int[] counts = jdbc.queryForObject("select count(*) filter (where lot.status = 'QUARANTINE') q, "
+                + "count(*) filter (where lot.status = 'AVAILABLE') e" + flagged, p, (rs, n) -> new int[] {rs.getInt("q"), rs.getInt("e")});
+        List<LotRow> lots = jdbc.query("select lot.id, lot.item_id, i.code item_code, lot.lot_no, lot.manufactured_at, lot.expires_at, lot.status"
+                        + flagged + " order by (lot.status = 'QUARANTINE') desc, lot.expires_at nulls last, lot.lot_no limit 5", p,
+                (rs, n) -> new LotRow(uuid(rs, "id"), uuid(rs, "item_id"), rs.getString("item_code"), rs.getString("lot_no"),
+                        instant(rs, "manufactured_at"), instant(rs, "expires_at"), rs.getString("status")));
+        return new LotAttention(counts[0], counts[1], lots);
+    }
+
     List<SerialRow> serials(UUID itemId, String serialNo, UUID warehouseId) {
         MapSqlParameterSource p = new MapSqlParameterSource();
         List<String> where = new ArrayList<>(List.of("exists (select 1 from inv.stock_ledger_serial ls join inv.stock_ledger l on l.id = ls.ledger_id"

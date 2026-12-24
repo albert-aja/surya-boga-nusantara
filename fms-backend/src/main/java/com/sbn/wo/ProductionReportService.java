@@ -178,6 +178,76 @@ class ProductionReportService {
                 onTimeCounts[0], onTimeCounts[1], onTimeCounts[2], onTimePct, itemYields);
     }
 
+    /** Per day and unit of measure: what work orders were due, and what was actually made. */
+    OutputPlanResponse outputPlan(UUID factoryId, int days) {
+        validateDays(days);
+        Set<UUID> targets = resolveFactories(factoryId);
+        LocalDate to = LocalDate.now(clock.withZone(factoryZone(factoryId)));
+        LocalDate from = to.minusDays(days - 1L);
+        Map<String, OutputPlanRow> rows = new java.util.TreeMap<>();
+        for (UUID target : targets) {
+            ZoneId zone = factoryZone(target);
+            MapSqlParameterSource p = new MapSqlParameterSource()
+                    .addValue("factoryId", target)
+                    .addValue("from", java.sql.Date.valueOf(from))
+                    .addValue("to", java.sql.Date.valueOf(to))
+                    .addValue("fromStart", Timestamp.from(from.atStartOfDay(zone).toInstant()))
+                    .addValue("toExclusive", Timestamp.from(to.plusDays(1).atStartOfDay(zone).toInstant()))
+                    .addValue("zone", zone.getId());
+            named.query("""
+                    select w.planned_end as day, i.base_uom as uom, sum(w.planned_base_qty) as planned, 0 as actual
+                      from wo.work_order w join item.item i on i.id = w.item_id
+                     where w.factory_id = :factoryId and w.status not in ('DRAFT', 'CANCELLED')
+                       and w.planned_end between :from and :to
+                     group by 1, 2
+                    union all
+                    select (m.recorded_at at time zone :zone)::date, i.base_uom, 0, sum(m.qty_base)
+                      from wo.wo_movement m
+                      join wo.work_order w on w.id = m.wo_id
+                      join item.item i on i.id = m.item_id
+                     where w.factory_id = :factoryId and m.kind = 'OUTPUT'
+                       and m.recorded_at >= :fromStart and m.recorded_at < :toExclusive
+                     group by 1, 2""", p, rs -> {
+                OutputPlanRow row = new OutputPlanRow(rs.getDate("day").toLocalDate(), rs.getString("uom"),
+                        rs.getBigDecimal("planned"), rs.getBigDecimal("actual"));
+                rows.merge(row.date() + "|" + row.uom(), row, (a, b) ->
+                        new OutputPlanRow(a.date(), a.uom(), a.planned().add(b.planned()), a.actual().add(b.actual())));
+            });
+        }
+        return new OutputPlanResponse(from, to, List.copyOf(rows.values()));
+    }
+
+    /** Downtime minutes per category, longest first. A stop still running counts up to now. */
+    List<DowntimeCauseRow> downtimeCauses(UUID factoryId, int days) {
+        validateDays(days);
+        Set<UUID> targets = resolveFactories(factoryId, "DOWNTIME_VIEW");
+        if (targets.isEmpty()) {
+            return List.of();
+        }
+        ZoneId zone = factoryZone(factoryId);
+        Instant now = clock.instant();
+        LocalDate from = LocalDate.now(clock.withZone(zone)).minusDays(days - 1L);
+        MapSqlParameterSource p = new MapSqlParameterSource()
+                .addValue("factoryIds", targets)
+                .addValue("fromStart", Timestamp.from(from.atStartOfDay(zone).toInstant()))
+                .addValue("now", Timestamp.from(now));
+        return named.query("""
+                select c.code, c.name, c.planned,
+                       sum(coalesce(e.duration_seconds, greatest(extract(epoch from (cast(:now as timestamptz) - e.started_at)), 0))) as seconds
+                  from wo.downtime_event e join wo.downtime_category c on c.id = e.category_id
+                 where e.factory_id in (:factoryIds) and e.started_at >= :fromStart
+                 group by c.code, c.name, c.planned
+                 order by seconds desc, c.code""", p,
+                (rs, n) -> new DowntimeCauseRow(rs.getString("code"), rs.getString("name"), rs.getBoolean("planned"),
+                        Math.round(rs.getDouble("seconds") / 60)));
+    }
+
+    private static void validateDays(int days) {
+        if (days < 1 || days > MAX_OEE_DAYS) {
+            throw new BusinessRuleException("days must be between 1 and " + MAX_OEE_DAYS);
+        }
+    }
+
     ResponseEntity<byte[]> productionCsv(UUID factoryId, LocalDate from, LocalDate to) {
         ProductionReportResponse report = productionReport(factoryId, from, to);
         List<String> headers = List.of("Item Code", "Item Name", "Output Qty Base", "Scrap Qty Base", "Yield Pct");
@@ -396,7 +466,11 @@ class ProductionReportService {
     }
 
     private Set<UUID> resolveFactories(UUID factoryId) {
-        Set<UUID> visible = scope.current().factoryIds(WO_VIEW);
+        return resolveFactories(factoryId, WO_VIEW);
+    }
+
+    private Set<UUID> resolveFactories(UUID factoryId, String permission) {
+        Set<UUID> visible = scope.current().factoryIds(permission);
         if (factoryId != null) {
             if (!visible.contains(factoryId)) {
                 throw new NotFoundException("Factory not found");

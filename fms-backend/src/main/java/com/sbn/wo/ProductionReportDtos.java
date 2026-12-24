@@ -53,3 +53,9 @@ record OeeReportResponse(
         int computedWorkstations,
         int insufficientDataWorkstations,
         List<WorkstationOeeRow> workstations) { }
+
+record OutputPlanRow(java.time.LocalDate date, String uom, java.math.BigDecimal planned, java.math.BigDecimal actual) { }
+
+record OutputPlanResponse(java.time.LocalDate from, java.time.LocalDate to, java.util.List<OutputPlanRow> rows) { }
+
+record DowntimeCauseRow(String code, String name, boolean planned, long minutes) { }

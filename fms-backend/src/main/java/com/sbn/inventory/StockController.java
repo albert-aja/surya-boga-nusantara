@@ -60,6 +60,11 @@ class StockController {
         return Pagination.paged(service.lots(itemId), page, size);
     }
 
+    @GetMapping("/stock/lot-attention")
+    LotAttention lotAttention(@RequestParam(defaultValue = "14") int days) {
+        return service.lotAttention(Math.max(0, Math.min(days, 365)));
+    }
+
     @GetMapping("/serials")
     ResponseEntity<List<SerialRow>> serials(@RequestParam(required = false) UUID itemId, @RequestParam(required = false) String serialNo,
                                             @RequestParam(required = false) UUID warehouseId,

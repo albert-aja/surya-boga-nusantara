@@ -15,6 +15,8 @@ record LedgerRow(UUID id, Instant occurredAt, UUID warehouseId, UUID binId, UUID
 
 record LotRow(UUID id, UUID itemId, String itemCode, String lotNo, Instant manufacturedAt, Instant expiresAt, String status) { }
 
+record LotAttention(int quarantined, int expiringSoon, java.util.List<LotRow> lots) { }
+
 record SerialRow(UUID id, UUID itemId, String itemCode, String serialNo, String lotNo, String status, UUID factoryId, UUID warehouseId, UUID binId) { }
 
 record Mismatch(UUID warehouseId, UUID binId, UUID itemId, UUID lotId, String inventoryClass, BigDecimal ledgerQty, BigDecimal balanceQty) { }
