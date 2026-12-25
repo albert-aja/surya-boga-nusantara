@@ -12,6 +12,7 @@ import com.sbn.engine.profile.ProfileLookup;
 import com.sbn.engine.profile.ProfileStatus;
 import com.sbn.engine.trace.CalculationTrace;
 import com.sbn.engine.trace.CalculationTraceRepository;
+import com.sbn.platform.audit.AuditablePrincipal;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -21,7 +22,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import tools.jackson.databind.json.JsonMapper;
 
 class RuleRunnerUnitTest {
@@ -78,6 +82,26 @@ class RuleRunnerUnitTest {
         CalculationTrace t = run(rule("TEST_RULE"));
         assertThat(t.getDeviceTime()).isEqualTo(DEVICE);
         assertThat(t.getServerReceivedAt()).isEqualTo(SERVER_NOW);
+    }
+
+    @AfterEach
+    void signOut() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void run_stampsTheSignedInStaffAsCreator() {
+        UUID staff = UUID.randomUUID();
+        AuditablePrincipal principal = () -> staff;
+        SecurityContextHolder.getContext()
+                .setAuthentication(new TestingAuthenticationToken(principal, "n/a"));
+
+        assertThat(run(rule("TEST_RULE")).getCreatedBy()).isEqualTo(staff);
+    }
+
+    @Test
+    void run_leavesCreatorNullWithoutAUser() {
+        assertThat(run(rule("TEST_RULE")).getCreatedBy()).isNull();
     }
 
     @Test

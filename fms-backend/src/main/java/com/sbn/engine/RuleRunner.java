@@ -6,9 +6,12 @@ import com.sbn.engine.profile.ProcessProfile;
 import com.sbn.engine.profile.ProfileLookup;
 import com.sbn.engine.trace.CalculationTrace;
 import com.sbn.engine.trace.CalculationTraceRepository;
+import com.sbn.platform.audit.AuditablePrincipal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -57,7 +60,14 @@ public class RuleRunner {
         t.setCostCurrency(ctx.costCurrency());
         t.setDeviceTime(deviceTime);
         t.setServerReceivedAt(clock.instant());
+        t.setCreatedBy(currentActor());
         traces.insert(t);
         return t;
+    }
+
+    /** The signed-in staff member, or null for a run with no user (a scheduled job). */
+    private static UUID currentActor() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getPrincipal() instanceof AuditablePrincipal p ? p.auditId() : null;
     }
 }
