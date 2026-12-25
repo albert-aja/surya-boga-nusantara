@@ -94,6 +94,13 @@ class PackingController {
         });
     }
 
+    @GetMapping("/qa-release/eligibility")
+    @PreAuthorize("hasAuthority('QA_RELEASE')")
+    Map<String, List<ReleaseProblem>> eligibility(@PathVariable UUID lotId, @RequestParam UUID factoryId) {
+        requireScope("QA_RELEASE", factoryId);
+        return Map.of("blockers", qaRelease.eligibility(factoryId, lotId, currentStaff()));
+    }
+
     @GetMapping("/checks")
     @PreAuthorize("hasAuthority('QC_VIEW')")
     List<PackCheckResponse> list(@PathVariable UUID lotId, @RequestParam UUID factoryId) {

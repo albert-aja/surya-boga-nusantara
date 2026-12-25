@@ -9,6 +9,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,56 +45,84 @@ class QaReleaseService {
     LotRef release(UUID factoryId, UUID lotId, String note, UUID by) {
         LotRef lot = lots.find(lotId).orElseThrow(() -> new NotFoundException("Lot not found"));
         if (!lot.factoryIds().contains(factoryId)) throw new NotFoundException("Lot not found");
-        if (!"QUARANTINE".equals(lot.status())) {
-            throw new ConflictException("LOT_NOT_IN_QUARANTINE", "Only a QUARANTINE lot can be released (status is " + lot.status() + ")");
-        }
+        if (!"QUARANTINE".equals(lot.status())) throw new ConflictException("LOT_NOT_IN_QUARANTINE", notInQuarantine(lot));
         String why = note == null ? "" : note.trim();
         if (why.length() < MIN_NOTE_LENGTH) {
             throw new BusinessRuleException("RELEASE_NOTE_REQUIRED", "A release note of at least " + MIN_NOTE_LENGTH + " characters is required");
         }
-        if (!policy.qaReleaseApplies(lot.itemId(), lotId)) {
-            throw new BusinessRuleException("ITEM_NOT_QA_FLAGGED", "This item is not flagged for QA release; use the normal QC route");
-        }
-        if (policy.hasOpenInspection(lotId)) {
-            throw new BusinessRuleException("QC_INSPECTION_OPEN", "The lot still has an open quality inspection");
-        }
-        if (policy.hasFailedInspection(lotId)) {
-            throw new BusinessRuleException("QC_INSPECTION_FAILED", "The lot has a failed quality inspection");
-        }
-        LocalDate today = LocalDate.ofInstant(Instant.now(clock), ZoneOffset.UTC);
-        requireCheck(factoryId, lot, today, PackCheckService.NET_WEIGHT, "NET_WEIGHT", by);
-        requireCheck(factoryId, lot, today, PackCheckService.MAP, "MAP_GAS", by);
-        requireMatch(lotId, by);
+        List<ReleaseProblem> problems = problems(factoryId, lot, by);
+        if (!problems.isEmpty()) throw new BusinessRuleException(problems.getFirst().code(), problems.getFirst().message());
         releaser.release(lotId, factoryId, "QA release: " + why);
         return new LotRef(lot.lotId(), lot.itemId(), "AVAILABLE", lot.factoryIds());
     }
 
-    private void requireMatch(UUID lotId, UUID by) {
-        if (!packaging.required(lotId)) return;
-        PackCheck latest = store.latest(lotId, PackCheckService.PACKAGING_MATCH)
-                .orElseThrow(() -> new BusinessRuleException("PACK_CHECK_REQUIRED", "A PACKAGING_MATCH check is required before release"));
-        if (latest.blocking()) {
-            throw new BusinessRuleException("BLOCKING_PACK_CHECK", "The latest PACKAGING_MATCH check is blocking (" + latest.flagCodes() + ")");
-        }
-        if (packaging.lastLineChange(lotId).map(at -> at.isAfter(latest.createdAt())).orElse(false)) {
-            throw new BusinessRuleException("PACK_CHECK_STALE", "The PACKAGING_MATCH check is out of date; check the line again");
-        }
-        if (store.recordedBy(latest.id()).filter(by::equals).isPresent()) {
-            throw new BusinessRuleException("FOUR_EYES_VIOLATION", "The PACKAGING_MATCH check was recorded by you; another person must release the lot");
-        }
+    /** Everything that would refuse this person's release now. The note is not looked at. */
+    @Transactional(readOnly = true)
+    List<ReleaseProblem> eligibility(UUID factoryId, UUID lotId, UUID by) {
+        LotRef lot = lots.find(lotId).orElseThrow(() -> new NotFoundException("Lot not found"));
+        if (!lot.factoryIds().contains(factoryId)) throw new NotFoundException("Lot not found");
+        if (!"QUARANTINE".equals(lot.status())) return List.of(new ReleaseProblem("LOT_NOT_IN_QUARANTINE", notInQuarantine(lot)));
+        List<ReleaseProblem> problems = new ArrayList<>(problems(factoryId, lot, by));
+        releaser.otherBlockReasons(lotId).forEach(reason -> problems.add(new ReleaseProblem("RELEASE_BLOCKED", reason)));
+        return problems;
     }
 
-    private void requireCheck(UUID factoryId, LotRef lot, LocalDate today, String checkType, String ruleCode, UUID by) {
-        java.util.Optional<PackCheck> latest = store.latest(lot.lotId(), checkType);
+    private static String notInQuarantine(LotRef lot) {
+        return "Only a QUARANTINE lot can be released (status is " + lot.status() + ")";
+    }
+
+    /** The one list both the release and its dry run go by, in the order the release reports them. */
+    private List<ReleaseProblem> problems(UUID factoryId, LotRef lot, UUID by) {
+        UUID lotId = lot.lotId();
+        List<ReleaseProblem> problems = new ArrayList<>();
+        if (!policy.qaReleaseApplies(lot.itemId(), lotId)) {
+            problems.add(new ReleaseProblem("ITEM_NOT_QA_FLAGGED", "This item is not flagged for QA release; use the normal QC route"));
+        }
+        if (policy.hasOpenInspection(lotId)) {
+            problems.add(new ReleaseProblem("QC_INSPECTION_OPEN", "The lot still has an open quality inspection"));
+        }
+        if (policy.hasFailedInspection(lotId)) {
+            problems.add(new ReleaseProblem("QC_INSPECTION_FAILED", "The lot has a failed quality inspection"));
+        }
+        LocalDate today = LocalDate.ofInstant(Instant.now(clock), ZoneOffset.UTC);
+        requireCheck(factoryId, lot, today, PackCheckService.NET_WEIGHT, "NET_WEIGHT", by).ifPresent(problems::add);
+        requireCheck(factoryId, lot, today, PackCheckService.MAP, "MAP_GAS", by).ifPresent(problems::add);
+        requireMatch(lotId, by).ifPresent(problems::add);
+        return problems;
+    }
+
+    private Optional<ReleaseProblem> requireMatch(UUID lotId, UUID by) {
+        if (!packaging.required(lotId)) return Optional.empty();
+        Optional<PackCheck> latest = store.latest(lotId, PackCheckService.PACKAGING_MATCH);
+        if (latest.isEmpty()) return problem("PACK_CHECK_REQUIRED", "A PACKAGING_MATCH check is required before release");
+        if (latest.get().blocking()) {
+            return problem("BLOCKING_PACK_CHECK", "The latest PACKAGING_MATCH check is blocking (" + latest.get().flagCodes() + ")");
+        }
+        if (packaging.lastLineChange(lotId).map(at -> at.isAfter(latest.get().createdAt())).orElse(false)) {
+            return problem("PACK_CHECK_STALE", "The PACKAGING_MATCH check is out of date; check the line again");
+        }
+        if (store.recordedBy(latest.get().id()).filter(by::equals).isPresent()) {
+            return problem("FOUR_EYES_VIOLATION", "The PACKAGING_MATCH check was recorded by you; another person must release the lot");
+        }
+        return Optional.empty();
+    }
+
+    private Optional<ReleaseProblem> requireCheck(UUID factoryId, LotRef lot, LocalDate today, String checkType, String ruleCode, UUID by) {
+        Optional<PackCheck> latest = store.latest(lot.lotId(), checkType);
         // a blocking check always blocks, even if its profile has since been retired or replaced
         if (latest.isPresent() && latest.get().blocking()) {
-            throw new BusinessRuleException("BLOCKING_PACK_CHECK", "The latest " + checkType + " check is blocking (" + latest.get().flagCodes() + ")");
+            return problem("BLOCKING_PACK_CHECK", "The latest " + checkType + " check is blocking (" + latest.get().flagCodes() + ")");
         }
         if (latest.isPresent() && store.recordedBy(latest.get().id()).filter(by::equals).isPresent()) {
-            throw new BusinessRuleException("FOUR_EYES_VIOLATION", "The " + checkType + " check was recorded by you; another person must release the lot");
+            return problem("FOUR_EYES_VIOLATION", "The " + checkType + " check was recorded by you; another person must release the lot");
         }
         if (latest.isEmpty() && profiles.resolveActive(factoryId, ruleCode, lot.itemId(), today).isPresent()) {
-            throw new BusinessRuleException("PACK_CHECK_REQUIRED", "A " + checkType + " check is required before release");
+            return problem("PACK_CHECK_REQUIRED", "A " + checkType + " check is required before release");
         }
+        return Optional.empty();
+    }
+
+    private static Optional<ReleaseProblem> problem(String code, String message) {
+        return Optional.of(new ReleaseProblem(code, message));
     }
 }

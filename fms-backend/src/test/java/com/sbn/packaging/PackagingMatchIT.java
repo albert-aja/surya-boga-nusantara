@@ -364,4 +364,55 @@ class PackagingMatchIT extends PackingRunFixtures {
         makeFg(wo, "FG-L");
         refusedRelease(checker, lot, "PACK_CHECK_STALE");
     }
+
+    // ------------------------------------------------------------ why it cannot be released
+    private ResultActions eligibility(User by, UUID lot) throws Exception {
+        return send(get("/api/v1/packing/lots/" + lot + "/qa-release/eligibility?factoryId=" + fa), by, null);
+    }
+
+    private void requiredProfile(String ruleCode, UUID item) {
+        jdbc.update("insert into engine.process_profile(id, factory_id, rule_code, item_id, version, effective_from, status, params) "
+                + "values (gen_random_uuid(), ?, ?, ?, 1, date '2026-01-01', 'ACTIVE', '{}'::jsonb)", fa, ruleCode, item);
+    }
+
+    @Test
+    void eligibilityListsEveryReasonAtOnce() throws Exception {
+        lokaSpec();
+        UUID lot = packedLot("FILM-E", "FG-E");
+        requiredProfile("NET_WEIGHT", fg);
+        requiredProfile("MAP_GAS", fg);
+        eligibility(checker, lot).andExpect(status().isOk()).andExpect(jsonPath("$.blockers.length()").value(3))
+                .andExpect(jsonPath("$.blockers[0].code").value("PACK_CHECK_REQUIRED"))
+                .andExpect(jsonPath("$.blockers[0].message").value("A NET_WEIGHT check is required before release"))
+                .andExpect(jsonPath("$.blockers[2].message").value("A PACKAGING_MATCH check is required before release"));
+        assertThat(lotStatus(lot)).isEqualTo("QUARANTINE");
+    }
+
+    @Test
+    void eligibilityIsEmptyWhenReleaseWouldSucceed() throws Exception {
+        lokaSpec();
+        UUID lot = packedLot("FILM-EE", "FG-EE");
+        check(admin, fa, lot, List.of(), List.of("FILM-EE")).andExpect(status().isCreated());
+        eligibility(admin, lot).andExpect(jsonPath("$.blockers[0].code").value("FOUR_EYES_VIOLATION"));
+        eligibility(checker, lot).andExpect(jsonPath("$.blockers.length()").value(0));
+        qaRelease(checker, lot).andExpect(status().isOk());
+        eligibility(checker, lot).andExpect(jsonPath("$.blockers[0].code").value("LOT_NOT_IN_QUARANTINE"));
+    }
+
+    @Test
+    void eligibilityShowsAHoldFromAnotherModule() throws Exception {
+        lokaSpec();
+        UUID lot = packedLot("FILM-H", "FG-H");
+        check(admin, fa, lot, List.of(), List.of("FILM-H")).andExpect(status().isCreated());
+        // The BPOM blocker holds a flagged item whose registration number is gone.
+        jdbc.update("update compliance.item_release_rule set bpom_reg_no = null, bpom_required = true where item_id = ?", fg);
+        eligibility(checker, lot).andExpect(jsonPath("$.blockers[0].code").value("RELEASE_BLOCKED"));
+    }
+
+    @Test
+    void eligibilityIsNotFoundForAnotherFactory() throws Exception {
+        lokaSpec();
+        UUID lot = packedLot("FILM-EN", "FG-EN");
+        eligibility(TestUsers.create(jdbc, "FACTORY_MANAGER", "FACTORY", fb), lot).andExpect(status().isNotFound());
+    }
 }

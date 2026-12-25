@@ -71,6 +71,11 @@ public class LotStatusService {
 
     /** Whether some blocker would refuse moving this lot to AVAILABLE now. */
     @Transactional(readOnly = true)
+    /** Every blocker's reason, for showing them before a release is tried. */
+    public java.util.List<String> releaseBlockReasons(UUID lotId) {
+        return releaseGuard.releaseBlockReasons(lotId);
+    }
+
     public boolean releaseBlocked(UUID lotId) {
         return releaseGuard.releaseBlockReason(lotId).isPresent();
     }
