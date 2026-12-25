@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ netWeight: vi.fn(), map: vi.fn() }));
 vi.mock("./api", () => ({ packingApi: api }));
+vi.mock("./PackagingMatchCard", () => ({ default: () => null }));
+vi.mock("./QaReleaseCard", () => ({ default: () => null }));
 vi.mock("../org/api", () => ({
   orgApi: { factories: vi.fn().mockResolvedValue([{ id: "fa", code: "TNG", name: "Tangerang" }, { id: "fb", code: "NGW", name: "Ngawi" }]) },
 }));

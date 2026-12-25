@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Alert, Box, MenuItem, TextField } from "@mui/material";
+import { Alert, Box, MenuItem, Stack, TextField } from "@mui/material";
 import { useAuthStore, type Grant } from "../../store/authStore";
 import type { LotDetail } from "../lots/types";
 import { useFactories } from "../org/hooks";
 import MapForm from "./MapForm";
 import NetWeightForm from "./NetWeightForm";
+import PackagingMatchCard from "./PackagingMatchCard";
+import QaReleaseCard from "./QaReleaseCard";
 
 /** The factories holding the lot that this person may act in. Legal entity and warehouse grants are left to the server. */
 function factoriesOf(lot: LotDetail, grants: Grant[]): string[] {
@@ -15,6 +17,7 @@ function factoriesOf(lot: LotDetail, grants: Grant[]): string[] {
 
 export default function PackReleaseTab({ lot }: { lot: LotDetail }) {
   const canCheck = useAuthStore((s) => s.hasPermission("PACK_CHECK"));
+  const canRelease = useAuthStore((s) => s.hasPermission("QA_RELEASE"));
   const grants = useAuthStore((s) => s.profile?.grants);
   const factories = useFactories();
   const [chosen, setChosen] = useState("");
@@ -34,11 +37,17 @@ export default function PackReleaseTab({ lot }: { lot: LotDetail }) {
           {options.map((id) => <MenuItem key={id} value={id}>{name(id)}</MenuItem>)}
         </TextField>
       )}
-      {factoryId && canCheck && (
-        <Box key={factoryId} sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" } }}>
-          <NetWeightForm lotId={lotId} factoryId={factoryId} />
-          <MapForm lotId={lotId} factoryId={factoryId} />
-        </Box>
+      {factoryId && (
+        <Stack key={factoryId} spacing={3}>
+          <PackagingMatchCard lotId={lotId} factoryId={factoryId} open={["QUARANTINE", "EXPIRED"].includes(lot.header.status)} />
+          {canCheck && (
+            <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" } }}>
+              <NetWeightForm lotId={lotId} factoryId={factoryId} />
+              <MapForm lotId={lotId} factoryId={factoryId} />
+            </Box>
+          )}
+          {canRelease && <QaReleaseCard lotId={lotId} factoryId={factoryId} status={lot.header.status} />}
+        </Stack>
       )}
     </Box>
   );
