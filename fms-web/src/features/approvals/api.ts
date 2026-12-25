@@ -118,6 +118,7 @@ export interface ApprovalPolicyRequest {
     approverScopeRule: "DOCUMENT_LOCATION" | "ORG" | "NAMED";
     minApprovals: number;
     condition: Record<string, unknown> | null;
+    approvers?: { roleId?: string | null; staffProfileId?: string | null }[];
   }[];
 }
 
