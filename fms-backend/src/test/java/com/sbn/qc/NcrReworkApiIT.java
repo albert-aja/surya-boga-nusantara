@@ -18,6 +18,7 @@ import com.sbn.inventory.InventoryPostingService;
 import com.sbn.inventory.LotSpec;
 import com.sbn.inventory.MovementKind;
 import com.sbn.inventory.PostingCommand;
+import com.sbn.support.ApprovalSteps;
 import com.sbn.support.PostgresIT;
 import com.sbn.support.TestDecoderConfig;
 import com.sbn.support.TestUsers;
@@ -94,6 +95,51 @@ class NcrReworkApiIT extends PostgresIT {
                 .andExpect(status().is(expected))
                 .andReturn();
         return expected == 201 ? JSON.readTree(res.getResponse().getContentAsString()).get("id").asText() : null;
+    }
+
+    private ApprovalSteps approvals() {
+        return new ApprovalSteps(mvc, jdbc);
+    }
+
+    private String submittedNcr(UUID lot, String disposition) throws Exception {
+        String ncr = openNcr(mgrA, fa, lot, disposition, 201);
+        mvc.perform(post("/api/v1/qc/ncrs/{id}/submit", ncr).header("Authorization", mgrA.bearer())).andExpect(status().isOk());
+        return ncr;
+    }
+
+    private String ncrStatus(String ncr) {
+        return jdbc.queryForObject("select status from qc.ncr where id = ?::uuid", String.class, ncr);
+    }
+
+    @Test
+    void theInboxApprovalAppliesTheDisposition() throws Exception {
+        String ncr = submittedNcr(lotRework, "SCRAP");
+        assertThat(approvals().requestStatus("NCR", ncr)).isEqualTo("PENDING");
+
+        approvals().approveFromInbox("NCR", ncr, mgrA2);
+
+        assertThat(ncrStatus(ncr)).isEqualTo("APPROVED");
+        assertThat(lotStatus(lotRework)).isEqualTo("REJECTED");
+    }
+
+    @Test
+    void aSecondManagerCancelsASubmittedNcrAndItsRequest() throws Exception {
+        String ncr = submittedNcr(lotRework, "SCRAP");
+
+        mvc.perform(post("/api/v1/qc/ncrs/{id}/cancel", ncr).header("Authorization", mgrA2.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"raised in error\"}"))
+                .andExpect(status().isOk());
+        assertThat(ncrStatus(ncr)).isEqualTo("CANCELLED");
+        assertThat(approvals().requestStatus("NCR", ncr)).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void cancellingTheRequestReopensTheNcr() throws Exception {
+        String ncr = submittedNcr(lotRework, "SCRAP");
+
+        approvals().cancel("NCR", ncr, mgrA);
+
+        assertThat(ncrStatus(ncr)).isEqualTo("OPEN");
     }
 
     @Test

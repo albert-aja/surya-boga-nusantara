@@ -1,7 +1,8 @@
 package com.sbn.cost;
 
+import com.sbn.approval.ApprovalService;
+import com.sbn.approval.ApprovalSubmitCommand;
 import com.sbn.platform.audit.AuditService;
-import com.sbn.platform.events.ApprovalRequestedEvent;
 import com.sbn.platform.scope.FactoryDirectory;
 import com.sbn.platform.web.BusinessRuleException;
 import com.sbn.platform.web.ConflictException;
@@ -14,7 +15,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,17 +26,17 @@ class OverheadService {
     private final OverheadAllocationRuleRepository rules;
     private final CostSupportService support;
     private final AuditService audit;
-    private final ApplicationEventPublisher events;
+    private final ApprovalService approvals;
     private final Clock clock;
 
     OverheadService(OverheadPoolRepository pools, OverheadAllocationRuleRepository rules,
                     CostSupportService support, AuditService audit,
-                    ApplicationEventPublisher events, Clock clock) {
+                    ApprovalService approvals, Clock clock) {
         this.pools = pools;
         this.rules = rules;
         this.support = support;
         this.audit = audit;
-        this.events = events;
+        this.approvals = approvals;
         this.clock = clock;
     }
 
@@ -181,8 +181,7 @@ class OverheadService {
                 CostLifecycleStatus.SUBMITTED, actor, null);
         OverheadRuleResponse res = toRuleResponse(rule, pool);
         audit.record("OVERHEAD_RULE_SUBMITTED", "overhead_allocation_rule", rule.getId(), pool.getFactoryId(), null, res);
-        events.publishEvent(new ApprovalRequestedEvent("OVERHEAD_RULE", rule.getId(),
-                pool.getCode() + " #" + rule.getRuleNo(), pool.getFactoryId(), "COST_STD_APPROVE", actor));
+        approvals.submit(command(rule, pool, actor));
         return res;
     }
 
@@ -193,7 +192,15 @@ class OverheadService {
         CostValidation.requireStatus(rule.getStatus(), CostLifecycleStatus.SUBMITTED, "approve overhead rule");
         UUID actor = support.currentActor();
         CostValidation.requireDifferentActors(rule.getPreparedBy(), actor, "approve");
+        approvals.ensurePending(command(rule, pool, rule.getPreparedBy()));
+        approvals.approveByDocument("OVERHEAD_RULE", ruleId, null, "WEB", null);
+        return toRuleResponse(findRule(ruleId), pool);
+    }
 
+    void completeApproval(UUID ruleId, UUID actor) {
+        OverheadAllocationRule rule = findRule(ruleId);
+        OverheadPool pool = findPool(rule.getPoolId());
+        CostValidation.requireStatus(rule.getStatus(), CostLifecycleStatus.SUBMITTED, "approve overhead rule");
         String expectedHash = CostValidation.hashOverheadRule(rule.getPoolId(), rule.getRuleNo(),
                 rule.getAllocationBasis(), rule.getRatePerBasisUnit(), rule.getCurrency(), rule.getEffectiveFrom());
         if (!expectedHash.equals(rule.getContentHash())) {
@@ -221,7 +228,6 @@ class OverheadService {
         }
         OverheadRuleResponse res = toRuleResponse(rule, pool);
         audit.record("OVERHEAD_RULE_APPROVED", "overhead_allocation_rule", rule.getId(), pool.getFactoryId(), null, res);
-        return res;
     }
 
     OverheadRuleResponse rejectRule(UUID ruleId, RejectRequest req) {
@@ -231,16 +237,37 @@ class OverheadService {
         CostValidation.requireStatus(rule.getStatus(), CostLifecycleStatus.SUBMITTED, "reject overhead rule");
         UUID actor = support.currentActor();
         CostValidation.requireDifferentActors(rule.getPreparedBy(), actor, "reject");
+        approvals.ensurePending(command(rule, pool, rule.getPreparedBy()));
+        approvals.rejectByDocument("OVERHEAD_RULE", ruleId, req.reason(), "WEB", null);
+        return toRuleResponse(findRule(ruleId), pool);
+    }
 
+    void completeRejection(UUID ruleId, UUID actor, String reason) {
+        OverheadAllocationRule rule = findRule(ruleId);
+        OverheadPool pool = findPool(rule.getPoolId());
+        CostValidation.requireStatus(rule.getStatus(), CostLifecycleStatus.SUBMITTED, "reject overhead rule");
         rule.setStatus(CostLifecycleStatus.DRAFT);
-        rule.setRejectionReason(req.reason().trim());
+        rule.setRejectionReason(reason.trim());
         rule = rules.saveAndFlush(rule);
 
         support.recordLifecycle(CostLifecycleEntityType.OVERHEAD_RULE, rule.getId(), CostLifecycleStatus.SUBMITTED,
-                CostLifecycleStatus.DRAFT, actor, req.reason().trim());
+                CostLifecycleStatus.DRAFT, actor, reason.trim());
         OverheadRuleResponse res = toRuleResponse(rule, pool);
         audit.record("OVERHEAD_RULE_REJECTED", "overhead_allocation_rule", rule.getId(), pool.getFactoryId(), null, res);
-        return res;
+    }
+
+    void completeCancellation(UUID ruleId, UUID actor) {
+        OverheadAllocationRule rule = findRule(ruleId);
+        CostValidation.requireStatus(rule.getStatus(), CostLifecycleStatus.SUBMITTED, "cancel overhead rule submission");
+        rule.setStatus(CostLifecycleStatus.DRAFT);
+        rules.saveAndFlush(rule);
+        support.recordLifecycle(CostLifecycleEntityType.OVERHEAD_RULE, ruleId, CostLifecycleStatus.SUBMITTED,
+                CostLifecycleStatus.DRAFT, actor, "Approval request cancelled");
+    }
+
+    private static ApprovalSubmitCommand command(OverheadAllocationRule rule, OverheadPool pool, UUID requestedBy) {
+        return new ApprovalSubmitCommand("OVERHEAD_RULE", rule.getId(), pool.getCode() + " #" + rule.getRuleNo(),
+                pool.getFactoryId(), null, requestedBy, null, null);
     }
 
     int activateDueRules(LocalDate today) {

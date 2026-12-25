@@ -223,6 +223,20 @@ class ApprovalServiceImpl implements ApprovalService {
     }
 
     @Override
+    public void withdraw(String docType, UUID docId, String note) {
+        String type = normDocType(docType);
+        store.findPendingByDocumentForUpdate(type, docId).ifPresent(req -> {
+            UUID actor = currentStaff();
+            Instant now = Instant.now(clock);
+            store.updateRequestState(req.id(), "CANCELLED", req.currentStepNo(), note, now);
+            store.appendHistory(new HistoryRecord(UUID.randomUUID(), req.id(), now, actor, "CANCELLED",
+                    note, Map.of("status", "PENDING"), Map.of("status", "CANCELLED")));
+            audit.record("APPROVAL_REQUEST_CANCELLED", "approval_request", req.id(), req.factoryId(), null,
+                    Map.of("docType", type, "docId", docId, "actorId", actor));
+        });
+    }
+
+    @Override
     public ApprovalRequestResponse cancel(UUID requestId, String note) {
         UUID actor = currentStaff();
         RequestRecord req = store.lockRequest(requestId)

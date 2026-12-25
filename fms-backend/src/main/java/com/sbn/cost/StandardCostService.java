@@ -1,11 +1,12 @@
 package com.sbn.cost;
 
+import com.sbn.approval.ApprovalService;
+import com.sbn.approval.ApprovalSubmitCommand;
 import com.sbn.bom.BomQuery;
 import com.sbn.item.ItemInfo;
 import com.sbn.item.ItemQuery;
 import com.sbn.item.UomService;
 import com.sbn.platform.audit.AuditService;
-import com.sbn.platform.events.ApprovalRequestedEvent;
 import com.sbn.platform.scope.FactoryDirectory;
 import com.sbn.platform.web.BusinessRuleException;
 import com.sbn.platform.web.NotFoundException;
@@ -22,7 +23,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -44,7 +44,7 @@ class StandardCostService implements StandardCostQuery {
     private final FactoryDirectory factories;
     private final CostSupportService support;
     private final AuditService audit;
-    private final ApplicationEventPublisher events;
+    private final ApprovalService approvals;
     private final JsonMapper json;
     private final Clock clock;
 
@@ -53,7 +53,7 @@ class StandardCostService implements StandardCostQuery {
                         OverheadPoolRepository poolRepo, OverheadAllocationRuleRepository ruleRepo,
                         ItemQuery items, UomService uoms, BomQuery boms, RoutingQuery routings,
                         FactoryDirectory factories, CostSupportService support,
-                        AuditService audit, ApplicationEventPublisher events, JsonMapper json, Clock clock) {
+                        AuditService audit, ApprovalService approvals, JsonMapper json, Clock clock) {
         this.seriesRepo = seriesRepo;
         this.revRepo = revRepo;
         this.elRepo = elRepo;
@@ -67,7 +67,7 @@ class StandardCostService implements StandardCostQuery {
         this.factories = factories;
         this.support = support;
         this.audit = audit;
-        this.events = events;
+        this.approvals = approvals;
         this.json = json;
         this.clock = clock;
     }
@@ -318,10 +318,7 @@ class StandardCostService implements StandardCostQuery {
         StandardCostDetailResponse detail = toDetail(rev, series);
         audit.record("STANDARD_COST_SUBMITTED", "standard_cost_revision", rev.getId(), series.getFactoryId(), null, detail);
 
-        ItemInfo item = items.find(series.getItemId()).orElse(null);
-        events.publishEvent(new ApprovalRequestedEvent("STANDARD_REVISION", rev.getId(),
-                (item == null ? series.getItemId().toString() : item.code()) + " rev #" + rev.getRevisionNo(),
-                series.getFactoryId(), "COST_STD_APPROVE", actor));
+        approvals.submit(command(rev, series, actor));
         return detail;
     }
 
@@ -332,7 +329,15 @@ class StandardCostService implements StandardCostQuery {
         CostValidation.requireStatus(rev.getStatus(), CostLifecycleStatus.SUBMITTED, "approve standard cost revision");
         UUID actor = support.currentActor();
         CostValidation.requireDifferentActors(rev.getPreparedBy(), actor, "approve");
+        approvals.ensurePending(command(rev, series, rev.getPreparedBy()));
+        approvals.approveByDocument("STANDARD_REVISION", revisionId, null, "WEB", null);
+        return toDetail(findRevision(revisionId), series);
+    }
 
+    void completeApproval(UUID revisionId, UUID actor) {
+        StandardCostRevision rev = findRevision(revisionId);
+        StandardCostSeries series = findSeries(rev.getSeriesId());
+        CostValidation.requireStatus(rev.getStatus(), CostLifecycleStatus.SUBMITTED, "approve standard cost revision");
         List<StandardCostElement> stored = elRepo.findByRevisionIdOrderByLineNoAsc(rev.getId());
         String expectedHash = CostValidation.hashStandardRevision(
                 series.getId(), rev.getRevisionNo(), rev.getKind(), rev.getCostingBasis(),
@@ -367,7 +372,6 @@ class StandardCostService implements StandardCostQuery {
 
         StandardCostDetailResponse detail = toDetail(rev, series);
         audit.record("STANDARD_COST_APPROVED", "standard_cost_revision", rev.getId(), series.getFactoryId(), null, detail);
-        return detail;
     }
 
     StandardCostDetailResponse reject(UUID revisionId, RejectRequest req) {
@@ -377,16 +381,39 @@ class StandardCostService implements StandardCostQuery {
         CostValidation.requireStatus(rev.getStatus(), CostLifecycleStatus.SUBMITTED, "reject standard cost revision");
         UUID actor = support.currentActor();
         CostValidation.requireDifferentActors(rev.getPreparedBy(), actor, "reject");
+        approvals.ensurePending(command(rev, series, rev.getPreparedBy()));
+        approvals.rejectByDocument("STANDARD_REVISION", revisionId, req.reason(), "WEB", null);
+        return toDetail(findRevision(revisionId), series);
+    }
 
+    void completeRejection(UUID revisionId, UUID actor, String reason) {
+        StandardCostRevision rev = findRevision(revisionId);
+        StandardCostSeries series = findSeries(rev.getSeriesId());
+        CostValidation.requireStatus(rev.getStatus(), CostLifecycleStatus.SUBMITTED, "reject standard cost revision");
         rev.setStatus(CostLifecycleStatus.DRAFT);
-        rev.setRejectionReason(req.reason().trim());
+        rev.setRejectionReason(reason.trim());
         rev = revRepo.saveAndFlush(rev);
 
         support.recordLifecycle(CostLifecycleEntityType.STANDARD_REVISION, rev.getId(), CostLifecycleStatus.SUBMITTED,
-                CostLifecycleStatus.DRAFT, actor, req.reason().trim());
+                CostLifecycleStatus.DRAFT, actor, reason.trim());
         StandardCostDetailResponse detail = toDetail(rev, series);
         audit.record("STANDARD_COST_REJECTED", "standard_cost_revision", rev.getId(), series.getFactoryId(), null, detail);
-        return detail;
+    }
+
+    void completeCancellation(UUID revisionId, UUID actor) {
+        StandardCostRevision rev = findRevision(revisionId);
+        CostValidation.requireStatus(rev.getStatus(), CostLifecycleStatus.SUBMITTED, "cancel standard cost submission");
+        rev.setStatus(CostLifecycleStatus.DRAFT);
+        revRepo.saveAndFlush(rev);
+        support.recordLifecycle(CostLifecycleEntityType.STANDARD_REVISION, revisionId, CostLifecycleStatus.SUBMITTED,
+                CostLifecycleStatus.DRAFT, actor, "Approval request cancelled");
+    }
+
+    private ApprovalSubmitCommand command(StandardCostRevision rev, StandardCostSeries series, UUID requestedBy) {
+        ItemInfo item = items.find(series.getItemId()).orElse(null);
+        String docNo = (item == null ? series.getItemId().toString() : item.code()) + " rev #" + rev.getRevisionNo();
+        return new ApprovalSubmitCommand("STANDARD_REVISION", rev.getId(), docNo, series.getFactoryId(), null,
+                requestedBy, null, null);
     }
 
     int activateDue(LocalDate today) {

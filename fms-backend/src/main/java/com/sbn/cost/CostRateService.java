@@ -1,7 +1,8 @@
 package com.sbn.cost;
 
+import com.sbn.approval.ApprovalService;
+import com.sbn.approval.ApprovalSubmitCommand;
 import com.sbn.platform.audit.AuditService;
-import com.sbn.platform.events.ApprovalRequestedEvent;
 import com.sbn.platform.scope.FactoryDirectory;
 import com.sbn.platform.scope.WorkstationDirectory;
 import com.sbn.platform.web.BusinessRuleException;
@@ -14,7 +15,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,17 +26,17 @@ class CostRateService {
     private final WorkstationDirectory workstations;
     private final CostSupportService support;
     private final AuditService audit;
-    private final ApplicationEventPublisher events;
+    private final ApprovalService approvals;
     private final Clock clock;
 
     CostRateService(CostRateRepository rates, WorkstationDirectory workstations,
                     CostSupportService support, AuditService audit,
-                    ApplicationEventPublisher events, Clock clock) {
+                    ApprovalService approvals, Clock clock) {
         this.rates = rates;
         this.workstations = workstations;
         this.support = support;
         this.audit = audit;
-        this.events = events;
+        this.approvals = approvals;
         this.clock = clock;
     }
 
@@ -144,8 +144,7 @@ class CostRateService {
                 CostLifecycleStatus.SUBMITTED, actor, null);
         CostRateResponse res = toResponse(r, workstationCode(r.getWorkstationId()));
         audit.record("COST_RATE_SUBMITTED", "cost_rate", r.getId(), r.getFactoryId(), null, res);
-        events.publishEvent(new ApprovalRequestedEvent("COST_RATE", r.getId(),
-                r.getRateType() + " @ " + r.getEffectiveFrom(), r.getFactoryId(), "COST_STD_APPROVE", actor));
+        approvals.submit(command(r, actor));
         return res;
     }
 
@@ -155,7 +154,14 @@ class CostRateService {
         CostValidation.requireStatus(r.getStatus(), CostLifecycleStatus.SUBMITTED, "approve rate");
         UUID actor = support.currentActor();
         CostValidation.requireDifferentActors(r.getPreparedBy(), actor, "approve");
+        approvals.ensurePending(command(r, r.getPreparedBy()));
+        approvals.approveByDocument("COST_RATE", id, null, "WEB", null);
+        return toResponse(find(id), workstationCode(r.getWorkstationId()));
+    }
 
+    void completeApproval(UUID id, UUID actor) {
+        CostRate r = find(id);
+        CostValidation.requireStatus(r.getStatus(), CostLifecycleStatus.SUBMITTED, "approve rate");
         String expectedHash = CostValidation.hashCostRate(r.getFactoryId(), r.getLegalEntityId(), r.getRateType(),
                 r.getWorkstationId(), r.getRatePerHour(), r.getCurrency(), r.getEffectiveFrom());
         if (!expectedHash.equals(r.getContentHash())) {
@@ -184,7 +190,6 @@ class CostRateService {
         }
         CostRateResponse res = toResponse(r, workstationCode(r.getWorkstationId()));
         audit.record("COST_RATE_APPROVED", "cost_rate", r.getId(), r.getFactoryId(), null, res);
-        return res;
     }
 
     CostRateResponse reject(UUID id, RejectRequest req) {
@@ -193,16 +198,37 @@ class CostRateService {
         CostValidation.requireStatus(r.getStatus(), CostLifecycleStatus.SUBMITTED, "reject rate");
         UUID actor = support.currentActor();
         CostValidation.requireDifferentActors(r.getPreparedBy(), actor, "reject");
+        approvals.ensurePending(command(r, r.getPreparedBy()));
+        approvals.rejectByDocument("COST_RATE", id, req.reason(), "WEB", null);
+        return toResponse(find(id), workstationCode(r.getWorkstationId()));
+    }
 
+    void completeRejection(UUID id, UUID actor, String reason) {
+        CostRate r = find(id);
+        CostValidation.requireStatus(r.getStatus(), CostLifecycleStatus.SUBMITTED, "reject rate");
         r.setStatus(CostLifecycleStatus.DRAFT);
-        r.setRejectionReason(req.reason().trim());
+        r.setRejectionReason(reason.trim());
         r = rates.saveAndFlush(r);
 
         support.recordLifecycle(CostLifecycleEntityType.COST_RATE, r.getId(), CostLifecycleStatus.SUBMITTED,
-                CostLifecycleStatus.DRAFT, actor, req.reason().trim());
+                CostLifecycleStatus.DRAFT, actor, reason.trim());
         CostRateResponse res = toResponse(r, workstationCode(r.getWorkstationId()));
         audit.record("COST_RATE_REJECTED", "cost_rate", r.getId(), r.getFactoryId(), null, res);
-        return res;
+    }
+
+    /** The request was cancelled from the approvals screen: the rate goes back to its author. */
+    void completeCancellation(UUID id, UUID actor) {
+        CostRate r = find(id);
+        CostValidation.requireStatus(r.getStatus(), CostLifecycleStatus.SUBMITTED, "cancel rate submission");
+        r.setStatus(CostLifecycleStatus.DRAFT);
+        rates.saveAndFlush(r);
+        support.recordLifecycle(CostLifecycleEntityType.COST_RATE, id, CostLifecycleStatus.SUBMITTED,
+                CostLifecycleStatus.DRAFT, actor, "Approval request cancelled");
+    }
+
+    private static ApprovalSubmitCommand command(CostRate r, UUID requestedBy) {
+        return new ApprovalSubmitCommand("COST_RATE", r.getId(), r.getRateType() + " @ " + r.getEffectiveFrom(),
+                r.getFactoryId(), null, requestedBy, null, null);
     }
 
     int activateDue(LocalDate today) {

@@ -1,5 +1,7 @@
 package com.sbn.qc;
 
+import com.sbn.approval.ApprovalService;
+import com.sbn.approval.ApprovalSubmitCommand;
 import com.sbn.inventory.LotQuery;
 import com.sbn.inventory.LotQuery.LotInfo;
 import com.sbn.inventory.LotStatusService;
@@ -7,7 +9,6 @@ import com.sbn.item.ItemInfo;
 import com.sbn.item.ItemQuery;
 import com.sbn.platform.audit.AuditService;
 import com.sbn.platform.audit.AuditablePrincipal;
-import com.sbn.platform.events.ApprovalRequestedEvent;
 import com.sbn.platform.idempotency.Idempotency;
 import com.sbn.platform.numbering.NumberingService;
 import com.sbn.platform.scope.FactoryDirectory;
@@ -44,7 +45,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -69,12 +69,12 @@ class NcrService {
     private final NumberingService numbering;
     private final ScopeGuard scope;
     private final AuditService audit;
-    private final ApplicationEventPublisher events;
+    private final ApprovalService approvals;
     private final Clock clock;
 
     NcrService(JdbcTemplate jdbc, ItemQuery items, LotQuery lots, LotStatusService lotStatuses,
                FactoryDirectory factories, NumberingService numbering, ScopeGuard scope,
-               AuditService audit, ApplicationEventPublisher events, Clock clock) {
+               AuditService audit, ApprovalService approvals, Clock clock) {
         this.jdbc = jdbc;
         this.named = new NamedParameterJdbcTemplate(jdbc);
         this.items = items;
@@ -84,7 +84,7 @@ class NcrService {
         this.numbering = numbering;
         this.scope = scope;
         this.audit = audit;
-        this.events = events;
+        this.approvals = approvals;
         this.clock = clock;
     }
 
@@ -260,7 +260,7 @@ class NcrService {
                 update qc.ncr
                    set status = 'SUBMITTED', submitted_by = ?, submitted_at = ?, updated_by = ?, updated_at = now(), version = version + 1
                  where id = ?""", me, Timestamp.from(now), me, id);
-        events.publishEvent(new ApprovalRequestedEvent("NCR", id, h.no(), h.factoryId(), APPROVE, me));
+        approvals.submit(command(h, me));
         NcrDetail after = loadDetail(loadHeader(id));
         audit.record("QC_NCR_SUBMITTED", "ncr", id, h.factoryId(), Map.of("status", h.status()), Map.of("status", "SUBMITTED"));
         return after;
@@ -274,7 +274,18 @@ class NcrService {
         }
         UUID me = currentStaff();
         QcPhase4bValidation.requireDifferentActor(h.submittedBy(), me, "approve");
-        String note = req == null ? null : blankToNull(req.note());
+        approvals.ensurePending(command(h, h.submittedBy()));
+        approvals.approveByDocument("NCR", id, req == null ? null : req.note(), "WEB", null);
+        return loadDetail(loadHeader(id));
+    }
+
+    /** Applies an approved report's disposition; runs inside the approval decision's transaction. */
+    void completeApproval(UUID id, UUID me, String decisionNote) {
+        NcrHeader h = lockHeader(id);
+        if (!"SUBMITTED".equals(h.status())) {
+            throw new ConflictException("Only SUBMITTED NCRs can be approved (current: " + h.status() + ")");
+        }
+        String note = blankToNull(decisionNote);
         Instant now = clock.instant();
 
         jdbc.update("""
@@ -308,11 +319,9 @@ class NcrService {
                     h.qty(), h.uom(), note != null ? note : h.description());
         }
 
-        NcrDetail after = loadDetail(loadHeader(id));
         audit.record("QC_NCR_APPROVED", "ncr", id, h.factoryId(),
                 Map.of("status", h.status()),
                 Map.of("status", "APPROVED", "disposition", h.disposition()));
-        return after;
     }
 
     NcrDetail reject(UUID id, NcrReasonRequest req) {
@@ -323,16 +332,24 @@ class NcrService {
         }
         UUID me = currentStaff();
         QcPhase4bValidation.requireDifferentActor(h.submittedBy(), me, "reject");
+        approvals.ensurePending(command(h, h.submittedBy()));
+        approvals.rejectByDocument("NCR", id, req.reason(), "WEB", null);
+        return loadDetail(loadHeader(id));
+    }
+
+    void completeRejection(UUID id, UUID me, String reason) {
+        NcrHeader h = lockHeader(id);
+        if (!"SUBMITTED".equals(h.status())) {
+            throw new ConflictException("Only SUBMITTED NCRs can be rejected (current: " + h.status() + ")");
+        }
         Instant now = clock.instant();
         jdbc.update("""
                 update qc.ncr
                    set status = 'OPEN', approved_by = ?, decided_at = ?, decision_note = ?,
                        updated_by = ?, updated_at = now(), version = version + 1
-                 where id = ?""", me, Timestamp.from(now), req.reason().trim(), me, id);
-        NcrDetail after = loadDetail(loadHeader(id));
+                 where id = ?""", me, Timestamp.from(now), reason.trim(), me, id);
         audit.record("QC_NCR_REJECTED", "ncr", id, h.factoryId(),
-                Map.of("status", h.status()), Map.of("status", "OPEN", "reason", req.reason().trim()));
-        return after;
+                Map.of("status", h.status()), Map.of("status", "OPEN", "reason", reason.trim()));
     }
 
     NcrDetail close(UUID id, NcrCloseRequest req) {
@@ -363,6 +380,23 @@ class NcrService {
         return after;
     }
 
+    void completeCancellation(UUID id, UUID me) {
+        NcrHeader h = lockHeader(id);
+        if (!"SUBMITTED".equals(h.status())) {
+            throw new ConflictException("Only SUBMITTED NCRs can be reopened (current: " + h.status() + ")");
+        }
+        jdbc.update("""
+                update qc.ncr
+                   set status = 'OPEN', updated_by = ?, updated_at = now(), version = version + 1
+                 where id = ?""", me, id);
+        audit.record("QC_NCR_SUBMISSION_CANCELLED", "ncr", id, h.factoryId(),
+                Map.of("status", h.status()), Map.of("status", "OPEN"));
+    }
+
+    private static ApprovalSubmitCommand command(NcrHeader h, UUID requestedBy) {
+        return new ApprovalSubmitCommand("NCR", h.id(), h.no(), h.factoryId(), null, requestedBy, null, null);
+    }
+
     NcrDetail cancel(UUID id, NcrReasonRequest req) {
         NcrHeader h = lockHeader(id);
         requireFactoryPerm(h.factoryId(), MANAGE);
@@ -375,6 +409,7 @@ class NcrService {
             requireFactoryPerm(h.factoryId(), APPROVE);
             QcPhase4bValidation.requireDifferentActor(h.createdBy(), me, "cancel");
         }
+        approvals.withdraw("NCR", id, "NCR cancelled");
         jdbc.update("""
                 update qc.ncr
                    set status = 'CANCELLED', closure_note = ?, updated_by = ?, updated_at = now(), version = version + 1

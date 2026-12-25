@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sbn.support.ApprovalSteps;
 import com.sbn.support.PostgresIT;
 import com.sbn.support.TestDecoderConfig;
 import com.sbn.support.TestUsers;
@@ -106,9 +107,11 @@ class CostApiIT extends PostgresIT {
         mvc.perform(post("/api/v1/cost/rates/{id}/approve", rateId).header("Authorization", admin.bearer()))
                 .andExpect(status().isUnprocessableEntity());
 
-        mvc.perform(post("/api/v1/cost/rates/{id}/approve", rateId).header("Authorization", approver.bearer()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("EFFECTIVE"));
+        ApprovalSteps approvals = new ApprovalSteps(mvc, jdbc);
+        assertThat(approvals.requestStatus("COST_RATE", rateId)).isEqualTo("PENDING");
+        approvals.approveFromInbox("COST_RATE", rateId, approver);
+        assertThat(jdbc.queryForObject("select status from cost.cost_rate where id = ?", String.class, rateId))
+                .isEqualTo("EFFECTIVE");
 
         // DB immutability trigger forbids changing approved rate values
         assertThatThrownBy(() -> jdbc.update("update cost.cost_rate set rate_per_hour = 99 where id = ?", rateId))
@@ -135,6 +138,7 @@ class CostApiIT extends PostgresIT {
         UUID ruleId = UUID.fromString(JSON.readTree(ruleRes.getResponse().getContentAsString()).get("id").asText());
         mvc.perform(post("/api/v1/cost/overhead-rules/{id}/submit", ruleId).header("Authorization", admin.bearer()))
                 .andExpect(status().isOk());
+        approvals.forget("OVERHEAD_RULE", ruleId);
         mvc.perform(post("/api/v1/cost/overhead-rules/{id}/approve", ruleId).header("Authorization", approver.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("EFFECTIVE"));
@@ -165,6 +169,16 @@ class CostApiIT extends PostgresIT {
         mvc.perform(post("/api/v1/cost/standards/{id}/submit", revId).header("Authorization", admin.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUBMITTED"));
+        assertThat(approvals.requestStatus("OVERHEAD_RULE", ruleId)).isEqualTo("APPROVED");
+        approvals.cancel("STANDARD_REVISION", revId, admin);
+        mvc.perform(post("/api/v1/cost/standards/{id}/submit", revId).header("Authorization", admin.bearer()))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/cost/standards/{id}/reject", revId).header("Authorization", approver.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"check prices\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DRAFT"));
+        assertThat(approvals.requestStatus("STANDARD_REVISION", revId)).isEqualTo("REJECTED");
+        mvc.perform(post("/api/v1/cost/standards/{id}/submit", revId).header("Authorization", admin.bearer()))
+                .andExpect(status().isOk());
         mvc.perform(post("/api/v1/cost/standards/{id}/approve", revId).header("Authorization", approver.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("EFFECTIVE"));

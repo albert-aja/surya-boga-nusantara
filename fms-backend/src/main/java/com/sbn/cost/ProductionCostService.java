@@ -1,10 +1,11 @@
 package com.sbn.cost;
 
+import com.sbn.approval.ApprovalService;
+import com.sbn.approval.ApprovalSubmitCommand;
 import com.sbn.item.ItemInfo;
 import com.sbn.item.ItemQuery;
 import com.sbn.platform.audit.AuditService;
 import com.sbn.platform.cost.WorkOrderCostPort;
-import com.sbn.platform.events.ApprovalRequestedEvent;
 import com.sbn.platform.scope.FactoryDirectory;
 import com.sbn.platform.scope.ScopeGuard;
 import com.sbn.platform.web.BusinessRuleException;
@@ -26,7 +27,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,7 +56,7 @@ class ProductionCostService {
     private final CostSupportService support;
     private final ScopeGuard scope;
     private final AuditService audit;
-    private final ApplicationEventPublisher events;
+    private final ApprovalService approvals;
     private final JsonMapper json;
     private final Clock clock;
 
@@ -68,7 +68,7 @@ class ProductionCostService {
             OverheadPoolRepository poolRepo, OverheadAllocationRuleRepository ohRuleRepo,
             StandardCostQuery standardQuery, WorkOrderCostPort woPort, ItemQuery items,
             FactoryDirectory factories, CostSupportService support, ScopeGuard scope,
-            AuditService audit, ApplicationEventPublisher events,
+            AuditService audit, ApprovalService approvals,
             JsonMapper json, Clock clock) {
         this.ledgerRepo = ledgerRepo;
         this.prodRepo = prodRepo;
@@ -87,7 +87,7 @@ class ProductionCostService {
         this.support = support;
         this.scope = scope;
         this.audit = audit;
-        this.events = events;
+        this.approvals = approvals;
         this.json = json;
         this.clock = clock;
     }
@@ -594,8 +594,7 @@ class ProductionCostService {
 
         CostAdjustmentResponse res = toAdjDto(adj);
         audit.record("COST_ADJUSTMENT_SUBMITTED", "cost_adjustment", adj.getId(), adj.getFactoryId(), null, res);
-        events.publishEvent(new ApprovalRequestedEvent("COST_ADJUSTMENT", adj.getId(),
-                adj.getReasonCode(), adj.getFactoryId(), "COST_ADJUST_APPROVE", actor));
+        approvals.submit(command(adj, actor));
         return res;
     }
 
@@ -607,7 +606,16 @@ class ProductionCostService {
         }
         UUID actor = support.currentActor();
         CostValidation.requireDifferentActors(adj.getPreparedBy(), actor, "approve");
+        approvals.ensurePending(command(adj, adj.getPreparedBy()));
+        approvals.approveByDocument("COST_ADJUSTMENT", adjId, null, "WEB", null);
+        return toAdjDto(findAdj(adjId));
+    }
 
+    void completeApproval(UUID adjId, UUID actor) {
+        CostAdjustment adj = findAdj(adjId);
+        if (adj.getStatus() != CostAdjustmentStatus.SUBMITTED) {
+            throw new BusinessRuleException("Can only approve SUBMITTED adjustment (current: " + adj.getStatus() + ")");
+        }
         ProductionCost oldPc = findProd(adj.getProductionCostId());
         if (oldPc.getStatus() != ProductionCostStatus.FINAL) {
             throw new ConflictException("Target production cost is no longer FINAL");
@@ -740,7 +748,6 @@ class ProductionCostService {
 
         CostAdjustmentResponse res = toAdjDto(adj);
         audit.record("COST_ADJUSTMENT_APPROVED", "cost_adjustment", adj.getId(), adj.getFactoryId(), null, res);
-        return res;
     }
 
     CostAdjustmentResponse rejectAdjustment(UUID adjId, RejectRequest req) {
@@ -751,17 +758,39 @@ class ProductionCostService {
         }
         UUID actor = support.currentActor();
         CostValidation.requireDifferentActors(adj.getPreparedBy(), actor, "reject");
+        approvals.ensurePending(command(adj, adj.getPreparedBy()));
+        approvals.rejectByDocument("COST_ADJUSTMENT", adjId, req.reason(), "WEB", null);
+        return toAdjDto(findAdj(adjId));
+    }
 
+    void completeRejection(UUID adjId, UUID actor, String reason) {
+        CostAdjustment adj = findAdj(adjId);
+        if (adj.getStatus() != CostAdjustmentStatus.SUBMITTED) {
+            throw new BusinessRuleException("Can only reject SUBMITTED adjustment (current: " + adj.getStatus() + ")");
+        }
         adj.setStatus(CostAdjustmentStatus.REJECTED);
-        adj.setRejectionReason(req.reason().trim());
+        adj.setRejectionReason(reason.trim());
         adj = adjRepo.saveAndFlush(adj);
 
         CostAdjustmentResponse res = toAdjDto(adj);
         audit.record("COST_ADJUSTMENT_REJECTED", "cost_adjustment", adj.getId(), adj.getFactoryId(), null, res);
-        return res;
     }
 
-    // ------------------------------------------------------------ Variance Report
+void completeCancellation(UUID adjId) {
+        CostAdjustment adj = findAdj(adjId);
+        if (adj.getStatus() != CostAdjustmentStatus.SUBMITTED) {
+            throw new BusinessRuleException("Can only cancel a SUBMITTED adjustment (current: " + adj.getStatus() + ")");
+        }
+        adj.setStatus(CostAdjustmentStatus.DRAFT);
+        adjRepo.saveAndFlush(adj);
+    }
+
+    private static ApprovalSubmitCommand command(CostAdjustment adj, UUID requestedBy) {
+        return new ApprovalSubmitCommand("COST_ADJUSTMENT", adj.getId(), adj.getReasonCode(), adj.getFactoryId(), null,
+                requestedBy, null, null);
+    }
+
+        // ------------------------------------------------------------ Variance Report
     @Transactional(readOnly = true)
     VarianceReportResponse variances(UUID factoryId, UUID woId) {
         List<ProductionCost> finals;

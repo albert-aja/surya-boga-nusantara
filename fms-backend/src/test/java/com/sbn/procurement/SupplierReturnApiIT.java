@@ -15,6 +15,7 @@ import com.sbn.inventory.InventoryPostingService;
 import com.sbn.inventory.LotSpec;
 import com.sbn.inventory.MovementKind;
 import com.sbn.inventory.PostingCommand;
+import com.sbn.support.ApprovalSteps;
 import com.sbn.support.PostgresIT;
 import com.sbn.support.TestDecoderConfig;
 import com.sbn.support.TestUsers;
@@ -81,34 +82,80 @@ class SupplierReturnApiIT extends PostgresIT {
         viewerA = TestUsers.create(jdbc, "VIEWER", "FACTORY", fa);
     }
 
-    @Test
-    void supplierReturnApproveDispatchIdempotentAndScopeIsolation() throws Exception {
-        MvcResult createRes = mvc.perform(post("/api/v1/supplier-returns")
+    private ApprovalSteps approvals() {
+        return new ApprovalSteps(mvc, jdbc);
+    }
+
+    private String createDraft() throws Exception {
+        MvcResult res = mvc.perform(post("/api/v1/supplier-returns")
                         .header("Authorization", mgrA.bearer())
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {
-                                  "warehouseId": "%s",
-                                  "supplierId": "%s",
-                                  "reasonCode": "DEFECTIVE_LOT",
-                                  "note": "Failed incoming inspection",
-                                  "lines": [
-                                    {
-                                      "itemId": "%s",
-                                      "binId": "%s",
-                                      "lotId": "%s",
-                                      "qty": 4,
-                                      "uom": "PCS",
-                                      "inventoryClass": "RAW",
-                                      "disposition": "RETURN"
-                                    }
-                                  ]
-                                }""".formatted(whA, supplierId, itemId, binA, lotId)))
+                                {"warehouseId":"%s","supplierId":"%s","reasonCode":"DEFECTIVE_LOT",
+                                 "lines":[{"itemId":"%s","binId":"%s","lotId":"%s","qty":4,"uom":"PCS",
+                                           "inventoryClass":"RAW","disposition":"RETURN"}]}"""
+                                .formatted(whA, supplierId, itemId, binA, lotId)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("DRAFT"))
                 .andReturn();
-        String srtId = JSON.readTree(createRes.getResponse().getContentAsString()).get("id").asText();
+        return JSON.readTree(res.getResponse().getContentAsString()).get("id").asText();
+    }
+
+    private String submitted() throws Exception {
+        String id = createDraft();
+        mvc.perform(post("/api/v1/supplier-returns/{id}/submit", id).header("Authorization", mgrA.bearer()))
+                .andExpect(status().isOk());
+        return id;
+    }
+
+    private void expectStatus(String id, String expected) throws Exception {
+        mvc.perform(get("/api/v1/supplier-returns/{id}", id).header("Authorization", mgrA.bearer()))
+                .andExpect(jsonPath("$.status").value(expected));
+    }
+
+    @Test
+    void submitCreatesARequestAndTheInboxApprovesIt() throws Exception {
+        String id = submitted();
+        assertThat(approvals().requestStatus("SUPPLIER_RETURN", id)).isEqualTo("PENDING");
+
+        approvals().approveFromInbox("SUPPLIER_RETURN", id, mgrA2);
+
+        expectStatus(id, "APPROVED");
+    }
+
+    @Test
+    void aReturnSubmittedBeforeTheEngineCanStillBeApproved() throws Exception {
+        String id = submitted();
+        approvals().forget("SUPPLIER_RETURN", id);
+
+        mvc.perform(post("/api/v1/supplier-returns/{id}/approve", id).header("Authorization", mgrA2.bearer()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
+        assertThat(approvals().requestStatus("SUPPLIER_RETURN", id)).isEqualTo("APPROVED");
+    }
+
+    @Test
+    void anotherManagerCanCancelASubmittedReturn() throws Exception {
+        String id = submitted();
+
+        mvc.perform(post("/api/v1/supplier-returns/{id}/cancel", id).header("Authorization", mgrA2.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"no longer needed\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        assertThat(approvals().requestStatus("SUPPLIER_RETURN", id)).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void cancellingTheRequestPutsTheReturnBackToDraft() throws Exception {
+        String id = submitted();
+
+        approvals().cancel("SUPPLIER_RETURN", id, mgrA);
+
+        expectStatus(id, "DRAFT");
+    }
+
+    @Test
+    void supplierReturnApproveDispatchIdempotentAndScopeIsolation() throws Exception {
+        String srtId = createDraft();
 
         // Cross-factory 404
         mvc.perform(get("/api/v1/supplier-returns/{id}", srtId).header("Authorization", mgrB.bearer()))

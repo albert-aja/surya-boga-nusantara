@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sbn.support.ApprovalSteps;
 import com.sbn.support.PostgresIT;
 import com.sbn.support.TestDecoderConfig;
 import com.sbn.support.TestUsers;
@@ -180,6 +181,7 @@ class ProductionCostApiIT extends PostgresIT {
         mvc.perform(post("/api/v1/cost/adjustments/{id}/approve", adjId).header("Authorization", approver.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resultingCostVersion").value(2));
+        assertThat(new ApprovalSteps(mvc, jdbc).requestStatus("COST_ADJUSTMENT", adjId)).isEqualTo("APPROVED");
 
         mvc.perform(get("/api/v1/cost/production/{id}", prodId).header("Authorization", admin.bearer()))
                 .andExpect(status().isOk())

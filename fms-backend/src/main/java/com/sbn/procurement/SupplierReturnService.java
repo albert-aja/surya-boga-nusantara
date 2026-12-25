@@ -1,5 +1,7 @@
 package com.sbn.procurement;
 
+import com.sbn.approval.ApprovalService;
+import com.sbn.approval.ApprovalSubmitCommand;
 import com.sbn.inventory.InventoryClass;
 import com.sbn.inventory.InventoryPostingService;
 import com.sbn.inventory.LotSpec;
@@ -11,7 +13,6 @@ import com.sbn.item.ItemQuery;
 import com.sbn.item.UomService;
 import com.sbn.platform.audit.AuditService;
 import com.sbn.platform.audit.AuditablePrincipal;
-import com.sbn.platform.events.ApprovalRequestedEvent;
 import com.sbn.platform.idempotency.Idempotency;
 import com.sbn.platform.numbering.NumberingService;
 import com.sbn.platform.scope.FactoryDirectory;
@@ -47,7 +48,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -75,13 +75,13 @@ class SupplierReturnService {
     private final InventoryPostingService posting;
     private final ScopeGuard scope;
     private final AuditService audit;
-    private final ApplicationEventPublisher events;
+    private final ApprovalService approvals;
     private final Clock clock;
 
     SupplierReturnService(JdbcTemplate jdbc, SupplierQuery suppliers, ItemQuery items, UomService uoms,
                           ScopeCatalog catalog, FactoryDirectory factories, NumberingService numbering,
                           InventoryPostingService posting, ScopeGuard scope, AuditService audit,
-                          ApplicationEventPublisher events, Clock clock) {
+                          ApprovalService approvals, Clock clock) {
         this.jdbc = jdbc;
         this.named = new NamedParameterJdbcTemplate(jdbc);
         this.suppliers = suppliers;
@@ -93,7 +93,7 @@ class SupplierReturnService {
         this.posting = posting;
         this.scope = scope;
         this.audit = audit;
-        this.events = events;
+        this.approvals = approvals;
         this.clock = clock;
     }
 
@@ -257,7 +257,7 @@ class SupplierReturnService {
                 update proc.supplier_return
                    set status = 'SUBMITTED', submitted_by = ?, updated_by = ?, updated_at = now(), version = version + 1
                  where id = ?""", me, me, id);
-        events.publishEvent(new ApprovalRequestedEvent("SUPPLIER_RETURN", id, h.no(), h.factoryId(), APPROVE, me));
+        approvals.submit(command(h, me));
         SupplierReturnResponse after = toResponse(loadHeader(id));
         audit.record("SUPPLIER_RETURN_SUBMITTED", "supplier_return", id, h.factoryId(), Map.of("status", h.status()), after);
         return after;
@@ -270,8 +270,15 @@ class SupplierReturnService {
         requireStatus(h, "SUBMITTED", "Only a SUBMITTED supplier return can be approved");
         UUID me = currentStaff();
         SupplierReturnValidation.requireDifferentActor(h.submittedBy(), me, "approve");
+        approvals.ensurePending(command(h, h.submittedBy()));
+        approvals.approveByDocument("SUPPLIER_RETURN", id, req == null ? null : req.note(), "WEB", null);
+        return toResponse(loadHeader(id));
+    }
 
-        String note = req == null ? null : SupplierService.blankToNull(req.note());
+    void completeApproval(UUID id, UUID me, String decisionNote) {
+        ReturnHeader h = lockHeader(id);
+        requireStatus(h, "SUBMITTED", "Only a SUBMITTED supplier return can be approved");
+        String note = SupplierService.blankToNull(decisionNote);
         Instant now = clock.instant();
         jdbc.update("""
                 update proc.supplier_return
@@ -280,7 +287,6 @@ class SupplierReturnService {
                  where id = ?""", me, Timestamp.from(now), note, me, id);
         SupplierReturnResponse after = toResponse(loadHeader(id));
         audit.record("SUPPLIER_RETURN_APPROVED", "supplier_return", id, h.factoryId(), Map.of("status", h.status()), after);
-        return after;
     }
 
     SupplierReturnResponse reject(UUID id, SupplierReturnReasonRequest req) {
@@ -290,17 +296,39 @@ class SupplierReturnService {
         requireStatus(h, "SUBMITTED", "Only a SUBMITTED supplier return can be rejected");
         UUID me = currentStaff();
         SupplierReturnValidation.requireDifferentActor(h.submittedBy(), me, "reject");
+        approvals.ensurePending(command(h, h.submittedBy()));
+        approvals.rejectByDocument("SUPPLIER_RETURN", id, req.reason(), "WEB", null);
+        return toResponse(loadHeader(id));
+    }
 
+    void completeRejection(UUID id, UUID me, String reason) {
+        ReturnHeader h = lockHeader(id);
+        requireStatus(h, "SUBMITTED", "Only a SUBMITTED supplier return can be rejected");
         Instant now = clock.instant();
         jdbc.update("""
                 update proc.supplier_return
                    set status = 'DRAFT', approved_by = ?, decided_at = ?, decision_note = ?,
                        updated_by = ?, updated_at = now(), version = version + 1
-                 where id = ?""", me, Timestamp.from(now), req.reason().trim(), me, id);
+                 where id = ?""", me, Timestamp.from(now), reason.trim(), me, id);
         SupplierReturnResponse after = toResponse(loadHeader(id));
         audit.record("SUPPLIER_RETURN_REJECTED", "supplier_return", id, h.factoryId(),
-                Map.of("status", h.status()), Map.of("status", "DRAFT", "reason", req.reason().trim()));
-        return after;
+                Map.of("status", h.status()), Map.of("status", "DRAFT", "reason", reason.trim()));
+    }
+
+    void completeCancellation(UUID id, UUID me) {
+        ReturnHeader h = lockHeader(id);
+        requireStatus(h, "SUBMITTED", "Only a SUBMITTED supplier return can be sent back to draft");
+        jdbc.update("""
+                update proc.supplier_return
+                   set status = 'DRAFT', updated_by = ?, updated_at = now(), version = version + 1
+                 where id = ?""", me, id);
+        audit.record("SUPPLIER_RETURN_SUBMISSION_CANCELLED", "supplier_return", id, h.factoryId(),
+                Map.of("status", h.status()), Map.of("status", "DRAFT"));
+    }
+
+    private static ApprovalSubmitCommand command(ReturnHeader h, UUID requestedBy) {
+        return new ApprovalSubmitCommand("SUPPLIER_RETURN", h.id(), h.no(), h.factoryId(), h.warehouseId(),
+                requestedBy, null, null);
     }
 
     SupplierReturnResponse cancel(UUID id, SupplierReturnReasonRequest req) {
@@ -311,6 +339,7 @@ class SupplierReturnService {
             throw new ConflictException("Only DRAFT or SUBMITTED supplier returns can be cancelled (current: " + h.status() + ")");
         }
         UUID me = currentStaff();
+        approvals.withdraw("SUPPLIER_RETURN", id, "Supplier return cancelled");
         jdbc.update("""
                 update proc.supplier_return
                    set status = 'CANCELLED', decision_note = ?, updated_by = ?, updated_at = now(), version = version + 1
