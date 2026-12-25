@@ -20,6 +20,13 @@ jobs:
           java-version: "21"
           cache: maven
       - run: ./mvnw -B test
+      - name: Keep test reports when tests fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: fms-backend/target/surefire-reports
+          retention-days: 14
 
   web:
     runs-on: ubuntu-latest
