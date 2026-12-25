@@ -1,6 +1,5 @@
 package com.sbn.platform.packaging;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,6 +24,9 @@ public interface PackMatchPort {
     /** The scanned rolls plus every printed roll still issued to the lot's packing orders. */
     Facts facts(UUID lotId, List<UUID> scannedIds, List<String> scannedNos);
 
-    /** The newest output into the lot or issue to its orders: a match older than this is out of date. */
-    Optional<Instant> lastLineChange(UUID lotId);
+    /**
+     * How many outputs into this lot and issues to its work orders there have been. It only grows, so a check that
+     * remembers it is out of date exactly when something it did not see has happened, whatever any clock says.
+     */
+    long lineState(UUID lotId);
 }

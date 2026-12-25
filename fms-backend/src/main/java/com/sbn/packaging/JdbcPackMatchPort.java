@@ -5,7 +5,6 @@ import com.sbn.item.ItemQuery;
 import com.sbn.platform.packaging.PackMatchPort;
 import com.sbn.platform.packaging.WorkOrderHeaderPort;
 import com.sbn.platform.web.BusinessRuleException;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -112,9 +111,12 @@ class JdbcPackMatchPort implements PackMatchPort {
             if (lots.findLotById(id).isEmpty()) throw unknown(id.toString());
             loaded.add(id);
         }
-        for (String no : scannedNos) loaded.add(byNumber(no.trim(), printed));
+        // Film of another product is the likeliest wrong roll, so every item any spec prints on is looked at.
+        Set<UUID> packaging = new LinkedHashSet<>(printed);
+        packaging.addAll(jdbc.queryForList("select distinct packaging_item_id from packaging.spec where packaging_item_id is not null", UUID.class));
+        for (String no : scannedNos) loaded.add(byNumber(no.trim(), packaging));
         // Cartons and glue are issued too; only a roll with art, or of a printed item, belongs on the line check.
-        issued.stream().filter(id -> recorded(id).isPresent() || lots.findLotById(id).map(l -> printed.contains(l.itemId())).orElse(false))
+        issued.stream().filter(id -> recorded(id).isPresent() || lots.findLotById(id).map(l -> packaging.contains(l.itemId())).orElse(false))
                 .forEach(loaded::add);
 
         List<Roll> rolls = new ArrayList<>();
@@ -131,8 +133,8 @@ class JdbcPackMatchPort implements PackMatchPort {
                 .flatMap(e -> art("where v.id = ?", e.getValue(), e.getKey()).stream().findFirst().map(Found::art));
     }
 
-    private UUID byNumber(String lotNo, Set<UUID> printed) {
-        List<UUID> found = lots.findLotsByNo(lotNo).stream().filter(l -> printed.contains(l.itemId()))
+    private UUID byNumber(String lotNo, Set<UUID> packaging) {
+        List<UUID> found = lots.findLotsByNo(lotNo).stream().filter(l -> packaging.contains(l.itemId()) || recorded(l.id()).isPresent())
                 .map(InventoryTraceQuery.LotRef::id).toList();
         if (found.isEmpty()) throw unknown(lotNo);
         if (found.size() > 1) {
@@ -142,11 +144,11 @@ class JdbcPackMatchPort implements PackMatchPort {
     }
 
     private static BusinessRuleException unknown(String what) {
-        return new BusinessRuleException("PACKAGING_LOT_UNKNOWN", "No packaging lot " + what + " for the art of this product");
+        return new BusinessRuleException("PACKAGING_LOT_UNKNOWN", "No packaging lot " + what);
     }
 
     @Override
-    public Optional<Instant> lastLineChange(UUID lotId) {
-        return orders.lastLineChange(lotId);
+    public long lineState(UUID lotId) {
+        return orders.lineState(lotId);
     }
 }

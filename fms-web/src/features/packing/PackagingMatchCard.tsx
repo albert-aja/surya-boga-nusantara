@@ -80,7 +80,7 @@ export default function PackagingMatchCard({ lotId, factoryId, open }: { lotId: 
             <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
               {scanned.map((n) => <Chip key={n} label={n} onDelete={() => setScanned((list) => list.filter((x) => x !== n))} />)}
             </Stack>
-            <Button variant="contained" sx={{ alignSelf: "flex-start" }} disabled={check.isPending}
+            <Button variant="contained" sx={{ alignSelf: "flex-start" }} disabled={scanned.length === 0 || check.isPending}
               onClick={() => check.mutate({ factoryId, packagingLotIds: [], packagingLotNos: scanned } as never)}>
               Check match
             </Button>

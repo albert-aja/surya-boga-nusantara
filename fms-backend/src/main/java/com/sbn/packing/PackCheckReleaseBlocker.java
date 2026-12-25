@@ -69,7 +69,7 @@ class PackCheckReleaseBlocker implements LotReleaseBlocker {
         if (latest.get().blocking()) {
             return Optional.of("Pack-out check PACKAGING_MATCH is blocking (" + latest.get().flagCodes() + "); record a passing check first");
         }
-        if (packaging.lastLineChange(lotId).map(at -> at.isAfter(latest.get().createdAt())).orElse(false)) {
+        if (store.outOfDate(latest.get().id(), packaging.lineState(lotId))) {
             return Optional.of("The PACKAGING_MATCH check is out of date; check the line again");
         }
         return Optional.empty();

@@ -1,7 +1,6 @@
 package com.sbn.wo;
 
 import com.sbn.platform.packaging.WorkOrderHeaderPort;
-import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -47,12 +46,11 @@ class JdbcWorkOrderHeaderPort implements WorkOrderHeaderPort {
     }
 
     @Override
-    public Optional<Instant> lastLineChange(UUID lotId) {
-        var at = jdbc.queryForObject("""
-                select max(recorded_at) from wo.wo_movement
+    public long lineState(UUID lotId) {
+        return jdbc.queryForObject("""
+                select count(*) from wo.wo_movement
                  where (kind = 'OUTPUT' and lot_id = ?)
                     or (kind = 'ISSUE' and wo_id in (select wo_id from wo.wo_movement where kind = 'OUTPUT' and lot_id = ?))""",
-                java.sql.Timestamp.class, lotId, lotId);
-        return Optional.ofNullable(at).map(java.sql.Timestamp::toInstant);
+                Long.class, lotId, lotId);
     }
 }

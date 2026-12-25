@@ -51,14 +51,22 @@ class PackagingMatchService {
             throw new BusinessRuleException("PACKAGING_MATCH_NOT_REQUIRED", "This lot has no packaging art to match");
         }
         LotRef lot = checks.checkable(req.factoryId(), lotId);
-        PackMatchPort.Facts facts = packaging.facts(lotId, Objects.requireNonNullElse(req.packagingLotIds(), List.of()),
-                Objects.requireNonNullElse(req.packagingLotNos(), List.of()));
+        List<UUID> ids = Objects.requireNonNullElse(req.packagingLotIds(), List.of());
+        List<String> nos = Objects.requireNonNullElse(req.packagingLotNos(), List.of());
+        if (ids.isEmpty() && nos.isEmpty()) {
+            throw new BusinessRuleException("PACKAGING_SCAN_REQUIRED", "Scan at least one roll on the line");
+        }
+        // Read before the facts: anything that lands in between makes this check out of date, never silently covered.
+        long seen = packaging.lineState(lotId);
+        PackMatchPort.Facts facts = packaging.facts(lotId, ids, nos);
         PackagingMatchInput input = new PackagingMatchInput(facts.expected().stream().map(PackagingMatchService::art).toList(),
                 facts.loaded().stream()
                         .map(r -> new PackagingMatchInput.LoadedArt(r.lotNo(), r.art() == null ? null : art(r.art()), r.issued())).toList());
         LocalDate today = LocalDate.ofInstant(Instant.now(clock), ZoneOffset.UTC);
         UUID profile = builtIn.ensure(req.factoryId(), rule.code(), today);
-        return checks.record(req.factoryId(), lot, PackCheckService.PACKAGING_MATCH, rule, profile, input, req.deviceTime(), by);
+        PackCheck check = checks.record(req.factoryId(), lot, PackCheckService.PACKAGING_MATCH, rule, profile, input, req.deviceTime(), by);
+        store.sawLine(check.id(), seen);
+        return check;
     }
 
     @Transactional(readOnly = true)
@@ -82,7 +90,7 @@ class PackagingMatchService {
         List<PackagingMatchView.Loaded> loaded = traces.forSubject(factoryId, "LOT", lotId, List.of(rule.code()), 100).stream()
                 .filter(t -> t.id().equals(check.traceId())).findFirst()
                 .map(t -> json.readValue(t.inputsJson(), Input.class).loaded()).orElse(List.of());
-        boolean stale = packaging.lastLineChange(lotId).map(at -> at.isAfter(check.createdAt())).orElse(false);
+        boolean stale = store.outOfDate(check.id(), packaging.lineState(lotId));
         return new PackagingMatchView.Last(check.id(), check.createdAt(), check.flagCodes(), check.blocking(), stale, loaded);
     }
 

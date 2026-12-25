@@ -32,6 +32,10 @@ class PackCheckServiceUnitTest {
     private static final UUID FACTORY = UUID.randomUUID(), ITEM = UUID.randomUUID(), LOT = UUID.randomUUID(), USER = UUID.randomUUID();
 
     static class MemStore implements PackCheckStore {
+        private final java.util.Map<UUID, Long> seen = new java.util.HashMap<>();
+        @Override public void sawLine(UUID checkId, long lineState) { seen.put(checkId, lineState); }
+        @Override public boolean outOfDate(UUID checkId, long lineState) { return !Long.valueOf(lineState).equals(seen.get(checkId)); }
+
         final List<PackCheck> rows = new ArrayList<>();
         public void insert(PackCheck c, UUID by) { rows.add(c); recorders.put(c.id(), by); }
         final java.util.Map<UUID, UUID> recorders = new java.util.HashMap<>();

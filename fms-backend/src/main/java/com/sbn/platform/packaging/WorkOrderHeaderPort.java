@@ -1,6 +1,5 @@
 package com.sbn.platform.packaging;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -22,6 +21,9 @@ public interface WorkOrderHeaderPort {
     /** The lots still with this work order: issued minus returned is above zero. */
     Set<UUID> netIssuedLots(UUID woId);
 
-    /** The newest output of this lot, or issue to a work order that outputs it. */
-    Optional<Instant> lastLineChange(UUID lotId);
+    /**
+     * How many outputs into this lot and issues to its work orders there have been. It only grows, so a check that
+     * remembers it is out of date exactly when something it did not see has happened, whatever any clock says.
+     */
+    long lineState(UUID lotId);
 }

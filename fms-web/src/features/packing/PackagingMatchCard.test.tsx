@@ -50,6 +50,12 @@ describe("PackagingMatchCard", () => {
     expect(api.check.mock.calls[0][1]).toEqual({ factoryId: "fa", packagingLotIds: [], packagingLotNos: ["FILM-2", "FILM-3"], deviceTime: expect.any(String) });
   });
 
+  it("will not check until something is scanned", async () => {
+    view();
+    show();
+    expect(await screen.findByRole("button", { name: "Check match" })).toBeDisabled();
+  });
+
   it("marks the differing plant", async () => {
     view({ last: last({ flagCodes: "PACKAGING_MISMATCH_BLOCK,PLANT_MISMATCH", blocking: true, loaded: [{ lotNo: "FILM-X", art: { ...art, plantCode: "NGW" }, issued: true }] }) });
     show();

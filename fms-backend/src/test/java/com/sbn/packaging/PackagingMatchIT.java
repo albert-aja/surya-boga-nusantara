@@ -148,17 +148,17 @@ class PackagingMatchIT extends PackingRunFixtures {
     }
 
     @Test
-    void lastLineChangeMovesWithOutputAndIssue() throws Exception {
+    void theLineStateMovesWithOutputAndIssue() throws Exception {
         lokaSpec();
         UUID roll = filmRoll("FILM-T");
         UUID wo = packingRun();
         UUID lot = makeFg(wo, "FG-TIME");
-        var first = port.lastLineChange(lot).orElseThrow();
+        long first = port.lineState(lot);
         move(wo, "issues", roll, "0.3");
-        var second = port.lastLineChange(lot).orElseThrow();
-        assertThat(second).isAfter(first);
+        long second = port.lineState(lot);
+        assertThat(second).isGreaterThan(first);
         makeFg(wo, "FG-TIME");
-        assertThat(port.lastLineChange(lot).orElseThrow()).isAfter(second);
+        assertThat(port.lineState(lot)).isGreaterThan(second);
     }
 
     // ------------------------------------------------------------ the check
@@ -414,5 +414,132 @@ class PackagingMatchIT extends PackingRunFixtures {
         lokaSpec();
         UUID lot = packedLot("FILM-EN", "FG-EN");
         eligibility(TestUsers.create(jdbc, "FACTORY_MANAGER", "FACTORY", fb), lot).andExpect(status().isNotFound());
+    }
+
+    // ------------------------------------------------------------ from the branch review
+    /** A film item printed for another product, named by that product's spec. */
+    private UUID otherProductFilm() throws Exception {
+        UUID otherGood = item("FINISHED_GOOD"), otherFilm = item("PACKAGING");
+        jdbc.update("update item.item set gtin = ? where id = ?", PackagingFixtures.gtin(Math.abs(otherGood.hashCode()) % 1_000_000 + 3_000_000), otherGood);
+        jdbc.update("insert into compliance.item_release_rule(item_id, bpom_reg_no) values (?, 'BPOM RI MD 000000000002')", otherGood);
+        otherSpec = draftSpec(otherGood, "DOMESTIC_ID", LOKA_CONTENT, otherFilm);
+        approve(otherSpec, 1);
+        return otherFilm;
+    }
+
+    private UUID otherSpec;
+
+    /** A recipe that takes both films, so that the wrong one can be issued at all. */
+    private void recipeWithBoth(UUID otherFilm) {
+        UUID bom = UUID.randomUUID(), version = UUID.randomUUID();
+        jdbc.update("insert into bom.bom(id, item_id) values (?, ?)", bom, fg);
+        jdbc.update("insert into bom.bom_version(id, bom_id, version_no, base_qty, base_uom, yield_pct) values (?, ?, 1, 1, 'PCS', 100)", version, bom);
+        int line = 1;
+        for (UUID component : List.of(film, otherFilm)) {
+            jdbc.update("insert into bom.bom_line(bom_version_id, line_no, component_item_id, qty_per_base, uom, scrap_pct) values (?, ?, ?, 0.1, 'PCS', 0)",
+                    version, line++, component);
+        }
+        jdbc.update("update bom.bom_version set status = 'APPROVED' where id = ?", version);
+        jdbc.update("update bom.bom set current_version_id = ? where id = ?", version, bom);
+        packingReady = true;
+    }
+
+    @Test
+    void scanningAnotherProductsFilmIsRecordedAsABlock() throws Exception {
+        lokaSpec();
+        UUID lot = packedLot("FILM-MINE", "FG-OTHER");
+        UUID roll = receivedLot(otherProductFilm(), "FILM-THEIRS");
+        recordArt(admin, roll, versionId(otherSpec, 1), fa).andExpect(status().isOk());
+        check(admin, fa, lot, List.of(), List.of("FILM-THEIRS")).andExpect(status().isCreated()).andExpect(jsonPath("$.blocking").value(true));
+    }
+
+    @Test
+    void anIssuedRollOfAnotherProductWithNoArtBlocks() throws Exception {
+        lokaSpec();
+        UUID good = filmRoll("FILM-GOOD");
+        UUID bare = receivedLot(otherProductFilm(), "FILM-BARE");
+        recipeWithBoth(jdbc.queryForObject("select item_id from inv.lot where id = ?", UUID.class, bare));
+        UUID wo = packingRun();
+        move(wo, "issues", good, "0.3");
+        send(post("/api/v1/work-orders/" + wo + "/issues").header("Idempotency-Key", UUID.randomUUID().toString()), admin,
+                "{\"warehouseId\":\"" + whA + "\",\"lines\":[{\"lineNo\":2,\"qty\":0.3,\"lotId\":\"" + bare + "\"}]}").andExpect(status().isOk());
+        UUID lot = makeFg(wo, "FG-BARE");
+        check(admin, fa, lot, List.of(), List.of("FILM-GOOD")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.flagCodes").value(org.hamcrest.Matchers.containsString("NO_ART_RECORDED")));
+    }
+
+    @Test
+    void aLotNumberOnTwoPackagingItemsIsRefused() throws Exception {
+        lokaSpec();
+        UUID lot = makeFg(packingRun(), "FG-DUP");
+        receivedLot(film, "FILM-DUP");
+        receivedLot(otherProductFilm(), "FILM-DUP");
+        check(admin, fa, lot, List.of(), List.of("FILM-DUP")).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PACKAGING_LOT_AMBIGUOUS"));
+    }
+
+    @Test
+    void aCheckNeedsSomethingScanned() throws Exception {
+        lokaSpec();
+        UUID lot = packedLot("FILM-NS", "FG-NS");
+        check(admin, fa, lot, List.of(), List.of()).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PACKAGING_SCAN_REQUIRED"));
+    }
+
+    @Test
+    void twoPackingOrdersWithDifferentPinsAreBothExpected() throws Exception {
+        lokaSpec();
+        UUID first = packingRun();
+        send(post(SPECS + "/" + spec + "/versions"), admin, PackagingFixtures.versionBody(LOKA_CONTENT)).andExpect(status().isCreated());
+        approve(spec, 2);
+        UUID second = packingRun();
+        makeFg(first, "FG-TWO");
+        UUID lot = makeFg(second, "FG-TWO");
+        assertThat(port.facts(lot, List.of(), List.of()).expected()).extracting(PackMatchPort.Art::versionNo).containsExactlyInAnyOrder(1, 2);
+    }
+
+    @Test
+    void aChangeTheCheckDidNotSeeMakesItStaleWhateverTheClocksSay() throws Exception {
+        lokaSpec();
+        UUID film1 = filmRoll("FILM-CK1"), film2 = filmRoll("FILM-CK2");
+        UUID wo = packingRun();
+        move(wo, "issues", film1, "0.3");
+        UUID lot = makeFg(wo, "FG-CK");
+        check(admin, fa, lot, List.of(), List.of("FILM-CK1")).andExpect(status().isCreated());
+        // As when the issue's transaction began before the check was stamped, or the application clock runs ahead.
+        tx.executeWithoutResult(t -> {
+            jdbc.execute("set local session_replication_role = replica"); // the check row is append-only
+            jdbc.update("update pack.pack_check set created_at = created_at + interval '1 hour' where lot_id = ?", lot);
+        });
+        move(wo, "issues", film2, "0.3");
+        refusedRelease(checker, lot, "PACK_CHECK_STALE");
+    }
+
+    @Test
+    void outputThatRacesAReleaseStillEndsInQuarantine() throws Exception {
+        lokaSpec();
+        UUID wo = packingRun();
+        UUID lot = makeFg(wo, "FG-RACE");
+        var released = new java.util.concurrent.CountDownLatch(1);
+        var releasing = java.util.concurrent.CompletableFuture.runAsync(() -> tx.executeWithoutResult(t -> {
+            jdbc.queryForList("select id from inv.lot where id = ? for update", lot);
+            jdbc.update("update inv.lot set status = 'AVAILABLE' where id = ?", lot);
+            released.countDown();
+            jdbc.execute("select pg_sleep(3)");
+        }));
+        assertThat(released.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        makeFg(wo, "FG-RACE");
+        releasing.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        assertThat(lotStatus(lot)).isEqualTo("QUARANTINE");
+    }
+
+    @Test
+    void aProductWithPackagingArtMustBeLotTracked() throws Exception {
+        lokaSpec();
+        approvedBomOf(fg, film);
+        packingReady = true;
+        jdbc.update("update item.item set is_lot_tracked = false where id = ?", fg);
+        release(createWo(fg), "").andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PACKAGING_ITEM_NOT_LOT_TRACKED"));
     }
 }

@@ -29,6 +29,8 @@ class QaReleaseService {
     private final ReleasePolicy policy;
     private final Clock clock;
     private final PackMatchPort packaging;
+    private static final java.util.Set<String> PACK_CODES =
+            java.util.Set.of("PACK_CHECK_REQUIRED", "BLOCKING_PACK_CHECK", "PACK_CHECK_STALE", "FOUR_EYES_VIOLATION");
 
     QaReleaseService(LotLookup lots, PackCheckStore store, ProcessProfileService profiles, LotReleaser releaser, ReleasePolicy policy, Clock clock,
                      PackMatchPort packaging) {
@@ -63,7 +65,10 @@ class QaReleaseService {
         if (!lot.factoryIds().contains(factoryId)) throw new NotFoundException("Lot not found");
         if (!"QUARANTINE".equals(lot.status())) return List.of(new ReleaseProblem("LOT_NOT_IN_QUARANTINE", notInQuarantine(lot)));
         List<ReleaseProblem> problems = new ArrayList<>(problems(factoryId, lot, by));
-        releaser.otherBlockReasons(lotId).forEach(reason -> problems.add(new ReleaseProblem("RELEASE_BLOCKED", reason)));
+        // Our own pack blocker repeats what is listed above, unless it looked further: a profile in another factory.
+        boolean packListed = problems.stream().anyMatch(p -> PACK_CODES.contains(p.code()));
+        releaser.refusals(lotId).stream().filter(r -> !r.packCheck() || !packListed)
+                .forEach(r -> problems.add(new ReleaseProblem("RELEASE_BLOCKED", r.reason())));
         return problems;
     }
 
@@ -98,7 +103,7 @@ class QaReleaseService {
         if (latest.get().blocking()) {
             return problem("BLOCKING_PACK_CHECK", "The latest PACKAGING_MATCH check is blocking (" + latest.get().flagCodes() + ")");
         }
-        if (packaging.lastLineChange(lotId).map(at -> at.isAfter(latest.get().createdAt())).orElse(false)) {
+        if (store.outOfDate(latest.get().id(), packaging.lineState(lotId))) {
             return problem("PACK_CHECK_STALE", "The PACKAGING_MATCH check is out of date; check the line again");
         }
         if (store.recordedBy(latest.get().id()).filter(by::equals).isPresent()) {

@@ -69,13 +69,14 @@ public class LotStatusService {
         return new LotStatusChange(lotId, lotNo, previous, normalized, expiresAt);
     }
 
-    /** Whether some blocker would refuse moving this lot to AVAILABLE now. */
-    @Transactional(readOnly = true)
     /** Every blocker's reason, for showing them before a release is tried. */
+    @Transactional(readOnly = true)
     public java.util.List<String> releaseBlockReasons(UUID lotId) {
         return releaseGuard.releaseBlockReasons(lotId);
     }
 
+    /** Whether some blocker would refuse moving this lot to AVAILABLE now. */
+    @Transactional(readOnly = true)
     public boolean releaseBlocked(UUID lotId) {
         return releaseGuard.releaseBlockReason(lotId).isPresent();
     }

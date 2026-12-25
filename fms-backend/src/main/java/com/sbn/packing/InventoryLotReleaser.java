@@ -23,10 +23,9 @@ class InventoryLotReleaser implements LotReleaser {
         lotStatuses.transitionStatus(lotId, factoryId, "AVAILABLE", "QA_RELEASE", lotId, reason);
     }
 
-    /** The pack checks are left out: the release service lists those itself, each with its own code. */
     @Override
-    public List<String> otherBlockReasons(UUID lotId) {
+    public List<Refusal> refusals(UUID lotId) {
         String own = packChecks.blockReason(lotId).orElse(null);
-        return lotStatuses.releaseBlockReasons(lotId).stream().filter(reason -> !reason.equals(own)).toList();
+        return lotStatuses.releaseBlockReasons(lotId).stream().map(reason -> new Refusal(reason, reason.equals(own))).toList();
     }
 }

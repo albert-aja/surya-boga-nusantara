@@ -169,4 +169,17 @@ class QaReleaseServiceUnitTest {
         assertThatThrownBy(() -> service.release(UUID.randomUUID(), LOT, NOTE, USER)).isInstanceOf(NotFoundException.class);
         assertThat(released).isEmpty();
     }
+
+    @Test
+    void theDryRunShowsAPackBlockerItDidNotListItself() {
+        LotReleaser holding = new LotReleaser() {
+            @Override public void release(UUID lotId, UUID factoryId, String reason) { }
+            @Override public java.util.List<Refusal> refusals(UUID lotId) {
+                return java.util.List.of(new Refusal("Held by another factory's profile", true));
+            }
+        };
+        var dryRun = new QaReleaseService(lots, store, profiles, holding, policy, CLOCK, new NoPackMatch());
+        assertThat(dryRun.eligibility(FACTORY, LOT, CHECKER)).extracting(ReleaseProblem::message)
+                .containsExactly("Held by another factory's profile");
+    }
 }

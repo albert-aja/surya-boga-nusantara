@@ -6,6 +6,8 @@ import java.util.UUID;
 interface LotReleaser {
     void release(UUID lotId, UUID factoryId, String reason);
 
-    /** Why other modules would refuse the release. */
-    default java.util.List<String> otherBlockReasons(UUID lotId) { return java.util.List.of(); }
+    /** One blocker's refusal. {@code packCheck} marks our own, which the release service may have listed already. */
+    record Refusal(String reason, boolean packCheck) { }
+
+    default java.util.List<Refusal> refusals(UUID lotId) { return java.util.List.of(); }
 }
