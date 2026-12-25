@@ -171,6 +171,85 @@ Per `GEMINI.md`, the project targets bilingual **English & Bahasa Indonesia** wi
 | `FERMENTATION` | Process | `elapsedHours`, `lastPh`, `lastBrix`, `lastTempC`, `brixDropRatePerHour` | `STAGE_*` / `HARVEST_WINDOW_OPEN` (`INFO`), `HARVEST_WINDOW_MISSED` / `TEMP_DRIFT_*` / `OVER_ACIDIFICATION_RISK` (`WARN`), `STUCK_FERMENTATION` / `CONTAMINATION_OR_ANOMALY` (`BLOCK`) | `POST /api/v1/process/rule-checks` |
 | `CIP_VERIFY` | Sanitation | `failedChecks` | `CIP_VERIFIED` (`INFO`), `CIP_FAILED_RESANITIZE` (`BLOCK`) | `POST /api/v1/process/rule-checks` |
 
+#### Rule Formulas
+Taken from `com.sbn.engine.rules`. Limits such as $d_{soon}$ or $T_{ref}$ are process-profile parameters. Rounding is left out.
+
+**Intake**
+
+- `HALAL_CERT_GATE`, using the covering certificate with the latest end date (no certificate or none covering is `BLOCK`); `WARN` when $d \le d_{soon}$:
+
+$$d = \text{validTo} - \text{onDate}$$
+
+- `AQL_SAMPLING`, with $x$ defective units in a sample of $n$. Accept if $D \le D_{accept}$, conditional if $D \le D_{cond}$, else reject:
+
+$$D = \frac{x}{n} \times 100$$
+
+- `WATER_ACTIVITY` (moisture above its optional maximum also forces redrying):
+
+$$\text{result} = \begin{cases} \text{safe} & a_w < a_{stable} \\ \text{mold risk} & a_{stable} \le a_w \le a_{mold} \\ \text{redry} & a_w > a_{mold} \end{cases}$$
+
+**Formulation**
+
+- `BAKERS_PERCENT`, with base mass $B$, line percent $p_i$ and mixer capacity $M_{max}$. `BLOCK` when $M > M_{max}$; `WARN` when hydration is outside $[h_{min}, h_{max}]$:
+
+$$m_i = \frac{B\,p_i}{100} \qquad M = B + \sum_i m_i \qquad N_{batches} = \left\lceil \frac{M}{M_{max}} \right\rceil$$
+
+- `BRINE`, with salt, water and product water masses. `BLOCK` when $S < S_{min}$ or nitrite ppm exceeds its maximum:
+
+$$S = \frac{m_{salt}}{m_{water} + m_{product\,water} + m_{salt}} \times 100$$
+
+- `SEASONING_RATIO`, under-applied when $r < r_{min}$, over-applied when $r > r_{max}$, clumping when $r > r_{clump}$:
+
+$$r = \frac{1000\,m_{seasoning}}{m_{base}} \quad [\text{g/kg}]$$
+
+- `PEARSON_STANDARDIZATION`, valid for $c_L \le c_T \le c_H$, batch mass $M$:
+
+$$m_H = M\,\frac{c_T - c_L}{c_H - c_L} \qquad m_L = M - m_H$$
+
+**Drying, thermal and cold chain**
+
+- `MOISTURE_CURVE`, with first weight $W_0$ and last weight $W_n$. Case-hardening risk when $v > v_{max}$; over-dried when $L > L_{target} + \delta$; target hit when $L \ge L_{target}$. The projection $t_{left}$ applies only while $L < L_{target}$ and $v > 0$:
+
+$$L = \frac{W_0 - W_n}{W_0} \times 100 \qquad v = \frac{100\,(W_{n-1} - W_n)}{W_0\,\Delta t_{hours}} \qquad t_{left} = 60\,\frac{L_{target} - L}{v} \ \text{min}$$
+
+- `PU_STERILITY` (PU / F0), trapezoid rule with $\Delta t_i$ in minutes. Verified when $PU \ge PU_{target}$:
+
+$$PU = \sum_{i} \frac{10^{(T_i - T_{ref})/z} + 10^{(T_{i+1} - T_{ref})/z}}{2}\,\Delta t_i$$
+
+- `RAPID_COOLING`, timed from the last reading of the first hot run ($T \ge T_{hot}$). Breach if either stage runs over, including a stage still open:
+
+$$t(T_{hot} \to T_{mid}) \le t_{1,max} \qquad t(T_{mid} \to T_{cold}) \le t_{2,max}$$
+
+- `FREEZING_TIME` (Plank, slab of thickness $a$, shape factors $P$, $R$, result in seconds, reported in hours). Slow freeze when actual time exceeds $f_{slow}\,t$:
+
+$$t = \frac{\rho\,L}{T_f - T_a}\left(\frac{P\,a}{h} + \frac{R\,a^2}{k}\right)$$
+
+- `FRYING_OIL`, discard when $TPM \ge TPM_{discard}$ or $FFA \ge FFA_{discard}$; otherwise filter when either reaches its filter limit, or hours or batches reach their optional maximum.
+
+- `Q10_SHELF_LIFE`, with $\Delta t_i$ in hours and $T_i$ the temperature at the start of the interval. Expired when $R \le 0$, low when $R < R_{low}$:
+
+$$C = \sum_{i} \Delta t_i \, Q_{10}^{(T_i - T_{ref})/10} \qquad R = R_0 - C$$
+
+**Packing**
+
+- `NET_WEIGHT`, with label weight $W_L$, tolerance $MAV$, $n$ samples $w_i$ and $n_{T1}$ samples below $T_1$:
+
+$$T_1 = W_L - MAV \qquad T_2 = W_L - 2\,MAV \qquad \bar{w} = \frac{1}{n}\sum_{i=1}^{n} w_i$$
+
+$$\text{BLOCK if } \ \bar{w} < W_L \ \lor \ \min_i w_i < T_2 \ \lor \ \frac{100\,n_{T1}}{n} > s_{max}$$
+
+$$g = \max(0,\ \bar{w} - W_L) \qquad G_{kg} = \frac{g \times N_{units}}{1000}$$
+
+- `MAP_GAS`, `BLOCK` when $O_2 > O_{2,max}$ or the seal test fails; `WARN` when the seal test did not fail and $CO_2 \notin [CO_{2,min}, CO_{2,max}]$.
+
+**Process and sanitation**
+
+- `FERMENTATION`, with Brix $b$ at the last two readings. The stage is the first match of: active ($v_b \ge v_{active}$), conditioning ($pH \le pH_{target}$), lag (elapsed $\le t_{lag}$), else stuck:
+
+$$v_b = \frac{b_{n-1} - b_n}{\Delta t_{hours}}$$
+
+- `CIP_VERIFY`, counting failed checks over wash, rinse and sanitize. Every stage checks duration and flow; wash and sanitize also check temperature and concentration band. A missing stage counts as one failure; pass only when the count is 0.
+
 ### 3.8 Food-Safety Compliance, Packing & QA Release
 - **Backend** (`compliance`, `packing`, `V36`–`V37`, `V40`–`V41`):
   - Halal certificate registry (`/api/v1/compliance/halal-certificates`, revoke), item compliance config (`/api/v1/compliance/items/{itemId}`), release rules (`/release-rules`), lot holds (`/lot-holds`, audited `HALAL_OVERRIDE` with ≥10-char reason).
