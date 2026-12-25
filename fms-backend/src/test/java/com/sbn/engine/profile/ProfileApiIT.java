@@ -83,7 +83,7 @@ class ProfileApiIT extends PostgresIT {
     @Test
     void listsProfileRuleCatalog() throws Exception {
         mvc.perform(get("/api/v1/engine/profiles/rules").header("Authorization", viewer.bearer()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(19))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(20))
                 .andExpect(jsonPath("$[?(@.code=='NET_WEIGHT')].requiresItem").value(true))
                 .andExpect(jsonPath("$[?(@.code=='Q10_SHELF_LIFE')].paramFields[?(@.key=='q10')].max").value(10))
                 .andExpect(jsonPath("$[?(@.code=='Q10_SHELF_LIFE')].paramFields[?(@.key=='q10')].bound").value("POSITIVE"));

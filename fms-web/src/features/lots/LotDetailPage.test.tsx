@@ -8,6 +8,7 @@ const overrideHold = vi.fn();
 const graph = vi.fn();
 
 vi.mock("../packaging/LotArtSection", () => ({ default: ({ lotId }: { lotId: string }) => <div>art of {lotId}</div> }));
+vi.mock("../packing/PackReleaseTab", () => ({ default: ({ lot }: { lot: { header: { lotNo: string } } }) => <div>pack and release of {lot.header.lotNo}</div> }));
 vi.mock("./api", () => ({
   lotsApi: {
     get: (id: string) => get(id),
@@ -139,5 +140,19 @@ describe("LotDetailPage", () => {
       expect(await screen.findByRole("link", { name: "INS-1" })).toHaveAttribute("href", "/quality/inspections/i1");
       expect(screen.queryByRole("link", { name: "LOT-001" })).not.toBeInTheDocument();
     });
+  });
+
+  it("has the pack and release tab only for people who check or release", async () => {
+    get.mockResolvedValue(detail);
+    checks.mockResolvedValue([]);
+    as(["QC_VIEW"]);
+    const first = render();
+    await screen.findByText("LOT-001");
+    expect(screen.queryByRole("tab", { name: "Pack & release" })).not.toBeInTheDocument();
+    first.unmount();
+    as(["PACK_CHECK"]);
+    render();
+    await userEvent.click(await screen.findByRole("tab", { name: "Pack & release" }));
+    expect(screen.getByText("pack and release of LOT-001")).toBeInTheDocument();
   });
 });

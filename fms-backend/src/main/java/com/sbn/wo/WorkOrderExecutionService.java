@@ -118,9 +118,8 @@ class WorkOrderExecutionService {
     }
 
     /** Items flagged for QA/BPOM release start their output lots in quarantine; everything else is unchanged. */
-    private String initialOutputStatus(UUID itemId) {
-        OutputReleaseGate gate = outputGate.getIfAvailable();
-        return gate == null ? "AVAILABLE" : gate.initialLotStatus(itemId);
+    private String initialOutputStatus(UUID itemId, UUID woId) {
+        return outputGate.stream().anyMatch(g -> "QUARANTINE".equals(g.initialLotStatus(itemId, woId))) ? "QUARANTINE" : "AVAILABLE";
     }
 
     // ------------------------------------------------------------ queries
@@ -360,7 +359,7 @@ class WorkOrderExecutionService {
                 throw new BusinessRuleException("Output would bring the total to " + plain(o.completedBaseQty().add(base)) + " " + item.baseUom() + ", above the limit of "
                         + plain(cap) + " (110% of the planned quantity)");
             }
-            LotSpec lot = req.lotNo() == null || req.lotNo().isBlank() ? null : new LotSpec(req.lotNo().trim(), null, req.manufacturedAt(), req.expiresAt(), initialOutputStatus(item.id()));
+            LotSpec lot = req.lotNo() == null || req.lotNo().isBlank() ? null : new LotSpec(req.lotNo().trim(), null, req.manufacturedAt(), req.expiresAt(), initialOutputStatus(item.id(), o.id()));
             List<String> serials = resolveOutputSerials(item, base, req.serials());
             boolean lotExisted = lot != null && lots.findByItemAndNo(item.id(), lot.lotNo()).isPresent();
             // Semi-finished goods and printed packaging are materials for the next order, and issue and reservation take materials only.

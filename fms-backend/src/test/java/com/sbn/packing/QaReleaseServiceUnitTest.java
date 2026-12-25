@@ -40,11 +40,11 @@ class QaReleaseServiceUnitTest {
     private final LotLookup lots = id -> id.equals(LOT) ? Optional.of(new LotRef(LOT, ITEM, lotStatus, java.util.Set.of(FACTORY))) : Optional.empty();
     private boolean flagged = true, openInspection = false, failedInspection = false;
     private final ReleasePolicy policy = new ReleasePolicy() {
-        public boolean qaReleaseApplies(UUID itemId) { return flagged; }
+        public boolean qaReleaseApplies(UUID itemId, UUID lotId) { return flagged; }
         public boolean hasOpenInspection(UUID lotId) { return openInspection; }
         public boolean hasFailedInspection(UUID lotId) { return failedInspection; }
     };
-    private final QaReleaseService service = new QaReleaseService(lots, store, profiles, releaser, policy, CLOCK);
+    private final QaReleaseService service = new QaReleaseService(lots, store, profiles, releaser, policy, CLOCK, new NoPackMatch());
 
     private void activate(String rule) {
         ProcessProfile p = profiles.create(FACTORY, rule, null, LocalDate.of(2026, 1, 1),
@@ -168,5 +168,18 @@ class QaReleaseServiceUnitTest {
     void claimedFactoryMustHoldTheLot() {
         assertThatThrownBy(() -> service.release(UUID.randomUUID(), LOT, NOTE, USER)).isInstanceOf(NotFoundException.class);
         assertThat(released).isEmpty();
+    }
+
+    @Test
+    void theDryRunShowsAPackBlockerItDidNotListItself() {
+        LotReleaser holding = new LotReleaser() {
+            @Override public void release(UUID lotId, UUID factoryId, String reason) { }
+            @Override public java.util.List<Refusal> refusals(UUID lotId) {
+                return java.util.List.of(new Refusal("Held by another factory's profile", true));
+            }
+        };
+        var dryRun = new QaReleaseService(lots, store, profiles, holding, policy, CLOCK, new NoPackMatch());
+        assertThat(dryRun.eligibility(FACTORY, LOT, CHECKER)).extracting(ReleaseProblem::message)
+                .containsExactly("Held by another factory's profile");
     }
 }

@@ -28,7 +28,7 @@ class PackCheckReleaseBlockerUnitTest {
     private final LotLookup lots = id -> id.equals(LOT) ? Optional.of(new LotRef(LOT, ITEM, "QUARANTINE", holders)) : Optional.empty();
     private final InMemoryProfileRepository repo = new InMemoryProfileRepository();
     private final ProcessProfileService profiles = new ProcessProfileService(repo, CLOCK);
-    private final PackCheckReleaseBlocker blocker = new PackCheckReleaseBlocker(store, lots, profiles, CLOCK);
+    private final PackCheckReleaseBlocker blocker = new PackCheckReleaseBlocker(store, lots, profiles, CLOCK, new NoPackMatch());
 
     private void profile(UUID factory, UUID item, String rule, Map<String, Object> params) {
         ProcessProfile p = profiles.create(factory, rule, item, LocalDate.of(2026, 1, 1), params);

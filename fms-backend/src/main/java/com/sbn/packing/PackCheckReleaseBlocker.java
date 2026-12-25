@@ -1,5 +1,6 @@
 package com.sbn.packing;
 
+import com.sbn.platform.packaging.PackMatchPort;
 import com.sbn.engine.profile.ProcessProfile;
 import com.sbn.engine.profile.ProcessProfileService;
 import com.sbn.platform.compliance.LotReleaseBlocker;
@@ -30,7 +31,10 @@ class PackCheckReleaseBlocker implements LotReleaseBlocker {
     private final ProcessProfileService profiles;
     private final Clock clock;
 
-    PackCheckReleaseBlocker(PackCheckStore store, LotLookup lots, ProcessProfileService profiles, Clock clock) {
+    private final PackMatchPort packaging;
+
+    PackCheckReleaseBlocker(PackCheckStore store, LotLookup lots, ProcessProfileService profiles, Clock clock, PackMatchPort packaging) {
+        this.packaging = packaging;
         this.store = store;
         this.lots = lots;
         this.profiles = profiles;
@@ -53,6 +57,20 @@ class PackCheckReleaseBlocker implements LotReleaseBlocker {
             if (latest.isEmpty() && requiredInAnyHoldingFactory(lot, kind.ruleCode(), today)) {
                 return Optional.of("A " + kind.checkType() + " check is required before this lot can be released");
             }
+        }
+        return matchBlockReason(lotId);
+    }
+
+    /** Required whatever profiles exist, and only as good as the last change on the line. */
+    private Optional<String> matchBlockReason(UUID lotId) {
+        if (!packaging.required(lotId)) return Optional.empty();
+        Optional<PackCheck> latest = store.latest(lotId, PackCheckService.PACKAGING_MATCH);
+        if (latest.isEmpty()) return Optional.of("A PACKAGING_MATCH check is required before this lot can be released");
+        if (latest.get().blocking()) {
+            return Optional.of("Pack-out check PACKAGING_MATCH is blocking (" + latest.get().flagCodes() + "); record a passing check first");
+        }
+        if (store.outOfDate(latest.get().id(), packaging.lineState(lotId))) {
+            return Optional.of("The PACKAGING_MATCH check is out of date; check the line again");
         }
         return Optional.empty();
     }

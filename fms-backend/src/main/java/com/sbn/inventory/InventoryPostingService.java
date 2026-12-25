@@ -303,6 +303,8 @@ public class InventoryPostingService {
 
     /** A repeat receipt or output can pull an already released lot back to QUARANTINE; that change is audited. */
     private void requarantine(UUID lotId, PostingCommand c) {
+        // Wait for a release still in flight: the update alone would not see it, and would let new goods in unchecked.
+        jdbc.queryForList("select id from inv.lot where id = ? for update", UUID.class, lotId);
         if (jdbc.update("update inv.lot set status = 'QUARANTINE', updated_at = now() where id = ? and status = 'AVAILABLE'", lotId) == 1) {
             audit.record("LOT_STATUS_CHANGED", "lot", lotId, c.factoryId(),
                     Map.of("status", "AVAILABLE"),
