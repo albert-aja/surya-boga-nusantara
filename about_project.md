@@ -1,6 +1,6 @@
 # Surya Boga Nusantara — Food Factory Management System (`about_project.md`)
 
-> Last full scan: 2026-12-19 (`main` @ `740c972`)
+> Last full scan: 2026-12-25 (`main` @ `fc18d8f`). Unmerged branch work is listed in Section 4 and is not counted in Sections 1-3.
 > Structure rule: detailed project documentation & implemented features on top, half-built / active work in the middle, prioritized TODO list & recommendations at the bottom. When a task is completed, move it into Section 3 with a detailed explanation and remove it from Section 5.
 
 ---
@@ -35,26 +35,28 @@ Removed on 2026-12-17 in migration `V31__drop_dispatch_and_integration`:
 ### Repository Layout
 | Path | Description |
 |---|---|
-| `fms-backend/` | Java 21 / Spring Boot 4.1.1 modular monolith (package root `com.sbn`). 481 main Java files, 56 `@RestController` classes, 18 active DB schemas, Flyway `V1`–`V46`, 207 test files (88 `*IT` Testcontainers + 107 unit/arch + 12 helpers). |
-| `fms-web/` | React 19 / TypeScript 6 / Vite 8 / MUI 9 SPA (legacy package name `pms-web`). 60 lazy-loaded pages across 23 feature modules, 10 sidebar groups (35 menu entries) + standalone `/station` kiosk, 74 Vitest files / 327 test cases. |
+| `fms-backend/` | Java 21 / Spring Boot 4.1.1 modular monolith (package root `com.sbn`). 513 main Java files, 62 `@RestController` classes, 19 active DB schemas, Flyway `V1`–`V50`, 216 test files (94 `*IT` Testcontainers + 109 `*Test` unit/arch + 13 helpers). |
+| `fms-web/` | React 19 / TypeScript 6 / Vite 8 / MUI 9 SPA (legacy package name `pms-web`). 64 lazy-loaded pages, 25 feature folders, 10 menu groups (42 entries, including `/station`), 98 Vitest files / about 500 test cases. |
 | `fms-mobile/` | Flutter factory-floor mobile app (legacy package `pms_mobile`, UI title `TATA Production`, Dart SDK `^3.12.0`, Flutter `>=3.44.0`). 39 Dart files, 22 flat GoRouter routes, AES-256-GCM encrypted offline write queue (24 command types), 15 test files / 69 tests. |
-| `docker-compose.yml` & `ops/` | 3-service local stack (`pms-postgres`, `pms-backend`, `pms-web`), backup/restore-drill scripts (`.sh`/`.ps1`), smoke tests, k6 load test, Nginx rate-limit config, and RLS spike SQL. |
-| `docs/` | Active food domain specs (`docs/domain/`), food-pivot & flat-print specs/plans (`docs/superpowers/`), ops runbooks (`docs/runbooks/`), untracked food backlog (`docs/recommendations.md`), historical pre-pivot furniture/SMS docs (`docs/architecture/`), and obsolete `docs/feature-recommendations.md`. |
+| `docker-compose.yml` & `ops/` | 3-service local stack (`pms-postgres`, `pms-backend`, `pms-web`), backup/restore-drill scripts (`.sh`/`.ps1`), smoke tests, k6 load test, and Nginx rate-limit config. |
+| `docs/` | Food domain specs (`docs/domain/`), specs and plans (`docs/superpowers/`), ops runbooks (`docs/runbooks/`), food backlog (`docs/recommendations.md`), pre-pivot history (`docs/architecture/`), obsolete `docs/feature-recommendations.md`. |
 | `assets/` | Brand logos (`assets/logo/`) and product packaging/mockup imagery (`assets/products/`). |
-| `.claude/` | Contains an active parallel agent git worktree (`.claude/worktrees/trusting-davinci-e0a821`). |
+| `.claude/` | Local agent git worktrees (see Section 4). |
+| `.github/workflows/` | CI: backend tests and web test + build. |
 
 ---
 
 ## 2. Architecture, Tech Stack & Conventions
 
 ### Backend (`fms-backend/`)
-- **Stack**: Java 21, Spring Boot 4.1.1, PostgreSQL 16 (`postgres:16-alpine`), HikariCP (max 20, 5s timeout), Flyway (`classpath:db/migration`, `V1`–`V46`), Springdoc OpenAPI 2.8.6 (`/v3/api-docs`, `/swagger-ui.html`), Lombok, ArchUnit 1.3.0, Testcontainers 1.20.4.
+- **Stack**: Java 21, Spring Boot 4.1.1, PostgreSQL 16 (`postgres:16-alpine`), HikariCP (max 20, 5s timeout), Flyway (`classpath:db/migration`, `V1`–`V50`), Springdoc OpenAPI 2.8.6 (`/v3/api-docs`, `/swagger-ui.html`), Lombok, ArchUnit 1.3.0, Testcontainers 1.20.4.
 - **Persistence**: Hybrid JPA (`ddl-auto: validate`, `open-in-view: false`) for `org`, `iam`, `item`, `cost`, and parts of `inventory`/`procurement`, plus `JdbcTemplate` stores for `approval`, `bom`, `routing`, `wo`, `qc`, `compliance`, `packing`, `coldchain`, `engine`, and `trace`.
-- **18 Active PostgreSQL Schemas** (after `V31` dropped `integ`): `org`, `iam`, `audit`, `platform`, `item`, `inv`, `proc`, `bom`, `rtg`, `wo`, `notif`, `qc`, `cost`, `approval`, `engine`, `compliance`, `pack`, `cold`.
+- **19 Active PostgreSQL Schemas** (after `V31` dropped `integ`): `org`, `iam`, `audit`, `platform`, `item`, `inv`, `proc`, `bom`, `rtg`, `wo`, `notif`, `qc`, `cost`, `approval`, `engine`, `compliance`, `pack`, `cold`, `packaging`.
 - **Security & Auth**:
   - Stateless OAuth2 Resource Server (`SecurityConfig`, `@EnableMethodSecurity`) with multi-issuer JWT resolution (`JwtIssuerAuthenticationManagerResolver` + `JwksIssuerDecoderFactory`).
   - `IdentityJwtConverter`: token asserts identity only. Validates trusted issuer + `app_metadata.principal_type` in `[staff]`, then loads active local `iam.staff_profile` by `(identity_issuer, auth_subject)` (else `NotAPmsStaffException` → 401). Live grants & permissions load from DB on every request via `ScopeService` → `PmsPrincipal`.
   - **4-tier data scope hierarchy**: `ORG` → `LEGAL_ENTITY` → `FACTORY` → `WAREHOUSE`, enforced in service/query layers via `ScopeContext`, `ScopeGuard`, and `ScopedSpec`. Out-of-scope returns **404**; missing permission returns **403**.
+  - CORS allows `PATCH` from the web origin.
   - `AdminBootstrap`: creates initial `SUPER_ADMIN` (`ORG` scope) when `PMS_BOOTSTRAP_ADMIN_ISSUER` and `PMS_BOOTSTRAP_ADMIN_SUBJECT` are set.
 - **Cross-Cutting Platform Infrastructure** (`com.sbn.platform.*`):
   - `CorrelationIdFilter` (`X-Correlation-Id` echo + MDC logging).
@@ -67,8 +69,8 @@ Removed on 2026-12-17 in migration `V31__drop_dispatch_and_integration`:
 ### Web (`fms-web/`)
 - **Stack**: React `^19.2.8`, TypeScript `~6.0.2` (`es2023`, strict unused/module syntax flags), Vite `^8.2.2`, MUI `^9.4.0` + Emotion, React Router DOM `^7.18.3`, TanStack React Query `^5.102.8` (`retry: false`, `refetchOnWindowFocus: false`), Zustand `^5.0.15`, Axios `^1.20.0`, Supabase JS `^2.112.4`, React Hook Form `^7.87.0` + Zod `^4.5.4`, Notistack `^3.0.2`.
 - **Auth & API Client**: `useSessionBootstrap()` reads `supabase.auth.getSession()` and subscribes to `onAuthStateChange`, calling `GET /api/v1/me` to hydrate `useAuthStore` (clears query cache on user switch/logout). Axios attaches `Authorization: Bearer <token>`; 401 signs out and clears store; other errors trigger snackbar toasts.
-- **Routing & Layout**: 60 lazy-loaded pages with `<Suspense fallback={<PageSkeleton />}>`. Protected layout (`AppLayout`) with permanent 240px left drawer filtered by `visibleNav(hasPermission, hasOrgWide)` across 10 groups / 35 entries, plus standalone kiosk `/station` outside `AppLayout`.
-- **Theming**: MUI light/dark theme (`Inter`, 14px, primary indigo `#4f46e5`/`#818cf8`, secondary emerald `#059669`/`#34d399`), persisted via `useThemeStore` under `localStorage` key `"pms.theme"`.
+- **Routing & Layout**: 64 lazy-loaded pages with `<Suspense fallback={<PageSkeleton />}>`. `AppLayout` has a white brand top bar, an icon menu with folding groups (current group starts open), a "Find a page" box and a slide-in menu on narrow screens. Menu is filtered by `visibleNav(hasPermission, hasOrgWide)`. Unknown URLs redirect to Home.
+- **Theming**: MUI light/dark theme, navy primary (`#0f2547` / `#9dbcf0`) and gold accent (`#e5a52d` / `#f2bd55`), thin borders instead of shadows, sentence-case buttons, persisted under `localStorage` key `"pms.theme"`. Green, amber and red mean status only and always carry a text label. Charts use MUI X Charts; barcodes and QR use `bwip-js`.
 - **Deploy**: Multi-stage `node:22-alpine` → `nginx:alpine` SPA fallback (`try_files $uri $uri/ /index.html`), host port `5174`.
 
 ### Mobile (`fms-mobile/`)
@@ -84,7 +86,7 @@ Removed on 2026-12-17 in migration `V31__drop_dispatch_and_integration`:
 ### Localization Status (Target: English & Bahasa Indonesia)
 Per `GEMINI.md`, the project targets bilingual **English & Bahasa Indonesia** with zero hardcoded UI strings in code.
 - **Current status**: **0% localized** in both `fms-web` and `fms-mobile`.
-  - `fms-web`: No i18n library, no locale JSON files; 100% hardcoded English across 60 pages and 61 flag labels (`flagLabels.ts`). Locale formatting mixes `"en-US"`, browser default, ISO strings, and hardcoded `"IDR"`.
+  - `fms-web`: No i18n library, no locale JSON files; 100% hardcoded English across 64 pages and about 60 flag labels (`flagLabels.ts`). Locale formatting mixes `"en-US"`, browser default, ISO strings, and hardcoded `"IDR"`.
   - `fms-mobile`: No `l10n.yaml`, no `.arb` files, no `flutter_localizations`/`intl`; 100% hardcoded English.
 
 ---
@@ -96,7 +98,7 @@ Per `GEMINI.md`, the project targets bilingual **English & Bahasa Indonesia** wi
   - Multi-tier org hierarchy: `Organization` → `LegalEntity` → `Factory` → `Warehouse` → `Bin`, plus `Workstation`.
   - 3 seeded system roles (`SUPER_ADMIN`, `FACTORY_MANAGER`, `VIEWER`) with scoped grants (`StaffScopeGrant`) and last-admin deactivation guard.
   - Endpoints: `/api/v1/me`, `/api/v1/roles`, `/api/v1/staff` (+ `grants`, `activate`, `deactivate`), `/api/v1/legal-entities`, `/api/v1/factories`, `/api/v1/warehouses`, `/api/v1/warehouses/{id}/bins`, `/api/v1/ops/health-summary`.
-- **Web**: `LoginPage`, `HomePage` (factory/warehouse counts + active scope grants), `FactoryListPage`, `FactoryDetailPage` (dialogs for legal entity, factory, warehouse, bins), `StaffListPage` (`StaffFormDialog`, `StaffGrantsDialog`), `RolesPage` (read-only permission chips), `OpsHealthPage` (DB status, Flyway version, attachment storage check, recent job runs).
+- **Web**: `LoginPage`, `HomePage` (dashboard, see 3.15), `FactoryListPage`, `FactoryDetailPage` (dialogs for legal entity, factory, warehouse, bins), `StaffListPage` (`StaffFormDialog`, `StaffGrantsDialog`), `RolesPage` (read-only permission chips), `OpsHealthPage` (DB status, Flyway version, attachment storage check, recent job runs).
 - **Mobile**: `LoginScreen` (Supabase email/password + `/api/v1/me` staff validation), `HomeScreen` (permission-gated launcher cards + sign out with queue wipe).
 
 ### 3.2 Item Master, UoM & Per-Factory Configuration
@@ -108,14 +110,16 @@ Per `GEMINI.md`, the project targets bilingual **English & Bahasa Indonesia** wi
 ### 3.3 Warehouse & Inventory Core
 - **Backend** (`inventory`, `V6`–`V7`, `V9`, `V14`, `V16`, `V27`–`V28`, `V43`):
   - Single-writer `InventoryPostingService` enforcing ledger/balance consistency across `inv.stock_ledger`, `inv.stock_balance`, `inv.lot`, `inv.serial_unit`, and `inv.reservation`.
-  - Lot lifecycle via `LotStatusService` gated by `LotReleaseGuard` (4 compliance/QC/recall blockers).
+  - Lot lifecycle via `LotStatusService` gated by `LotReleaseGuard` (5 compliance, QC and recall blockers, see 3.8).
+  - **Holds stop use, not only release**: lots with open holds cannot be reserved or issued. Rework can still issue the held lot to its own rework order.
+  - **Minimum shelf life for allocation**: process profile `ALLOCATION_SHELF_LIFE` (`minRemainingDays`) stops reservation of stock that expires too soon; with no profile, only expired stock is refused.
   - Stock adjustments with segregation-of-duties (SoD) approval via shared approval engine.
   - Internal warehouse transfers (`POST /api/v1/transfers/{id}/post|cancel`) and stock counts (`PUT /lines`, `submit/approve/reject/cancel`).
   - Pallets supporting configurable code strategy (`INTERNAL` vs GS1 `SSCC18` via `PMS_PALLET_CODE_STRATEGY`), content replacement, close/reopen, label payload generation + `label_print_log`, and putaway tasks.
   - Replenishment signals (`/api/v1/replenishment-signals`) plus advisory-locked `ExpiryJobService` and `ReorderJobService` (enabled only when `pms.jobs.enabled=true`).
   - Endpoints: `/api/v1/stock` (+ `ledger`, `reconcile`), `/api/v1/lots`, `/api/v1/serials`, `/api/v1/reservations`, `/api/v1/adjustments`, `/api/v1/transfers`, `/api/v1/stock-counts`, `/api/v1/pallets`, `/api/v1/putaway-tasks`, `/api/v1/replenishment-signals`, `/api/v1/reports/inventory(.csv)`.
 - **Web**: `StockPage` (filters + ledger reconciliation), `LedgerPage`, `AdjustmentListPage`, `AdjustmentDetailPage`, `TransfersPage`, `StockCountsPage`, `PalletListPage`, `PalletDetailPage` (+ label dialog), `PutawayListPage`, `PutawayCreatePage`, `PutawayDetailPage`.
-- **Mobile**: `StockLookupScreen` (scan/search serial → lot → item), `AdjustmentScreen` (draft adjustment queued offline), `PutawayScreen` (open tasks, create, text label display), `TransferScreen` (create/post offline), `StockCountScreen` (inline count lines & submit offline). *(See Section 4.6 for raw-ID UX limitations.)*
+- **Mobile**: `StockLookupScreen` (scan/search serial → lot → item), `AdjustmentScreen` (draft adjustment queued offline), `PutawayScreen` (open tasks, create, text label display), `TransferScreen` (create/post offline), `StockCountScreen` (inline count lines & submit offline). *(See Section 4.7 for raw-ID UX limitations.)*
 
 ### 3.4 Procurement & Receiving
 - **Backend** (`procurement`, `V8`, `V19`, `V37`, `V45`):
@@ -135,7 +139,9 @@ Per `GEMINI.md`, the project targets bilingual **English & Bahasa Indonesia** wi
 
 ### 3.6 Work Order Execution, Shifts, Downtime & Station Kiosk
 - **Backend** (`wo`, `org.ShiftService`, `V12`–`V15`, `V39`):
-  - WO lifecycle (`draft → released → in_progress / held → completed / cancelled`): release snapshots BOM/routing and creates FEFO material reservations (`inv.reservation`).
+  - WO lifecycle (`draft → released → in_progress / held → completed / cancelled`): release snapshots BOM/routing, pins the approved packaging spec (see 3.14) and creates FEFO material reservations (`inv.reservation`).
+  - Semi-finished output is stocked as material, so the next order can reserve and issue it.
+  - A repeat output that sends an existing lot back to quarantine writes an audit entry.
   - Idempotent execution endpoints: `start`, `issues`, `returns`, `consumptions`, `scraps`, `outputs` (auto-quarantines BPOM/QA items via `OutputReleaseGateService`, respects `serial_policy`), `defects`, `complete`, `movements` (virtual WIP), `genealogy`, `trace`. Expiry/quarantine override gated by `INV_EXPIRED_OVERRIDE`.
   - Food step-execution endpoints: `POST /api/v1/work-orders/{id}/batch-plan` (Baker's %), `POST .../operations/{seq}/weights`, `POST .../moisture-check`, `GET .../checks`.
   - Shifts, shift calendar, workstation-shift assignments, downtime categories & idempotent start/stop events, and station terminal snapshot (`GET /api/v1/workstations/{workstationId}/station`).
@@ -149,7 +155,7 @@ Per `GEMINI.md`, the project targets bilingual **English & Bahasa Indonesia** wi
   - **Versioned Process Profiles** (`engine.process_profile`): JSONB params validated by `RuleParamCatalog` + `ProfileParamValidator` (`NET_WEIGHT` & `MAP_GAS` require `itemId`). Lifecycle `DRAFT → ACTIVE → RETIRED`; activation **only** via `PROCESS_PROFILE` approval policy (`ProfileActivationOnlyViaApprovalTest`). Lookup prefers item-specific active profile on date, falling back to factory default.
   - **Immutable Audit Trace** (`engine.calculation_trace`): `RuleRunner.run(...)` writes inputs, formula steps, metrics, flags, `profile_id`, `profile_version`, `device_time`, and `server_received_at`. PostgreSQL triggers (`trg_calc_trace_append_only`, `trg_calc_trace_no_truncate`) block `UPDATE`, `DELETE`, and `TRUNCATE` (verified by `CalculationTraceImmutabilityIT`).
   - **Catalog Endpoints**: `GET /api/v1/engine/profiles/rules` and `GET /api/v1/process/rules` serve typed input/param field metadata for catalog-driven UIs.
-- **17 Wired Rules** *(18th rule `CHANGEOVER` exists as pure code only — see Section 4.4)*:
+- **17 Wired Rules** *(`CHANGEOVER` exists as pure code only, see Section 4.4; `PACKAGING_MATCH` is on the unmerged P4 branch)*. Limits are compared on unrounded values; a process check item must match its subject.
 
 | Rule Code | Domain | Key Metrics | Key Flags (`Severity`) | Wired Endpoint / Service |
 |---|---|---|---|---|
@@ -251,16 +257,19 @@ $$v_b = \frac{b_{n-1} - b_n}{\Delta t_{hours}}$$
 - `CIP_VERIFY`, counting failed checks over wash, rinse and sanitize. Every stage checks duration and flow; wash and sanitize also check temperature and concentration band. A missing stage counts as one failure; pass only when the count is 0.
 
 ### 3.8 Food-Safety Compliance, Packing & QA Release
-- **Backend** (`compliance`, `packing`, `V36`–`V37`, `V40`–`V41`):
-  - Halal certificate registry (`/api/v1/compliance/halal-certificates`, revoke), item compliance config (`/api/v1/compliance/items/{itemId}`), release rules (`/release-rules`), lot holds (`/lot-holds`, audited `HALAL_OVERRIDE` with ≥10-char reason).
-  - BPOM metadata check (`bpomRegNo`, ReDoS-safe `SafeRegex` batch-code validation, non-null `expiresAt`).
+- **Backend** (`compliance`, `packing`, `V36`–`V37`, `V40`–`V41`, `V48`–`V49`):
+  - Halal certificate registry (`/api/v1/compliance/halal-certificates`, revoke), item compliance config (`/api/v1/compliance/items/{itemId}`), release rules (`/release-rules`), lot holds (`/lot-holds`).
+  - **Two-person Halal override**: one person requests (reason of at least 10 characters), a different person approves. The lot page shows `AWAITING_SECOND_APPROVAL` in between (`V48`).
+  - **BPOM check**: registration number, batch code (ReDoS-safe `SafeRegex`), expiry, and registration validity window (`bpomValidFrom` / `bpomValidUntil`) judged on the lot's **production date**, not release day (`V49`).
   - Automatic `QUARANTINE` on WO output when `bpomRequired || qaReleaseRequired` (`OutputReleaseGateService`).
-  - Pack checks (`NET_WEIGHT`, `MAP_GAS`) and `QaReleaseService` (`POST /api/v1/packing/lots/{lotId}/qa-release`, requires `QUARANTINE` lot, ≥10-char note, no open/failed QC inspection, passing pack checks).
-  - **4-Blocker `LotReleaseGuard`** enforced on every transition to `AVAILABLE`:
+  - Pack checks `NET_WEIGHT` and `MAP_GAS`, and QA release (`POST /api/v1/packing/lots/{lotId}/qa-release`): lot in `QUARANTINE`, item flagged for QA release, note of at least 10 characters, no open or failed inspection, latest pack checks not blocking, required checks present.
+  - **Four-eyes QA release**: the person who recorded a pack check cannot release that lot. A release with no pack checks still needs only one person.
+  - **5 blockers in `LotReleaseGuard`** on every transition to `AVAILABLE`:
     1. `LotHoldService` (open Halal hold).
-    2. `BpomReleaseBlocker` (registration number, batch code regex, expiry).
-    3. `PackCheckReleaseBlocker` (blocking or missing active item-specific `NET_WEIGHT`/`MAP_GAS` check).
-    4. `RecallHoldBlocker` (lot is subject or un-cleared finding of an open recall).
+    2. `BpomReleaseBlocker` (registration, batch code, validity, expiry).
+    3. `PackCheckReleaseBlocker` (blocking or missing `NET_WEIGHT` / `MAP_GAS` check).
+    4. `NcrHoldBlocker` (open NCR; its own in-progress rework order may still issue the lot).
+    5. `RecallHoldBlocker` (lot is subject of, or un-cleared finding in, an open recall).
 
 ### 3.9 Cold-Chain & FEFO
 - **Backend** (`coldchain`, `V42`):
@@ -273,8 +282,9 @@ $$v_b = \frac{b_{n-1} - b_n}{\Delta t_{hours}}$$
 ### 3.10 Quality Control, NCR, Rework, Traceability, Recall & Lot Hub
 - **Backend** (`qc`, `trace`, `V18`–`V19`, `V38`, `V44`–`V45`):
   - Defect codes, versioned inspection plans, QC inspections (checklist results, defects, attachments upload/download), intake checks (`AQL_SAMPLING`, `WATER_ACTIVITY`) with `IntakeCheckGuard` preventing `PASSED` completion on blocking flags unless `QC_OVERRIDE` + `decisionNote` (`CONDITIONAL`).
-  - NCR lifecycle (`submit/approve/reject/close/cancel`) and linked rework requests (`start/complete/cancel`).
+  - NCR lifecycle (`submit/approve/reject/close/cancel`) and linked rework requests (`start/complete/cancel`). An NCR names the lot and its factory, and its hold cannot be lifted on its own.
   - **Traceability & Recall**: `LotGraphService` walks `FORWARD`, `BACKWARD`, and `BLAST_RADIUS` DAGs (upstream → roots → downstream siblings; depth 1–10, 500-lot cap, `truncated` flag). `RecallService.traceBlastRadius` creates `WAREHOUSE` and `WO` findings (refuses truncated graph unless `acceptTruncated=true`), mass quarantine, and finding clearance (`CLEARED`).
+  - **Exact lineage**: trace links are marked *confirmed* (actual consumed to output lot) or *possible*, and each lot shows its pallets. Lots are shared across factories by design.
   - **Lot Detail Aggregator** (`LotDetailService`): `GET /api/v1/lots/{id}` and `GET /api/v1/lots/{id}/checks` merge header, BPOM/Halal flags, stock balances, producer WOs, open flags, all active holds (compliance, lot status, inspection, recall), and 1-hop traces.
 - **Web** (incl. Food Screens Slices 1 & 2 merged on `main`):
   - Shared `FlagChips` + `RuleResultCard` components (`src/components/flags/`, 61 flag labels).
@@ -285,7 +295,7 @@ $$v_b = \frac{b_{n-1} - b_n}{\Delta t_{hours}}$$
 ### 3.11 Shared Approval Engine & Notifications
 - **Backend** (`approval`, `notification`, `V17`, `V29`):
   - Configurable multi-step `ApprovalPolicy` (`APPROVAL_POLICY_MANAGE`) and `ApprovalConditionEvaluator`.
-  - Shared engine currently governs **6 docTypes**: `BOM_VERSION`, `ROUTING_VERSION`, `PURCHASE_ORDER`, `STOCK_ADJUSTMENT`, `STOCK_COUNT`, `PROCESS_PROFILE`.
+  - Shared engine governs **8 docTypes**: `BOM_VERSION`, `ROUTING_VERSION`, `PURCHASE_ORDER`, `STOCK_ADJUSTMENT`, `STOCK_COUNT`, `PROCESS_PROFILE`, `PACKAGING_SPEC`, `PLANT_PRINT_PROFILE`.
   - Event-driven in-app notifications listening to low stock, expiring/expired lots, WO holds, approval requests, and QC completions (`/api/v1/notifications`, `unread-count`, `read`, `read-all`).
 - **Web**: `ApprovalsPage` (Inbox, All requests, Policies tabs; detail dialog w/ steps/decisions/history; idempotent approve/reject), `NotificationsPage` (unread filter, mark read/all).
 - **Mobile**: `ApprovalsScreen` (inbox list, metrics, approve/reject queued offline with `via: 'MOBILE'`), `NotificationsScreen` (unread filter, mark read/all).
@@ -297,58 +307,80 @@ $$v_b = \frac{b_{n-1} - b_n}{\Delta t_{hours}}$$
 - **Web**: `CostRatesPage`, `OverheadPoolsPage`, `StandardCostListPage`, `StandardCostDetailPage`, `ProductionCostListPage`, `ProductionCostDetailPage`, `VarianceAnalyticsPage`, and 5-tab permission-gated `ReportsPage` (CSV download).
 
 ### 3.13 Operations, Runbooks & Verification Tooling
-- **Ops scripts (`ops/`)**: `backup-postgres.{sh,ps1}` (custom `pg_dump` + SHA-256 + 35-day retention), `restore-drill.{sh,ps1}` (verifies SHA-256, restores temp DB, checks max Flyway version & zero ledger/balance mismatch, logs RTO seconds), `smoke-test.{sh,ps1}` (liveness/readiness, correlation ID, CORS preflight, optional health summary), `load-test-k6.js` (20→50→0 VUs over 3m, p95<500ms, p99<2s), `nginx-rate-limit.conf`, `rls-spike/rls_spike.sql`.
+- **Ops scripts (`ops/`)**: `backup-postgres.{sh,ps1}` (custom `pg_dump` + SHA-256 + 35-day retention), `restore-drill.{sh,ps1}` (verifies SHA-256, restores temp DB, checks max Flyway version & zero ledger/balance mismatch, logs RTO seconds), `smoke-test.{sh,ps1}` (liveness/readiness, correlation ID, CORS preflight, optional health summary), `load-test-k6.js` (20→50→0 VUs over 3m, p95<500ms, p99<2s), `nginx-rate-limit.conf`.
 - **Runbooks (`docs/runbooks/`)**: `01-backup-and-dr-drill.md`, `02-incident-response-and-security.md`, `03-pilot-cutover-and-hypercare.md`.
 - **Test Suites**:
-  - `fms-backend`: **207 Java test files** — 88 Testcontainers `*IT` (shared `postgres:16-alpine` container, full `V1`–`V46` Flyway), 107 unit/ArchUnit tests (all 18 rules, `RuleParamCoverageTest`, `RuleRunnerWithRealProfilesTest`, 16 architecture tests), 12 test helpers.
-  - `fms-web`: **74 Vitest files, 327 test cases** across all core libs & 23 feature modules (unit/component/page w/ mocked APIs; no E2E suite yet).
+  - `fms-backend`: **216 Java test files**: 94 Testcontainers `*IT` (shared `postgres:16-alpine` container, full Flyway chain), 109 unit and ArchUnit tests, 13 helpers.
+  - `fms-web`: **98 Vitest files, about 500 test cases** (unit, component and page tests with mocked APIs; no E2E suite yet).
   - `fms-mobile`: **15 Dart test files, 69 tests** (33 unit, 36 widget) covering API contracts, encrypted command queue, photo picker, auth, stock lookup, WO, trace, downtime, station, notifications, QC, warehouse, and approvals.
+
+
+### 3.14 Flat Print Packaging (Phases 1-3)
+Velo, Loka and Teya only. Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md`.
+- **Renderer** (`fms-web/src/features/flatprint/`): optimized print plates with a manifest, layout files pinned to the coordinate maps, text slots, nutrition table, vector EAN-13 and QR, guides and print CSS. Test it in **Packaging layout lab** (`/packaging/lab`).
+- **Packaging specs** (`packaging` module, `V47`): versioned spec per finished item with content rules, submit / approve / reject / retire, never approving your own submission. Proof API renders the pack for a plant and marks sample profiles.
+- **Plant print profiles**: per-plant print data (e.g. plant code), with the same approval flow. Web pages `/packaging/specs`, `/packaging/specs/:id`, `/packaging/plant-profiles`, and a packaging section on the item page.
+- **Spec pinning** (`V50`): releasing a conversion or packing work order pins the approved spec version and plant code, so later spec changes do not alter a running order. Printed packaging is a manufactured item.
+- **Lot art**: each packaging lot records the art printed on it (from conversion, or typed for supplier-printed rolls). One lot keeps one art. Shown on work order and lot pages.
+- Permissions: `PACKAGING_VIEW`, `PACKAGING_MANAGE`, `PACKAGING_APPROVE`; recording lot art needs `QA_RELEASE`.
+
+### 3.15 Home Dashboard & Web Shell (UI redesign parts 1-2)
+Spec: `docs/superpowers/specs/2026-12-24-ui-redesign-design.md`.
+- **Needs attention**: tiles for quarantined lots, lots expiring in 14 days, approvals waiting and open NCRs, plus a list of lots needing action (`GET /api/v1/reports/stock/lot-attention`).
+- **Charts**: output against plan (`/reports/output-plan`, by unit), OEE by line, downtime by cause (`/reports/downtime-causes`), cold room temperature. Each section is hidden without permission.
+- **Shell**: see Section 2 (Web).
+
+### 3.16 Continuous Integration
+`.github/workflows` runs on pull requests and pushes to `main`: backend `mvnw test` (Docker available, so `*IT` run) and web `npm test` + `npm run build`. Web lint and mobile checks are not run.
 
 ---
 
 ## 4. Half-Built, Unwired & Actively In-Progress Work (as of 2026-12-25)
 
-### 4.0 Added since 19 December (not yet described in section 3)
-- **Food-safety gaps closed:** open NCR, recall and Halal holds block release, reservation and issue; two-person QA release and Halal override; BPOM judged on production date; recall lineage marked confirmed or possible, with pallets; minimum shelf life for allocation. Package renamed to `com.sbn`; CI runs backend and web tests.
-- **Flat print packaging, phases 1-3:** renderer and layouts, `packaging` module with approved specs and plant print profiles, web screens, spec pinning and lot art.
-- **UI redesign, parts 1-2** (`docs/superpowers/specs/2026-12-24-ui-redesign-design.md`): brand theme, new menu, home dashboard with needs-attention counts and four charts. Remaining: module charts and mobile.
+### 4.1 Unmerged branches
+| Branch / worktree | State | Holds |
+|---|---|---|
+| `packaging-p4` (`C:/D/Project/sbn-packaging-p4`) | 6 commits ahead, 19 behind `main`, has uncommitted edits | Flat print P4: `PACKAGING_MATCH` rule, release blocker, `V51`, Pack & release tab on the lot page (net weight, MAP, match, QA release). |
+| `worktree-p0-a-d` (`.claude/worktrees/p0-a-d`, locked) | 4 commits ahead, has uncommitted edits | P0 plans, `createdBy` on traces, roles as `NAMED` approvers, policies for 6 more document types. |
+| `claude/trusting-davinci-e0a821` | 2 ahead, 84 behind | Web test helper `fill.ts` (paste instead of type, faster tests). |
 
-### 4.1 Food Screens (Web-First) — Paused at Slice 2 of 7
-Spec: `docs/superpowers/specs/2026-12-18-food-screens-web-design.md`.
-- **Done**: Slice 1 (flags + backend rule catalog + `RuleForm`) and Slice 2 (Lot Hub `/lots` & `/lots/:id`).
-- **Unwired module**: `fms-web/src/features/rules/` (`RuleForm.tsx`, `useProcessRules`, `useProfileRules`, `humanize.ts`, `serverError.ts`, 12 tests) supports catalog-driven rendering for `NUMBER`, `INTEGER`, `TEXT`, `BOOLEAN`, `DATETIME`, `GROUP`, `LIST`, `PAIR_LIST`, **but zero routes or pages import it yet**.
-- **Paused** (deferred until after Flat Print P5): Slice 3 (Receive intake checks & Halal banner), Slice 4 (Make batch plan, step readings, `WO_OPERATION` step rules & station mode), Slice 6 (Cold-chain readings & FEFO view), Slice 7 (Compliance & Process Profiles UI). Slice 5 (Pack & release) is folded into Flat Print P4.
+Merged and safe to delete: `fix-known-gaps` and the 6 `food-pivot-*` branches. A detached worktree `C:/D/Project/sbn-ci` also exists.
+The four `docs/superpowers/plans/2026-12-25-p0-*.md` files are untracked in the `main` checkout (committed on `worktree-p0-a-d`).
 
-### 4.2 Hybrid Flat Print Packaging — Phases 1-3 merged, 4 in progress
-Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` & `docs/domain/packaging-coordinate-maps.md`.
-- **Merged:** P1 (renderer, plates, layouts), P2 (packaging specs and plant print profiles, backend and web), P3 (spec pinning on work orders, lot art).
-- **In progress:** P4 (match gate before pack and release) on branch `packaging-p4`.
-- **Not started:** P5 (batch compliance dossier snapshot).
+### 4.2 Flat print packaging
+- P1-P3 merged (3.14). P4 in progress (4.1). **P5** (batch compliance dossier snapshot) not started.
 - **Spec gap:** `packaging-coordinate-maps.md` maps Velo, Loka and Teya only; Mooyo and Benza have no maps.
-- **Filename glitches:** `mooyo/drikable_matcha.jpeg` typo; `jagung` (flat-print) vs `jagung_bakar` (mock); `spoonable_plain` vs `spoonable_original`.
+- **Filename glitches:** `mooyo/drikable_matcha.jpeg` typo; `jagung` vs `jagung_bakar`; `spoonable_plain` vs `spoonable_original`.
 
-### 4.3 Active Parallel Agent Git Worktree
-- Worktree `.claude/worktrees/trusting-davinci-e0a821` on branch `claude/trusting-davinci-e0a821` (`31b9826`).
-- **2 commits unmerged into `main`** (`a402435`, `31b9826`) adding `fms-web/src/test/fill.ts` (shared click+paste helper to speed up 28 Vitest test files under React 19 dev builds).
-- **12 commits behind `main`** (does not have Slice 2 lot page or flat-print docs).
+### 4.3 Food screens (web): 2 of 7 slices done
+Spec: `docs/superpowers/specs/2026-12-18-food-screens-web-design.md`.
+- **Done:** flags and rule catalog (slice 1), lot hub (slice 2). Slice 5 (pack and release) is inside P4.
+- **Unwired:** `fms-web/src/features/rules/RuleForm.tsx` renders any rule form from the backend catalog, but no page imports it.
+- **Not started:** slice 3 (receiving intake checks and Halal banner), 4 (batch plan, step readings, station step rules), 6 (cold-chain and FEFO views), 7 (compliance and process profile screens). Until then, those backend features have no web UI.
 
-### 4.4 Backend Partially-Built / Unwired Items
-1. **`ChangeoverRule` (`CHANGEOVER` / Allergen Changeover)** — Pure rule, `RuleParamCatalog` entry, and unit test exist, **but it is not registered in `RuleRegistry` and not invoked by any controller, WO, or plan**. Halal/non-Halal line changeover is not implemented yet.
-2. **`CalculationTrace.createdBy`, `costImpact`, `costCurrency`** — Columns exist and are written by `RuleRunner`, **but `createdBy` is never set (always `NULL`)** and all 8 callers pass `null, null` for cost impact/currency.
-3. **`ApprovalServiceImpl` ignores `roleId` on `NAMED` step approvers** — `ApprovalPolicyService` validates and stores `roleId`, but eligibility/quorum logic checks `staffProfileId` only.
-4. **Split approval architecture** — 6 docTypes use the shared `approval` engine; 6 others (`NCR`, `SUPPLIER_RETURN`, `COST_RATE`, `OVERHEAD_RULE`, `STANDARD_COST`, `COST_ADJUSTMENT`) still use legacy direct approve/reject methods bypassing unified `/api/v1/approvals/inbox`.
-5. **BOM `BACKFLUSH` unimplemented** — Accepted by `BomService` on BOM lines, but `WorkOrderExecutionService` has no backflush logic.
-6. **`AUDIT_VIEW` permission has no API** — Seeded in `V2`, granted to `SUPER_ADMIN`, zero references in Java source. `iam` also lacks role CRUD (3 fixed roles).
-7. **Other gaps**: `EngineController` exposes `/api/v1/engine/run/aql` (legacy overlap with `/qc/inspections/{id}/checks/aql`); `LocalAttachmentStore` is filesystem-only (no S3/Supabase Storage); scheduled jobs disabled by default (`pms.jobs.enabled` unset); notifications are in-app only.
+### 4.4 Backend partly built
+1. **`ChangeoverRule`**: pure rule, catalog entry and test exist; not registered or called. No Halal or allergen line changeover yet (plan P0-C).
+2. **Calculation trace fields**: `createdBy` is `NULL` on `main` (fixed on `worktree-p0-a-d`); `costImpact` / `costCurrency` are never filled.
+3. **Approvals**: `roleId` on `NAMED` steps is ignored on `main`, and `NCR`, `SUPPLIER_RETURN`, `COST_RATE`, `OVERHEAD_RULE`, standard cost and `COST_ADJUSTMENT` still approve outside the shared inbox (partly done on `worktree-p0-a-d`).
+4. **`BLOCK` process flags** (`PU_STERILITY`, `RAPID_COOLING`, `CIP_VERIFY`, ...) are recorded but do not quarantine a lot or stop work order completion (plan P0-B).
+5. **BOM `BACKFLUSH`** is accepted but never executed.
+6. **`AUDIT_VIEW`** is seeded but has no API. No role create/edit API (fixed roles).
+7. `/api/v1/engine/run/aql` overlaps the QC check endpoint; attachments are stored on local disk only; scheduled jobs are off unless `pms.jobs.enabled=true`; notifications are in-app only.
 
-### 4.5 Frontend (`fms-web`) Minor Gaps
-- **0% i18n** (hardcoded English).
-- **Unused `api.ts` methods**: `costApi` (`effectiveRate`, `rateHistory`, `overheadRuleHistory`, `effectiveStandard`, `updateStandard`), `inventoryApi` (`transfer`, `cancelStockCount`), `planningApi` (`updatePlan`), `qcApi` (`cancelRework`).
-- `AppLayout` fetches notification unread count once in `useEffect` (`.catch(() => {})`) instead of React Query — badge stays stale after marking read.
-- `ShiftsPage.tsx` hardcodes `"2026-12-12"` default dates for `calDate` and `effectiveFrom`.
-- `TransfersPage` create dialog only supports 1 line item per transfer.
+### 4.5 Found in this review
+- **Dates are computed in UTC.** Before 07:00 WIB "today" is still yesterday: BPOM production date (`BpomMetadataCheck`), QA release profile date, allocation shelf life, cost date, and several web date defaults and home chart ranges (`toISOString`). No `Asia/Jakarta` setting exists in backend or web source.
+- **Home tiles lose context.** "Quarantined lots" and "Expiring in 14 days" both open `/lots` with no filter, and the lot list filters status and sorts expiry on the current page of 50 only, so the counted lots may not be visible.
+- **Raw UUID inputs** in `InspectionListPage`, `RecallListPage` and `RecallDetailPage`.
+- **No error boundary** in the web app, and unknown URLs silently redirect to Home.
 
-### 4.6 Mobile (`fms-mobile`) Gaps & Bugs
+### 4.6 Web minor gaps
+- 0% i18n.
+- Unused API methods: `costApi` (`effectiveRate`, `rateHistory`, `overheadRuleHistory`, `effectiveStandard`, `updateStandard`), `inventoryApi` (`transfer`, `cancelStockCount`), `planningApi.updatePlan`, `qcApi.cancelRework`.
+- Notification badge loads once in `useEffect`, so it goes stale.
+- `ShiftsPage.tsx` hardcodes `"2026-12-12"` as default date.
+- Transfer create dialog allows one line only.
+
+### 4.7 Mobile (`fms-mobile`) Gaps & Bugs
 - **0% Food-Pivot Screens** — No lot hub, Halal/BPOM compliance, AQL/$a_w$ intake checks, process rules, pack checks, QA release, or cold-chain/FEFO screens.
 - **0% Localization** — No `l10n.yaml`, no `.arb` files, no `intl` / `flutter_localizations`.
 - **Raw-ID Warehouse UX** — `ReceiveScreen`, `PutawayScreen`, `TransferScreen`, and `StockCountScreen` are wired and tested but require raw ID text entry (no pickers or barcode scanner). `TransferScreen` hardcodes `inventoryClass: 'RAW'`. `PutawayScreen` displays text-only pallet label payload (no thermal printer).
@@ -363,96 +395,103 @@ Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` & `docs
   - Scanner lacks torch, camera flip, and reticle overlay.
   - Legacy `TATA Production` / `pms_mobile` branding and Android debug signing for release builds.
 
-### 4.7 Stale Docs, Untracked Files & Legacy Naming
-- `docs/feature-recommendations.md` is an **obsolete pre-pivot SMS+PMS document** (not applicable to food-only FMS).
-- `fms-backend/README.md`, `fms-web/README.md`, and `fms-mobile/README.md` are severely outdated.
-- Legacy naming remains: `pms-web`, `pms_mobile`, `PMS_*` env vars, `"pms.theme"`, `"pms-mobile"` alert text in `StationPage`.
-- 6 already-merged local `food-pivot-*` git branches remain.
+### 4.8 Stale docs and legacy naming
+- `docs/feature-recommendations.md` is pre-pivot (SMS + PMS) and obsolete, yet `navigation.ts` still cites it.
+- The three app `README.md` files are outdated.
+- Legacy names: `pms-web`, `pms_mobile`, `TATA Production`, `PMS_*` env vars, `"pms.theme"`.
 
 ---
 
 ## 5. TODO List & Feature Recommendations
+Done items live in Section 3. Order inside each group is the suggested order.
 
-### 5.1 Priority 0 — Food-Safety & Correctness Fixes
-- [x] **NCR hold blocker on QA release**: Ensure `QaReleaseService` / `LotReleaseGuard` blocks release when a lot has an open NCR.
-- [x] **CORS `PATCH` fix**: Add `PATCH` to `SecurityConfig.corsConfigurationSource` so `PATCH /api/v1/cost/overhead-pools/{id}/active` works from browsers.
-- [ ] **Wire `ChangeoverRule` & Halal line segregation**: Register `CHANGEOVER` in `RuleRegistry`, enforce allergen & Halal-to-non-Halal wash/changeover verification before WO start, and expose API/UI checks.
-- [x] **Four-eyes QA release**: Require second-person sign-off for `BLOCK`-severity flags and rule-failure overrides (BPOM/SJPH separation of duties). _Done. A release with no pack checks still needs one person._
-- [x] **Verify `subjectId` & `itemId` on process checks**: Validate ownership in `ProcessCheckService` and add optional auto-quarantine / WO-completion blocking for `BLOCK` flags (`PU_STERILITY`, `RAPID_COOLING`, `CIP_VERIFY`, etc.). _Ownership is checked; auto-quarantine on BLOCK flags was not added._
-- [x] **BPOM check against lot production date**: Evaluate registration validity on the lot's production date rather than "today".
-- [x] **Audit repeated WO output re-quarantine**: Write an explicit audit/status entry when repeat output into an existing lot re-quarantines it.
-- [x] **Compare unrounded values**: Fix rounding-before-compare in `RapidCoolingRule` (minutes) and `FermentationRule` (rate).
-- [ ] **Populate `CalculationTrace` audit/cost fields**: Set `createdBy` in `RuleRunner.run(...)` and pass `costImpact` / `costCurrency` where applicable.
-- [ ] **FEFO-with-rules material reservations**: Upgrade WO reservations from plain expiry sorting to respect quarantine, Halal status, allergen segregation, and minimum remaining shelf-life. _Holds and minimum shelf life are enforced; allergen segregation is not._
-- [x] **Exact lot-to-lot recall lineage & pallet layer**: Move recall tracing from per-WO ("everything in WO") to actual consumed→output lot links (distinguishing confirmed vs possible) and add pallet/SSCC nodes between lots and storage units.
-- [x] **Per-factory lot metadata/status scoping**: Decide and enforce whether lot metadata/status is per-factory or global to prevent multi-factory leakage. _Decided: lots are shared across factories._
-- [ ] **Approval engine consistency**: Support `roleId` in `ApprovalServiceImpl` for `NAMED` step approvers, and migrate the remaining 6 docTypes (`NCR`, `SUPPLIER_RETURN`, `COST_RATE`, `OVERHEAD_RULE`, `STANDARD_COST`, `COST_ADJUSTMENT`) onto the shared approval engine.
+### 5.1 Priority 0: Food safety & correctness
+- [ ] **Merge `packaging-p4`** first: three P0 plans wait on it.
+- [ ] **Merge approval and trace work** from `worktree-p0-a-d`, then finish plan P0-D (six document types, web).
+- [ ] **Factory time zone (new):** store UTC, but decide "today", production date and shift date in the factory zone (default `Asia/Jakarta`), in backend and web. Test at 00:30 WIB.
+- [ ] **`BLOCK` flags hold lots and work orders** (plan `p0-b`).
+- [ ] **Changeover and Halal / allergen segregation** (plan `p0-c`; its five decisions need confirmation first).
+- [ ] **Giveaway cost on `NET_WEIGHT` traces** (plan `p0-a`, task 2).
+- [ ] **Second person for releases with no pack checks (new):** today one person can release.
 
-### 5.2 Priority 1 — Complete Active / Half-Built Work
-- [ ] **Merge parallel agent test helper**: Rebase/cherry-pick `a402435` & `31b9826` (`fms-web/src/test/fill.ts`) from worktree `claude/trusting-davinci-e0a821` onto `main`, then clean up worktree & 6 merged `food-pivot-*` branches.
-- [ ] **Clean up `assets/products/` & extend spec**: Fix `mooyo/drikable_matcha.jpeg` typo, align `jagung`/`jagung_bakar` & `spoonable_plain`/`spoonable_original` slugs, and add **Mooyo** and **Benza** to `docs/domain/packaging-coordinate-maps.md` & the flat-print spec. (`teya` renames & reorg committed in `c8a86ab` / `740c972`.)
-- [ ] **Execute Flat Print Packaging Plans P1–P5**: Plate conversion script + `plates.manifest.json` + `fms-web/public/plates/`, `V47+` `packaging` module & `PLANT_PRINT_PROFILE`, `<FlatPrintPreview />` with `bwip-js` SVG barcodes/QR, spec pinning on conversion/packing WOs, `PACKAGING_MATCH` release blocker, and `dossier` `PACKAGING_PROOF` snapshot. _P1-P3 merged, P4 in progress._
-- [ ] **Execute Food Screens (Web-First) Slices 3, 4, 6 & 7**: Build Receive intake checks/Halal banner (Slice 3), Make batch plan/step readings/`WO_OPERATION` step rules/station mode (Slice 4), Cold-chain readings & FEFO view (Slice 6), and Compliance & Process Profiles UI (Slice 7) — wiring `src/features/rules/RuleForm.tsx`, live profile diff/validation editor, and a "what-if" rule test bench.
+### 5.2 Priority 1: Finish half-built work
+- [ ] Flat print P5 (dossier `PACKAGING_PROOF` snapshot).
+- [ ] Food screens slices 3, 4, 6, 7, reusing `RuleForm` (add profile diff editor and "what-if" rule test bench).
+- [ ] UI redesign part 3 (module charts: readings vs limits, rejects by cause, stock by days to expiry, load vs capacity, cost variance, genealogy diagram) and part 4 (mobile).
+- [ ] Add Mooyo and Benza coordinate maps; fix asset file names.
+- [ ] Cherry-pick the test helper, then remove merged branches and worktrees.
 
-### 5.3 Priority 2 — Bilingual Localization (English & Bahasa Indonesia)
-- [ ] **Mobile (`fms-mobile`) EN/ID localization**: Add `flutter_localizations`, `intl`, `l10n.yaml`, `app_en.arb`, and `app_id.arb`; migrate 100% of hardcoded Dart UI & core error strings; add device language toggle (default Bahasa Indonesia).
-- [ ] **Web (`fms-web`) EN/ID localization**: Install i18n library, build EN & ID dictionaries (including all 61 flag codes, nav, errors, validation, and plain-language rule explanations), standardize locale-aware date/number/IDR formatting, and add a CI script checking missing keys.
+### 5.3 Priority 2: English & Bahasa Indonesia
+- [ ] **Mobile:** `flutter_localizations`, `intl`, `l10n.yaml`, `app_en.arb`, `app_id.arb`; move every UI and error string; language toggle (default Indonesian).
+- [ ] **Web:** i18n library, EN and ID files (flags, menu, errors, validation, rule explanations), locale date / number / IDR format, CI check for missing keys. Do this before building more screens, so new text is not hardcoded.
 
-### 5.4 Priority 3 — Compliance & Audit Readiness
-- [ ] **CPPOB / SJPH audit dossier generator**: One-click PDF/ZIP export per product + date range combining receiving records, active Halal certs at time of use, `CalculationTrace` logs, CCP checks, lot genealogy, and closed deviations.
-- [ ] **Certificate & registration expiry cockpit**: Unified screen for Halal certs, BPOM registrations, supplier audits, calibration certs, and pest-control contracts with 90/60/30-day alerts.
-- [ ] **Mock recall drill mode**: Timed forward/backward trace drill saved as annual BPOM/customer audit evidence (target 100% trace in <2–4h).
-- [ ] **Full Deviation / CAPA workflow**: NCR → root cause → corrective action → verification → close with due dates and escalation.
-- [ ] **HACCP plan model**: Hazard analysis → CCPs → critical limits → monitoring → corrective action linked directly to process rules.
-- [ ] **Allergen matrix & label cross-check**: Auto-derive product × allergen matrix from BOM and warn when recipe changes introduce undeclared allergens.
-- [ ] **Approved supplier scorecard & PO gating**: Track incoming QC reject rate, on-time rate, and cert expiry; block POs to unapproved/expired suppliers.
-- [ ] **Calibration register**: Track thermometers, scales, and pH probes; flag readings captured after a failed/overdue calibration.
-- [ ] **Sanitation / GMP checklists**: Mobile-first pre-op inspection, line clearance, pest-control, and hygiene logs with photo evidence.
-- [ ] **Foreign-body / metal detector log**: Start/hourly/end test-piece logs, reject counts per lot, auto-hold on failure.
-- [ ] **Environmental monitoring**: Swab sites, results, trends, and escalation for chilled/ready-to-eat lines.
-- [ ] **Electronic signatures & Auditor read-only role**: Re-authenticated tamper-evident signatures ("reviewed", "approved", "released") plus time-boxed read-only access for BPOM/Halal auditors.
-- [ ] **Audit log API & viewer**: Expose `AUDIT_VIEW` REST endpoints reading `audit.audit_log` and build a web "History" tab / Audit Log viewer on every document.
+### 5.4 Priority 3: Compliance & audit
+**New menu group "Compliance"** (holds the items below):
+- [ ] **Expiry cockpit:** Halal certificates, BPOM registrations, supplier audits, calibration and pest-control contracts, with 90/60/30-day alerts.
+- [ ] **Audit dossier:** PDF / ZIP per product and date range (receipts, certificates valid at use, traces, CCP checks, genealogy, deviations).
+- [ ] **Mock recall drill:** timed trace saved as audit evidence.
+- [ ] **CAPA workflow:** NCR, root cause, action, verification, close, with due dates.
+- [ ] **HACCP plan:** hazards, CCPs, limits, monitoring, actions, linked to process rules.
+- [ ] **Allergen matrix:** product by allergen from BOM; warn on undeclared allergen.
+- [ ] **Calibration register:** flag readings from overdue or failed instruments.
+- [ ] **Document control (new):** SOPs and forms with versions, approval and read-acknowledge.
+- [ ] **Training records (new):** hygiene and Halal training per staff, with expiry; warn when an untrained person signs a CCP.
+- [ ] **Customer complaints (new):** complaint by lot code, linked to trace, NCR and recall.
+- [ ] Approved supplier scorecard and PO blocking.
+- [ ] Sanitation / GMP checklists, metal detector log, environmental swabs.
+- [ ] Electronic signatures and time-boxed auditor read-only role.
+- [ ] Audit log API (`AUDIT_VIEW`), viewer and "History" tab.
 
-### 5.5 Priority 4 — Production, Operations & Analytics
-- [ ] **Yield & loss tracking per step**: Compare theoretical vs actual yield per stage (thaw, trim, cook, cool, pack) in kg and IDR.
-- [ ] **BOM `BACKFLUSH` execution**: Implement automatic backflush consumption in `WorkOrderExecutionService`.
-- [ ] **Full OEE & shift handover log**: Downtime reason codes feeding line Availability × Performance × Quality plus read-and-acknowledge shift handover notes.
-- [ ] **Changeover sequence optimizer**: Suggest WO ordering minimizing allergen/Halal changeovers using `ChangeoverRule` data.
-- [ ] **Packaging material & label reconciliation**: Track packaging BOM usage and printed vs used vs destroyed label counts.
-- [ ] **Cold-chain alarms & IoT ingest**: Door-open alarms, defrost-cycle suppression, excursion duration impact, and MQTT/CSV data-logger ingest.
-- [ ] **Controlled rework & near-expiry workbench**: Enforce rework formula rules, max %, allergen compatibility, rework parent genealogy, and near-expiry action suggestions.
-- [ ] **Scale / checkweigher & ZPL label printing**: Direct weight capture (USB/serial/MQTT) and ZPL thermal templates for lot, SSCC pallet, and ingredient labels with reprint audit logs.
-- [ ] **Plant Manager Home & QA Dashboards**: Role-based landing dashboards (running WOs, holds, open NCRs, expiring certs, cold-chain alarms, yield, BLOCK/WARN rates, first-pass yield). _Home dashboard built; running WOs, expiring certificates and yield are not on it._
-- [ ] **Rule-check trend charts & SPC**: Frying oil TPM/FFA decay prediction, brine/fermentation curves, and X-bar/R control charts for fill weight, pH, and Brix.
-- [ ] **Cost-per-kg waterfall**: Material → labor → overhead → loss breakdown with variance to standard.
-- [ ] **Scheduled WhatsApp / email report digests**: Daily production, weekly QA, and certificate-expiry summaries.
+### 5.5 Priority 4: Production & analytics
+- [ ] Yield and loss per step, in kg and IDR.
+- [ ] BOM backflush.
+- [ ] **New page "Shift handover":** open work orders, holds, downtime, notes, acknowledge.
+- [ ] Full OEE with downtime reason codes.
+- [ ] Changeover sequence optimizer (after P0-C).
+- [ ] Packaging material and label reconciliation (printed, used, destroyed).
+- [ ] **New page "Cold rooms":** live zone temperature, excursions, door alarms, CSV / MQTT logger import.
+- [ ] Rework and near-expiry workbench.
+- [ ] Scale / checkweigher capture and ZPL labels with reprint log.
+- [ ] Home: add running work orders, expiring certificates, yield.
+- [ ] Trend and SPC charts (frying oil, fill weight, pH, Brix).
+- [ ] Cost-per-kg waterfall.
+- [ ] Email / WhatsApp digests.
 
-### 5.6 Priority 5 — Web & Mobile UI/UX Improvements
-**Web (`fms-web`)**
-- [ ] **Global search (`Ctrl/Cmd+K`)**: Jump directly to lot numbers, SSCCs, WOs, SKUs, or suppliers.
-- [ ] **Interactive genealogy graph**: Expandable forward/backward tree highlighting holds/recalls with PDF export.
-- [ ] **"Why was this blocked?" explanations**: Plain-language flag cards showing rule, measured value, limit, profile version, and next action.
-- [ ] **Saved filters, column pickers & bulk actions**: Per-user grid state and bulk QA release.
-- [ ] **Reactive notification badge**: Replace one-shot `useEffect` in `AppLayout` with React Query.
-- [ ] **Remove hardcoded dates in `ShiftsPage`**: Replace `"2026-12-12"` defaults with current date helpers.
-- [ ] **Wire unused API methods**: Multi-line transfers, edit production plan, cancel stock count/rework, and cost rate/rule/standard histories.
-- [ ] **Theme & accessibility pass**: `prefers-color-scheme` auto theme, high-contrast floor mode, WCAG ≥4.5:1 contrast, focus order, keyboard shortcuts, and non-color-only status indicators.
+### 5.6 Priority 5: UI/UX
+**Web quick wins (new first)**
+- [ ] Home tiles open a filtered lot list; put lot status and expiry filters in the server query and in the URL.
+- [ ] Replace UUID text boxes with searchable pickers.
+- [ ] Error boundary and a "page not found" screen.
+- [ ] Shared empty state with the next action ("No recalls. Start a trace").
+- [ ] Live notification badge (React Query).
+- [ ] Today as default date on `ShiftsPage`.
+- [ ] Multi-line transfers, edit plan, cancel count / rework, cost history (API methods already exist).
 
-**Mobile (`fms-mobile`)**
-- [ ] **Food-safety floor flows**: Guided receiving (arrival temp, Halal cert check, COA photo), guided CCP/process check cards with instant feedback, mobile lot hub, cold-chain readings, and QA release.
-- [ ] **Fix critical mobile bugs**: Cold-start Supabase session restore in `AuthController`, consistent `onUnauthorized()` on 401 across all screens, fix `QueueScreen._editAndResend` for nested `body`/`lines` payloads (and remove unused `jsonCtrl`), add `Idempotency-Key` to `submitStockCount`, and cancel connectivity stream subscription in `PmsApp.dispose()`.
-- [ ] **Upgrade Warehouse & Station UX**: Replace raw ID inputs with pickers + barcode scanning, remove hardcoded `inventoryClass: 'RAW'` in `TransferScreen`, support multi-WO / requirement selection on `StationScreen`.
-- [ ] **Scanner & feedback polish**: Torch toggle, camera flip, scan reticle, haptic/audio success-duplicate-error feedback (shared glove-friendly ≥56px design rules).
-- [ ] **Notifications & Approvals polish**: Unread count badge on Home bell, notification deep-linking to entity screens, approval detail view (`approvalDetail()`), and docType filter.
-- [ ] **Tablet line-display mode**: Wall-mounted auto-refreshing WO status/target/hold display.
-- [ ] **Rebrand & release signing**: Rename `TATA Production` / `pms_mobile` / `com.pms.pms_mobile` to Surya Boga Nusantara (`fms_mobile`) and configure proper release signing.
+**Web larger**
+- [ ] Global search `Ctrl+K`: lot, SSCC, work order, SKU, supplier.
+- [ ] "Why was this blocked?" card: rule, value, limit, profile version, next step.
+- [ ] Pinned and recent pages at the top of the menu (new).
+- [ ] Saved filters, column pickers, bulk QA release.
+- [ ] Genealogy graph with PDF export.
+- [ ] Accessibility: follow system theme, contrast, focus order, keyboard use.
 
-### 5.7 Priority 6 — Platform, Housekeeping & Engineering
-- [ ] **CI/CD pipeline**: Run backend unit + Docker Testcontainers `*IT` + Flyway `V1`→latest check, web lint/build/test, and mobile `flutter analyze`/`flutter test` on every PR. _Backend tests and web test/build run; web lint and mobile do not._
-- [ ] **Mechanical package/env rename**: `com.pms` → `com.sbn` is done; still rename `PMS_*` / `pms-*` / `"pms.theme"` → `FMS_*` / `fms-*` in one coordinated commit.
-- [x] **Resolve `RlsSpikeIT`**: Either re-implement Postgres RLS spike against the real schema or delete the disabled test and `ops/rls-spike/rls_spike.sql` if `ScopeGuard` remains the sole isolation layer. _Deleted._
-- [ ] **Cloud object storage for attachments**: Add S3 / Supabase Storage implementation of `AttachmentStore` alongside `LocalAttachmentStore`.
-- [ ] **Jobs, timezone & observability**: Enable/configure scheduled jobs (`pms.jobs.enabled`), enforce UTC storage + Asia/Jakarta (WIB) display with per-factory shift boundaries, add structured logs/metrics/alerts, and add OpenAPI-generated TS & Dart API clients.
-- [ ] **Seeded demo dataset**: Single cohesive story dataset (products, suppliers, batches, recall drill) for demos, training, and screenshot tests.
-- [ ] **Quarterly backup & restore drill**: Schedule and log `ops/restore-drill.*` runs per `docs/runbooks/01-backup-and-dr-drill.md`.
-- [ ] **Documentation cleanup**: Archive/remove obsolete pre-pivot `docs/feature-recommendations.md`, refresh outdated `fms-backend/README.md`, `fms-web/README.md`, and `fms-mobile/README.md`, and consolidate untracked `docs/recommendations.md` into this file.
+**Mobile**
+- [ ] Fix bugs in 4.7 (session restore, 401 handling, queue edit, idempotency key, stream dispose).
+- [ ] Redesign part 4: brand theme, large Scan button, job tiles, progress bars.
+- [ ] Food flows: guided receiving, CCP check cards, lot hub, cold readings, QA release.
+- [ ] Pickers and scanning instead of raw IDs; choose inventory class; choose work order on station.
+- [ ] Torch, camera flip, reticle, sound and vibration feedback, 56px targets.
+- [ ] Badge, deep links, approval detail.
+- [ ] Tablet line display.
+- [ ] Rebrand to `fms_mobile` and release signing.
+
+### 5.7 Priority 6: Platform
+- [ ] CI: add web lint, mobile analyze / test, Flyway migration-order check across branches.
+- [ ] Rename `PMS_*` / `pms-*` to `FMS_*` / `fms-*` in one commit.
+- [ ] S3 / Supabase attachment storage.
+- [ ] Enable scheduled jobs; structured logs, metrics, alerts; generated TS and Dart API clients.
+- [ ] End-to-end golden path test: receive, produce, QC, release, trace.
+- [ ] Demo dataset with one story.
+- [ ] Quarterly restore drill.
+- [ ] Data retention policy per record type.
+- [ ] Clean old docs and READMEs; fold `docs/recommendations.md` into this file.
