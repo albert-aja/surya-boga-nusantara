@@ -6,10 +6,12 @@ import {
   TableHead, TableRow, Tabs, TextField, Typography,
 } from "@mui/material";
 import { useAuthStore } from "../../store/authStore";
+import { rolesApi } from "../roles/api";
 import { approvalPoliciesApi, approvalsApi } from "./api";
 import type { ApprovalPolicy, ApprovalPolicyRequest, ApprovalRequestSummary } from "./api";
 
-const DOC_TYPES = ["ADJUSTMENT", "PURCHASE_ORDER", "BOM_VERSION", "ROUTING_VERSION", "STOCK_COUNT", "PACKAGING_SPEC", "PLANT_PRINT_PROFILE"];
+const DOC_TYPES = ["ADJUSTMENT", "PURCHASE_ORDER", "BOM_VERSION", "ROUTING_VERSION", "STOCK_COUNT", "PACKAGING_SPEC", "PLANT_PRINT_PROFILE",
+  "NCR", "SUPPLIER_RETURN", "COST_RATE", "OVERHEAD_RULE", "STANDARD_REVISION", "COST_ADJUSTMENT"];
 const STATUSES = ["PENDING", "APPROVED", "REJECTED", "CANCELLED", "SUPERSEDED"];
 const MODES = ["SEQUENTIAL", "PARALLEL_ALL", "PARALLEL_ANY"] as const;
 const SCOPE_RULES = ["DOCUMENT_LOCATION", "ORG", "NAMED"] as const;
@@ -37,6 +39,7 @@ export default function ApprovalsPage() {
   const [stepPerm, setStepPerm] = useState("INV_ADJUST_APPROVE");
   const [stepScopeRule, setStepScopeRule] = useState<"DOCUMENT_LOCATION" | "ORG" | "NAMED">("DOCUMENT_LOCATION");
   const [minApprovals, setMinApprovals] = useState("1");
+  const [approverRoleIds, setApproverRoleIds] = useState<string[]>([]);
   const [condField, setCondField] = useState("");
   const [condOp, setCondOp] = useState<(typeof COND_OPS)[number]>("gt");
   const [condValue, setCondValue] = useState("");
@@ -66,6 +69,12 @@ export default function ApprovalsPage() {
     queryKey: ["approval-policies", docTypeFilter],
     queryFn: () => approvalPoliciesApi.list({ docType: docTypeFilter || undefined }),
     enabled: tab === 2 && canManagePolicies,
+  });
+
+  const roles = useQuery({
+    queryKey: ["roles"],
+    queryFn: rolesApi.list,
+    enabled: openPolicyDialog && stepScopeRule === "NAMED",
   });
 
   const refreshApprovals = () => {
@@ -130,6 +139,7 @@ export default function ApprovalsPage() {
             approverScopeRule: stepScopeRule,
             minApprovals: Math.max(1, Number(minApprovals) || 1),
             condition,
+            approvers: stepScopeRule === "NAMED" ? approverRoleIds.map((roleId) => ({ roleId })) : undefined,
           },
         ],
       };
@@ -426,6 +436,17 @@ export default function ApprovalsPage() {
                 {SCOPE_RULES.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
               </TextField>
             </Stack>
+            {stepScopeRule === "NAMED" && (
+              <TextField
+                select
+                label="Approver roles"
+                value={approverRoleIds}
+                onChange={(e) => setApproverRoleIds(e.target.value as unknown as string[])}
+                slotProps={{ select: { multiple: true } }}
+              >
+                {(roles.data ?? []).map((r) => <MenuItem key={r.id} value={r.id}>{r.name}</MenuItem>)}
+              </TextField>
+            )}
             <Stack direction="row" spacing={1}>
               <TextField fullWidth label="Approver permission" value={stepPerm} onChange={(e) => setStepPerm(e.target.value)} />
               <TextField fullWidth label="Min approvals" type="number" value={minApprovals} onChange={(e) => setMinApprovals(e.target.value)} />
@@ -443,7 +464,8 @@ export default function ApprovalsPage() {
           <Button onClick={() => setOpenPolicyDialog(false)}>Cancel</Button>
           <Button
             variant="contained"
-            disabled={!policyName.trim() || !stepName.trim() || createPolicyMut.isPending}
+            disabled={!policyName.trim() || !stepName.trim() || createPolicyMut.isPending
+              || (stepScopeRule === "NAMED" && approverRoleIds.length === 0)}
             onClick={() => createPolicyMut.mutate()}
           >
             Create draft

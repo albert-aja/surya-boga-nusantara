@@ -141,4 +141,15 @@ describe("NCR pages", () => {
     await userEvent.click(screen.getByRole("button", { name: /start rework/i }));
     await waitFor(() => expect(startRework).toHaveBeenCalledWith("rw1"));
   });
+
+  it("saysWaitingForTheNextApprover", async () => {
+    approveNcr.mockResolvedValue({ status: "SUBMITTED" });
+    useAuthStore.setState({
+      profile: { id: "approver", fullName: "Approver", permissions: ["QC_VIEW", "QC_NCR_APPROVE"], orgWidePermissions: [], grants: [] },
+      loaded: true,
+    });
+    renderWithProviders(<NcrDetailPage />, { path: "/quality/ncr/:id", url: "/quality/ncr/n1" });
+    await userEvent.click(await screen.findByRole("button", { name: /^approve$/i }));
+    expect(await screen.findByText(/waiting for the next approver/i)).toBeInTheDocument();
+  });
 });

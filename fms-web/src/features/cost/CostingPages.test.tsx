@@ -20,6 +20,7 @@ const mockCostApi = vi.hoisted(() => ({
   standards: vi.fn(),
   standard: vi.fn(),
   approveStandard: vi.fn(),
+  approveOverheadRule: vi.fn(),
 }));
 
 vi.mock("./api", () => ({ costApi: mockCostApi }));
@@ -205,5 +206,34 @@ describe("Phase 4d Costing Pages", () => {
     const approveBtn = await screen.findByRole("button", { name: /^approve$/i });
     await userEvent.click(approveBtn);
     await waitFor(() => expect(mockCostApi.approveStandard).toHaveBeenCalledWith("rev1"));
+  });
+
+  it("CostRatesPage saysWaitingForTheNextApprover", async () => {
+    mockCostApi.approveRate.mockResolvedValue({ status: "SUBMITTED" });
+    renderPage(<CostRatesPage />, ["COST_VIEW", "COST_STD_APPROVE"]);
+    await userEvent.click(await screen.findByRole("button", { name: /^approve$/i }));
+    expect(await screen.findByText(/waiting for the next approver/i)).toBeInTheDocument();
+  });
+
+  it("OverheadPoolsPage saysWaitingForTheNextApprover", async () => {
+    const [rule] = await mockCostApi.overheadRules();
+    mockCostApi.overheadRules.mockResolvedValue([{ ...rule, status: "SUBMITTED" }]);
+    mockCostApi.approveOverheadRule.mockResolvedValue({ status: "SUBMITTED" });
+    renderPage(<OverheadPoolsPage />, ["COST_VIEW", "COST_STD_APPROVE"]);
+    await userEvent.click(await screen.findByRole("button", { name: /^approve$/i }));
+    expect(await screen.findByText(/waiting for the next approver/i)).toBeInTheDocument();
+  });
+
+  it("StandardCostDetailPage saysWaitingForTheNextApprover", async () => {
+    mockCostApi.approveStandard.mockResolvedValue({ status: "SUBMITTED" });
+    renderPage(
+      <Routes>
+        <Route path="/costing/standards/:id" element={<StandardCostDetailPage />} />
+      </Routes>,
+      ["COST_VIEW", "COST_STD_APPROVE"],
+      "/costing/standards/rev1",
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /^approve$/i }));
+    expect(await screen.findByText(/waiting for the next approver/i)).toBeInTheDocument();
   });
 });

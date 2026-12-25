@@ -9,6 +9,7 @@ import PageSkeleton from "../../components/PageSkeleton";
 import { useAuthStore } from "../../store/authStore";
 import { procurementApi } from "./api";
 import { apiMessage, qtyText, supplierReturnColor, titleCase } from "./statusColor";
+import { WAITING_NEXT_APPROVER } from "../approvals/waiting";
 
 export default function SupplierReturnDetailPage() {
   const { id = "" } = useParams();
@@ -20,6 +21,7 @@ export default function SupplierReturnDetailPage() {
 
   const detail = useQuery({ queryKey: ["supplier-return", id], queryFn: () => procurementApi.supplierReturn(id) });
   const [note, setNote] = useState("");
+  const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dispatchKey = useRef(crypto.randomUUID());
 
@@ -34,7 +36,8 @@ export default function SupplierReturnDetailPage() {
       if (kind === "dispatch") return procurementApi.dispatchSupplierReturn(id, dispatchKey.current);
       return procurementApi.closeSupplierReturn(id);
     },
-    onSuccess: (_, kind) => {
+    onSuccess: (res, kind) => {
+      setWaiting(kind === "approve" && (res as { status?: string }).status === "SUBMITTED");
       if (kind === "dispatch") dispatchKey.current = crypto.randomUUID();
       setError(null);
       setNote("");
@@ -71,6 +74,7 @@ export default function SupplierReturnDetailPage() {
         {r.decisionNote ? ` · Decision: ${r.decisionNote}` : ""}
       </Typography>
 
+      {waiting && <Alert severity="info" sx={{ mb: 2 }}>{WAITING_NEXT_APPROVER}</Alert>}
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       {r.status !== "CLOSED" && r.status !== "CANCELLED" && (

@@ -11,6 +11,7 @@ import { useAuthStore } from "../../store/authStore";
 import { costApi } from "./api";
 import { useProductionCostDetail } from "./hooks";
 import type { ActualCostElement, CompletenessComponent } from "./types";
+import { WAITING_NEXT_APPROVER } from "../approvals/waiting";
 
 const ELEMENTS: ActualCostElement[] = ["MATERIAL", "LABOR", "MACHINE", "OVERHEAD", "SCRAP"];
 
@@ -46,6 +47,7 @@ export default function ProductionCostDetailPage() {
     enabled: !!id,
   });
 
+  const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [waiveComp, setWaiveComp] = useState<CompletenessComponent | null>(null);
   const [waiveReason, setWaiveReason] = useState("");
@@ -97,7 +99,7 @@ export default function ProductionCostDetailPage() {
 
   const approveAdj = useMutation({
     mutationFn: (adjId: string) => costApi.approveAdjustment(adjId),
-    onSuccess: () => { setError(null); invalidate(); },
+    onSuccess: (res) => { setWaiting(res.status === "SUBMITTED"); setError(null); invalidate(); },
     onError: (e) => setError(errMsg(e)),
   });
 
@@ -141,6 +143,7 @@ export default function ProductionCostDetailPage() {
         </Stack>
       </Stack>
 
+      {waiting && <Alert severity="info" sx={{ mb: 2 }}>{WAITING_NEXT_APPROVER}</Alert>}
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       <Paper sx={{ p: 2, mb: 3 }}>

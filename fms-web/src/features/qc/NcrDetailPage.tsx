@@ -9,6 +9,7 @@ import PageSkeleton from "../../components/PageSkeleton";
 import { useAuthStore } from "../../store/authStore";
 import { qcApi } from "./api";
 import { ncrStatusColor } from "./statusColor";
+import { WAITING_NEXT_APPROVER } from "../approvals/waiting";
 
 const errorMsg = (e: unknown) =>
   (e as { response?: { data?: { message?: string } } } | null)?.response?.data?.message ?? "The action failed";
@@ -22,6 +23,7 @@ export default function NcrDetailPage() {
 
   const detail = useQuery({ queryKey: ["qc-ncr", id], queryFn: () => qcApi.ncr(id) });
   const [note, setNote] = useState("");
+  const [waiting, setWaiting] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ["qc-ncr", id] });
@@ -34,7 +36,8 @@ export default function NcrDetailPage() {
       if (kind === "close") return qcApi.closeNcr(id, note.trim() || undefined);
       return qcApi.cancelNcr(id, note.trim() || "Cancelled");
     },
-    onSuccess: () => {
+    onSuccess: (res, kind) => {
+      setWaiting(kind === "approve" && (res as { status?: string }).status === "SUBMITTED");
       setBanner(null);
       setNote("");
       refresh();
@@ -85,6 +88,7 @@ export default function NcrDetailPage() {
         {d.decisionNote ? ` · Decision note: ${d.decisionNote}` : ""}
       </Typography>
 
+      {waiting && <Alert severity="info" sx={{ mb: 2 }}>{WAITING_NEXT_APPROVER}</Alert>}
       {banner && <Alert severity="error" sx={{ mb: 2 }}>{banner}</Alert>}
 
       {(canManage || canDecide) && d.status !== "CLOSED" && d.status !== "CANCELLED" && (

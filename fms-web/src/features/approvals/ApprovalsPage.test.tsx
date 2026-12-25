@@ -6,6 +6,10 @@ import { useAuthStore } from "../../store/authStore";
 import { approvalPoliciesApi, approvalsApi } from "./api";
 import ApprovalsPage from "./ApprovalsPage";
 
+vi.mock("../roles/api", () => ({
+  rolesApi: { list: vi.fn().mockResolvedValue([{ id: "role-qa", code: "QA_LEAD", name: "QA lead", permissions: [] }]) },
+}));
+
 vi.mock("./api", () => ({
   approvalsApi: {
     inbox: vi.fn(),
@@ -168,5 +172,42 @@ describe("ApprovalsPage", () => {
     expect(await screen.findByText("High Value PO")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Activate" }));
     expect(approvalPoliciesApi.activate).toHaveBeenCalledWith("pol-2");
+  });
+
+  it("filtersByEveryDocType", async () => {
+    vi.mocked(approvalsApi.inbox).mockResolvedValue([]);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ApprovalsPage />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("combobox", { name: "Document type" }));
+    for (const type of ["NCR", "SUPPLIER_RETURN", "COST_RATE", "OVERHEAD_RULE", "STANDARD_REVISION", "COST_ADJUSTMENT"]) {
+      expect(screen.getByRole("option", { name: type })).toBeInTheDocument();
+    }
+  });
+
+  it("addsARoleApproverToANamedStep", async () => {
+    vi.mocked(approvalsApi.inbox).mockResolvedValue([]);
+    vi.mocked(approvalPoliciesApi.list).mockResolvedValue([]);
+    vi.mocked(approvalPoliciesApi.create).mockResolvedValue({} as never);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ApprovalsPage />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("tab", { name: /polic/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /new policy/i }));
+    await userEvent.type(screen.getByLabelText("Policy name"), "QA sign-off");
+    await userEvent.click(screen.getByRole("combobox", { name: "Scope rule" }));
+    await userEvent.click(screen.getByRole("option", { name: "NAMED" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Approver roles" }));
+    await userEvent.click(await screen.findByRole("option", { name: "QA lead" }));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: /create draft/i }));
+
+    expect(approvalPoliciesApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({ steps: [expect.objectContaining({ approvers: [{ roleId: "role-qa" }] })] }),
+    );
   });
 });

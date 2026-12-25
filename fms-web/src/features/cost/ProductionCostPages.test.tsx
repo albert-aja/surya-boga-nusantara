@@ -14,6 +14,7 @@ const mockCostApi = vi.hoisted(() => ({
   waiveCompleteness: vi.fn(),
   finalizeProductionCost: vi.fn(),
   adjustments: vi.fn(),
+  approveAdjustment: vi.fn(),
   variances: vi.fn(),
 }));
 
@@ -168,5 +169,24 @@ describe("Phase 4e Production Cost & Variance Pages", () => {
 
     expect(await screen.findByText("MATERIAL_PRICE")).toBeInTheDocument();
     expect(screen.getByText("Unfavourable")).toBeInTheDocument();
+  });
+
+  it("ProductionCostDetailPage saysWaitingForTheNextApprover", async () => {
+    mockCostApi.adjustments.mockResolvedValue([
+      { id: "a1", reasonCode: "PRICE", reasonText: "late invoice", elementDeltas: {}, status: "SUBMITTED", preparedBy: "u1" },
+    ]);
+    mockCostApi.approveAdjustment.mockResolvedValue({ status: "SUBMITTED" });
+    setUser("u2", ["COST_VIEW", "COST_ADJUST_APPROVE"]);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/costing/production/pc1"]}>
+          <Routes>
+            <Route path="/costing/production/:id" element={<ProductionCostDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /^approve$/i }));
+    expect(await screen.findByText(/waiting for the next approver/i)).toBeInTheDocument();
   });
 });

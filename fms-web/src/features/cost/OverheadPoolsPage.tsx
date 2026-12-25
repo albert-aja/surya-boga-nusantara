@@ -10,6 +10,7 @@ import { orgApi } from "../org/api";
 import { costApi } from "./api";
 import { costStatusColor, useOverheadPools, useOverheadRules } from "./hooks";
 import type { OverheadAllocationBasis, OverheadPool, OverheadRule } from "./types";
+import { WAITING_NEXT_APPROVER } from "../approvals/waiting";
 
 const BASIS_OPTIONS: OverheadAllocationBasis[] = [
   "LABOR_HOURS",
@@ -29,6 +30,7 @@ export default function OverheadPoolsPage() {
 
   const [factoryId, setFactoryId] = useState("");
   const [selectedPoolId, setSelectedPoolId] = useState("");
+  const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [poolDialog, setPoolDialog] = useState(false);
@@ -109,7 +111,7 @@ export default function OverheadPoolsPage() {
 
   const approveRule = useMutation({
     mutationFn: (id: string) => costApi.approveOverheadRule(id),
-    onSuccess: () => { setError(null); invalidate(); },
+    onSuccess: (res) => { setWaiting(res.status === "SUBMITTED"); setError(null); invalidate(); },
     onError: (e) => setError(errMsg(e)),
   });
 
@@ -150,6 +152,7 @@ export default function OverheadPoolsPage() {
         )}
       </Stack>
 
+      {waiting && <Alert severity="info" sx={{ mb: 2 }}>{WAITING_NEXT_APPROVER}</Alert>}
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       <Stack direction="row" spacing={2} sx={{ mb: 2 }}>

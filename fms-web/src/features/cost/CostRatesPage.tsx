@@ -11,6 +11,7 @@ import { shiftsApi } from "../shifts/api";
 import { costApi } from "./api";
 import { costStatusColor, useCostRates } from "./hooks";
 import type { CostLifecycleStatus, CostRate, CostRateType } from "./types";
+import { WAITING_NEXT_APPROVER } from "../approvals/waiting";
 
 const errMsg = (e: unknown) =>
   (e as { response?: { data?: { message?: string } } } | null)?.response?.data?.message ?? "Operation failed";
@@ -23,6 +24,7 @@ export default function CostRatesPage() {
   const [factoryId, setFactoryId] = useState("");
   const [rateType, setRateType] = useState<CostRateType | "">("");
   const [statusFilter, setStatusFilter] = useState<CostLifecycleStatus | "">("");
+  const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -88,7 +90,7 @@ export default function CostRatesPage() {
 
   const approve = useMutation({
     mutationFn: (id: string) => costApi.approveRate(id),
-    onSuccess: () => { setError(null); invalidate(); },
+    onSuccess: (res) => { setWaiting(res.status === "SUBMITTED"); setError(null); invalidate(); },
     onError: (e) => setError(errMsg(e)),
   });
 
@@ -127,6 +129,7 @@ export default function CostRatesPage() {
         {canManage && <Button variant="contained" onClick={openCreate}>New rate</Button>}
       </Stack>
 
+      {waiting && <Alert severity="info" sx={{ mb: 2 }}>{WAITING_NEXT_APPROVER}</Alert>}
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
       <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: "wrap" }}>

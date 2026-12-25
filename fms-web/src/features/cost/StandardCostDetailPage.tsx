@@ -10,6 +10,7 @@ import PageSkeleton from "../../components/PageSkeleton";
 import { useAuthStore } from "../../store/authStore";
 import { costApi } from "./api";
 import { costStatusColor, useStandardDetail } from "./hooks";
+import { WAITING_NEXT_APPROVER } from "../approvals/waiting";
 
 const errMsg = (e: unknown) =>
   (e as { response?: { data?: { message?: string } } } | null)?.response?.data?.message ?? "Action failed";
@@ -21,6 +22,7 @@ export default function StandardCostDetailPage() {
   const qc = useQueryClient();
 
   const detail = useStandardDetail(id);
+  const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
@@ -38,7 +40,7 @@ export default function StandardCostDetailPage() {
 
   const approve = useMutation({
     mutationFn: () => costApi.approveStandard(id),
-    onSuccess: () => { setError(null); invalidate(); },
+    onSuccess: (res) => { setWaiting(res.status === "SUBMITTED"); setError(null); invalidate(); },
     onError: (e) => setError(errMsg(e)),
   });
 
@@ -84,6 +86,7 @@ export default function StandardCostDetailPage() {
         </Stack>
       </Stack>
 
+      {waiting && <Alert severity="info" sx={{ mb: 2 }}>{WAITING_NEXT_APPROVER}</Alert>}
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       {d.rejectionReason && (
         <Alert severity="warning" sx={{ mb: 2 }}>Last rejection reason: {d.rejectionReason}</Alert>

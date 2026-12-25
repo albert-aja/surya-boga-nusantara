@@ -120,4 +120,19 @@ describe("Supplier return pages", () => {
       expect(dispatchSupplierReturn).toHaveBeenCalledWith("sr1", expect.stringMatching(/^[0-9a-f-]{36}$/)),
     );
   });
+
+  it("saysWaitingForTheNextApprover", async () => {
+    supplierReturn.mockResolvedValue({ ...(await supplierReturn("sr1")), status: "SUBMITTED" });
+    approveSupplierReturn.mockResolvedValue({ status: "SUBMITTED" });
+    useAuthStore.setState({
+      profile: { id: "u3", fullName: "First", permissions: ["PROC_VIEW", "PROC_APPROVE"], orgWidePermissions: [], grants: [] },
+      loaded: true,
+    });
+    renderWithProviders(<SupplierReturnDetailPage />, {
+      path: "/procurement/supplier-returns/:id",
+      url: "/procurement/supplier-returns/sr1",
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /^approve$/i }));
+    expect(await screen.findByText(/waiting for the next approver/i)).toBeInTheDocument();
+  });
 });
