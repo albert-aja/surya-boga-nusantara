@@ -60,8 +60,9 @@ class WorkOrderPackagingService implements WorkOrderPackagingPort {
         if (kind.equals("PACKING") && release.printedForFactoryId() != null && !release.printedForFactoryId().equals(release.factoryId())) {
             throw new BusinessRuleException("PRINTED_FOR_NOT_ALLOWED", "A packing run always uses the pack art of its own plant");
         }
-        if (kind.equals("CONVERSION") && !release.lotTracked()) {
-            throw new BusinessRuleException("PACKAGING_ITEM_NOT_LOT_TRACKED", "Printed packaging must be lot tracked, so each lot can carry its art");
+        if (!release.lotTracked()) {
+            // Without a lot, printed packaging carries no art and a finished good has nothing to hold in quarantine.
+            throw new BusinessRuleException("PACKAGING_ITEM_NOT_LOT_TRACKED", "An item with packaging art must be lot tracked");
         }
         UUID plant = release.printedForFactoryId() == null ? release.factoryId() : release.printedForFactoryId();
         PlantProfile profile = plants.activeFor(plant)

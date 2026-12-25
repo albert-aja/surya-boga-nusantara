@@ -160,3 +160,11 @@
 - [ ] If a login is available: release a packing run, output, fail the match with a wrong roll, pass it, release.
 
 Not in this plan: P5 dossier, dev seed of the 42 SKUs, mobile scanning screen.
+
+## Changed after the branch review
+
+- A scanned lot number is looked up among every item any spec prints on, not only the expected one, so another product's film is recorded as a block. A number on two of them is refused.
+- A check needs at least one scanned roll (`PACKAGING_SCAN_REQUIRED`).
+- A check is out of date when the count of outputs and issues has grown since it was made (`pack.pack_check_line`), not by comparing times.
+- Any item with packaging art must be lot tracked before its work order is released.
+

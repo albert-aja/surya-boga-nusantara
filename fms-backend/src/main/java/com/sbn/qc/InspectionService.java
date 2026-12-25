@@ -77,8 +77,7 @@ class InspectionService {
     private final org.springframework.beans.factory.ObjectProvider<com.sbn.platform.compliance.OutputReleaseGate> outputGate;
 
     private boolean awaitsQaRelease(String inspectionType, UUID itemId, UUID lotId) {
-        var gate = outputGate.getIfAvailable();
-        return !"INCOMING".equals(inspectionType) && gate != null && "QUARANTINE".equals(gate.initialLotStatus(itemId))
+        return !"INCOMING".equals(inspectionType) && outputGate.stream().anyMatch(g -> g.appliesToLot(itemId, lotId))
                 && lots.find(lotId).map(l -> "QUARANTINE".equals(l.status())).orElse(false);
     }
 

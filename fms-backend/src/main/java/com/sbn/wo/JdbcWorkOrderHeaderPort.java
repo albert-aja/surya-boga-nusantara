@@ -2,6 +2,7 @@ package com.sbn.wo;
 
 import com.sbn.platform.packaging.WorkOrderHeaderPort;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -29,5 +30,27 @@ class JdbcWorkOrderHeaderPort implements WorkOrderHeaderPort {
         return new HashSet<>(jdbc.queryForList("""
                 select distinct w.factory_id from wo.wo_movement m join wo.work_order w on w.id = m.wo_id
                  where m.kind = 'OUTPUT' and m.lot_id = ?""", UUID.class, lotId));
+    }
+
+    @Override
+    public List<UUID> producingWorkOrders(UUID lotId) {
+        return jdbc.queryForList("select wo_id from wo.wo_movement where kind = 'OUTPUT' and lot_id = ? group by wo_id order by min(recorded_at)",
+                UUID.class, lotId);
+    }
+
+    @Override
+    public Set<UUID> netIssuedLots(UUID woId) {
+        return new HashSet<>(jdbc.queryForList("""
+                select lot_id from wo.wo_movement where wo_id = ? and kind in ('ISSUE', 'RETURN') and lot_id is not null
+                 group by lot_id having sum(case when kind = 'ISSUE' then qty_base else -qty_base end) > 0""", UUID.class, woId));
+    }
+
+    @Override
+    public long lineState(UUID lotId) {
+        return jdbc.queryForObject("""
+                select count(*) from wo.wo_movement
+                 where (kind = 'OUTPUT' and lot_id = ?)
+                    or (kind = 'ISSUE' and wo_id in (select wo_id from wo.wo_movement where kind = 'OUTPUT' and lot_id = ?))""",
+                Long.class, lotId, lotId);
     }
 }

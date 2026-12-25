@@ -99,6 +99,10 @@
 
 ---
 
+### Packaging match gate (`PACKAGING_MATCH`)
+The printed packaging on the line must be the art the packing order pinned at release: brand, flavor, pack size, market, plant and spec version. No parameters.
+  - **Flags:** `PACKAGING_MATCH_VERIFIED`, `PACKAGING_MISMATCH_BLOCK`, with a reason for every difference: `NO_SPEC_PINNED`, `NO_ART_RECORDED`, `LOT_NOT_ISSUED_TO_WO`, `FLAVOR_MISMATCH`, `PACK_SIZE_MISMATCH`, `MARKET_MISMATCH`, `PLANT_MISMATCH`, `SPEC_VERSION_OLD`.
+
 ## 6. Storage, Efficiency & Factory-Wide Operations
 - **Cold-Storage Thermal Decay ($Q_{10}$) & FEFO Scoring**
   - **Formula:** $\text{Multiplier} = Q_{10}^{(T - T_{\text{ref}})/10}$; deduct elapsed hours $\times$ multiplier plus door-open excess penalties; rank FEFO dispatch priority.

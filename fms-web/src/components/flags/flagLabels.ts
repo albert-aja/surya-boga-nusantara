@@ -1,5 +1,16 @@
 /** Plain labels for flag codes the backend raises. A code missing here shows as the code itself. */
 export const FLAG_LABELS: Record<string, string> = {
+  // Packaging match gate
+  PACKAGING_MATCH_VERIFIED: "Packaging matches",
+  PACKAGING_MISMATCH_BLOCK: "Wrong packaging — blocked",
+  NO_SPEC_PINNED: "No art version pinned",
+  NO_ART_RECORDED: "No art recorded for the roll",
+  LOT_NOT_ISSUED_TO_WO: "Roll not issued to the order",
+  FLAVOR_MISMATCH: "Wrong flavor",
+  PACK_SIZE_MISMATCH: "Wrong pack size",
+  MARKET_MISMATCH: "Wrong market",
+  PLANT_MISMATCH: "Wrong plant",
+  SPEC_VERSION_OLD: "Old art version",
   // Receiving and intake
   LOT_ACCEPTED: "Lot accepted",
   CONDITIONAL_USE_REWORK: "Conditional use — rework needed",

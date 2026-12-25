@@ -33,6 +33,7 @@ class PackCheckService {
 
     static final String NET_WEIGHT = "NET_WEIGHT";
     static final String MAP = "MAP";
+    static final String PACKAGING_MATCH = "PACKAGING_MATCH";
     private static final Set<String> CHECKABLE = Set.of("QUARANTINE", "EXPIRED");
 
     private final LotLookup lots;
@@ -72,11 +73,7 @@ class PackCheckService {
     }
 
     private <I> PackCheck run(UUID factoryId, UUID lotId, String type, Rule<I> rule, I input, Instant deviceTime, UUID by) {
-        LotRef lot = lots.find(lotId).orElseThrow(() -> new NotFoundException("Lot not found"));
-        if (!lot.factoryIds().contains(factoryId)) throw new NotFoundException("Lot not found");
-        if (!CHECKABLE.contains(lot.status())) {
-            throw new ConflictException("Pack-out checks can only be recorded on a QUARANTINE lot, before release (status is " + lot.status() + ")");
-        }
+        LotRef lot = checkable(factoryId, lotId);
         LocalDate today = LocalDate.ofInstant(Instant.now(clock), ZoneOffset.UTC);
         ProcessProfile profile;
         try {
@@ -84,9 +81,25 @@ class PackCheckService {
         } catch (IllegalStateException e) {
             throw new BusinessRuleException("PROFILE_MISSING", e.getMessage());
         }
+        return record(factoryId, lot, type, rule, profile.getId(), input, deviceTime, by);
+    }
+
+    /** The lot, when a pack-out check may be recorded on it in this factory. */
+    LotRef checkable(UUID factoryId, UUID lotId) {
+        LotRef lot = lots.find(lotId).orElseThrow(() -> new NotFoundException("Lot not found"));
+        if (!lot.factoryIds().contains(factoryId)) throw new NotFoundException("Lot not found");
+        if (!CHECKABLE.contains(lot.status())) {
+            throw new ConflictException("Pack-out checks can only be recorded on a QUARANTINE lot, before release (status is " + lot.status() + ")");
+        }
+        return lot;
+    }
+
+    /** Runs the rule against the profile, and stores the check with its trace. */
+    <I> PackCheck record(UUID factoryId, LotRef lot, String type, Rule<I> rule, UUID profileId, I input, Instant deviceTime, UUID by) {
+        UUID lotId = lot.lotId();
         CalculationTrace trace;
         try {
-            trace = runner.run(rule, profile.getId(), input, deviceTime, new TraceContext(factoryId, "LOT", lotId, null, null));
+            trace = runner.run(rule, profileId, input, deviceTime, new TraceContext(factoryId, "LOT", lotId, null, null));
         } catch (IllegalArgumentException e) {
             throw new BusinessRuleException("RULE_INPUT_INVALID", e.getMessage());
         }

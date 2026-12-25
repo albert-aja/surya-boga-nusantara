@@ -46,4 +46,14 @@ class JdbcPackCheckStore implements PackCheckStore {
         return jdbc.query("select " + COLS + " from pack.pack_check where lot_id = ? and check_type = ? "
                 + "order by created_at desc, id desc limit 1", MAP, lotId, checkType).stream().findFirst();
     }
+
+    @Override
+    public void sawLine(UUID checkId, long lineState) {
+        jdbc.update("insert into pack.pack_check_line(check_id, line_state) values (?, ?)", checkId, lineState);
+    }
+
+    @Override
+    public boolean outOfDate(UUID checkId, long lineState) {
+        return jdbc.queryForObject("select count(*) from pack.pack_check_line where check_id = ? and line_state = ?", Integer.class, checkId, lineState) == 0;
+    }
 }

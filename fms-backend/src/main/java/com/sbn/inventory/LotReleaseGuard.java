@@ -41,6 +41,10 @@ class LotReleaseGuard {
         return blockers.get().map(b -> b.blockReason(lotId)).flatMap(java.util.Optional::stream).findFirst();
     }
 
+    java.util.List<String> releaseBlockReasons(UUID lotId) {
+        return blockers.get().map(b -> b.blockReason(lotId)).flatMap(java.util.Optional::stream).toList();
+    }
+
     void requireReleasable(UUID lotId) {
         blockers.get().map(b -> b.blockReason(lotId)).flatMap(java.util.Optional::stream).findFirst().ifPresent(reason -> {
             throw new BusinessRuleException("LOT_ON_COMPLIANCE_HOLD", reason);

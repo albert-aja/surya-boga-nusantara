@@ -35,7 +35,7 @@ Removed on 2026-12-17 in migration `V31__drop_dispatch_and_integration`:
 ### Repository Layout
 | Path | Description |
 |---|---|
-| `fms-backend/` | Java 21 / Spring Boot 4.1.1 modular monolith (package root `com.sbn`). 513 main Java files, 62 `@RestController` classes, 19 active DB schemas, Flyway `V1`–`V51`, 216 test files (94 `*IT` Testcontainers + 109 `*Test` unit/arch + 13 helpers). |
+| `fms-backend/` | Java 21 / Spring Boot 4.1.1 modular monolith (package root `com.sbn`). 513 main Java files, 62 `@RestController` classes, 19 active DB schemas, Flyway `V1`–`V52`, 216 test files (94 `*IT` Testcontainers + 109 `*Test` unit/arch + 13 helpers). |
 | `fms-web/` | React 19 / TypeScript 6 / Vite 8 / MUI 9 SPA (legacy package name `pms-web`). 64 lazy-loaded pages, 25 feature folders, 10 menu groups (42 entries, including `/station`), 98 Vitest files / about 500 test cases. |
 | `fms-mobile/` | Flutter factory-floor mobile app (legacy package `pms_mobile`, UI title `TATA Production`, Dart SDK `^3.12.0`, Flutter `>=3.44.0`). 39 Dart files, 22 flat GoRouter routes, AES-256-GCM encrypted offline write queue (24 command types), 15 test files / 69 tests. |
 | `docker-compose.yml` & `ops/` | 3-service local stack (`pms-postgres`, `pms-backend`, `pms-web`), backup/restore-drill scripts (`.sh`/`.ps1`), smoke tests, k6 load test, and Nginx rate-limit config. |
@@ -49,7 +49,7 @@ Removed on 2026-12-17 in migration `V31__drop_dispatch_and_integration`:
 ## 2. Architecture, Tech Stack & Conventions
 
 ### Backend (`fms-backend/`)
-- **Stack**: Java 21, Spring Boot 4.1.1, PostgreSQL 16 (`postgres:16-alpine`), HikariCP (max 20, 5s timeout), Flyway (`classpath:db/migration`, `V1`–`V51`), Springdoc OpenAPI 2.8.6 (`/v3/api-docs`, `/swagger-ui.html`), Lombok, ArchUnit 1.3.0, Testcontainers 1.20.4.
+- **Stack**: Java 21, Spring Boot 4.1.1, PostgreSQL 16 (`postgres:16-alpine`), HikariCP (max 20, 5s timeout), Flyway (`classpath:db/migration`, `V1`–`V52`), Springdoc OpenAPI 2.8.6 (`/v3/api-docs`, `/swagger-ui.html`), Lombok, ArchUnit 1.3.0, Testcontainers 1.20.4.
 - **Persistence**: Hybrid JPA (`ddl-auto: validate`, `open-in-view: false`) for `org`, `iam`, `item`, `cost`, and parts of `inventory`/`procurement`, plus `JdbcTemplate` stores for `approval`, `bom`, `routing`, `wo`, `qc`, `compliance`, `packing`, `coldchain`, `engine`, and `trace`.
 - **19 Active PostgreSQL Schemas** (after `V31` dropped `integ`): `org`, `iam`, `audit`, `platform`, `item`, `inv`, `proc`, `bom`, `rtg`, `wo`, `notif`, `qc`, `cost`, `approval`, `engine`, `compliance`, `pack`, `cold`, `packaging`.
 - **Security & Auth**:
@@ -340,12 +340,9 @@ Spec: `docs/superpowers/specs/2026-12-24-ui-redesign-design.md`.
 ### 4.1 Unmerged branches
 | Branch / worktree | State | Holds |
 |---|---|---|
-| `packaging-p4` (`C:/D/Project/sbn-packaging-p4`) | 6 commits ahead, 19 behind `main`, has uncommitted edits | Flat print P4: `PACKAGING_MATCH` rule, release blocker, `V51`, Pack & release tab on the lot page (net weight, MAP, match, QA release). |
-| `worktree-p0-a-d` (`.claude/worktrees/p0-a-d`, locked) | not merged yet | `createdBy` on traces, roles as `NAMED` approvers, all approvals in the shared inbox (`V51`, which clashes with `packaging-p4`: the second to merge renumbers). |
 | `claude/trusting-davinci-e0a821` | 2 ahead, 84 behind | Web test helper `fill.ts` (paste instead of type, faster tests). |
 
 Merged and safe to delete: `fix-known-gaps` and the 6 `food-pivot-*` branches. A detached worktree `C:/D/Project/sbn-ci` also exists.
-The four `docs/superpowers/plans/2026-12-25-p0-*.md` files are untracked in the `main` checkout (committed on `worktree-p0-a-d`).
 
 ### 4.2 Flat print packaging
 - P1-P3 merged (3.14). P4 in progress (4.1). **P5** (batch compliance dossier snapshot) not started.
@@ -405,7 +402,6 @@ Spec: `docs/superpowers/specs/2026-12-18-food-screens-web-design.md`.
 Done items live in Section 3. Order inside each group is the suggested order.
 
 ### 5.1 Priority 0: Food safety & correctness
-- [ ] **Merge `packaging-p4`** first: three P0 plans wait on it.
 - [x] **Approval consistency** (plan `p0-d`): NCR, supplier return and four cost documents use the shared inbox; `NAMED` steps accept roles.
 - [ ] **Factory time zone (new):** store UTC, but decide "today", production date and shift date in the factory zone (default `Asia/Jakarta`), in backend and web. Test at 00:30 WIB.
 - [ ] **`BLOCK` flags hold lots and work orders** (plan `p0-b`).
