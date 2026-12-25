@@ -1,3 +1,5 @@
+import PackReleaseTab from "../packing/PackReleaseTab";
+import { useAuthStore } from "../../store/authStore";
 import LotArtSection from "../packaging/LotArtSection";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
@@ -14,7 +16,8 @@ const day = (iso: string | null) => (iso ? iso.slice(0, 10) : "—");
 export default function LotDetailPage() {
   const { id = "" } = useParams();
   const lot = useLot(id);
-  const [tab, setTab] = useState<"checks" | "holds" | "trace">("checks");
+  const [tab, setTab] = useState<"checks" | "holds" | "trace" | "pack">("checks");
+  const canPack = useAuthStore((s) => s.hasPermission("PACK_CHECK") || s.hasPermission("QA_RELEASE"));
 
   if (lot.isLoading) return null;
   if (lot.isError || !lot.data) return <Alert severity="error">Lot not found</Alert>;
@@ -46,10 +49,12 @@ export default function LotDetailPage() {
         <Tab value="checks" label="Checks" />
         <Tab value="holds" label="Holds" />
         <Tab value="trace" label="Trace" />
+        {canPack && <Tab value="pack" label="Pack & release" />}
       </Tabs>
       {tab === "checks" && <LotChecksTab lotId={id} />}
       {tab === "holds" && <LotHoldsTab lot={lot.data} />}
       {tab === "trace" && <LotTraceTab lotId={id} lotNo={header.lotNo} />}
+      {tab === "pack" && canPack && <PackReleaseTab lot={lot.data} />}
     </Box>
   );
 }
