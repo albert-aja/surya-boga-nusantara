@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 
 import com.sbn.approval.ApprovalDtos.ApprovalRequestResponse;
 import com.sbn.approval.ApprovalDtos.ApprovalRequestSummary;
+import com.sbn.approval.ApprovalStore.RequestRecord;
 import com.sbn.platform.audit.AuditService;
 import com.sbn.platform.events.ApprovalRequestedEvent;
 import com.sbn.platform.identity.PmsPrincipal;
