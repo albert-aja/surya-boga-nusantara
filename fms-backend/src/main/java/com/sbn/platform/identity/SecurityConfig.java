@@ -70,7 +70,7 @@ class SecurityConfig {
     CorsConfigurationSource corsConfigurationSource(@Value("${pms.web.allowed-origin:http://localhost:5174}") String allowedOrigins) {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(Arrays.stream(allowedOrigins.split(",")).map(String::trim).filter(o -> !o.isEmpty()).toList());
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Correlation-Id", "X-App-Version", "X-App-Platform"));
         config.setExposedHeaders(List.of("X-Total-Count", "X-Next-Cursor", "X-Correlation-Id", "Content-Disposition", "Idempotency-Replayed"));
         config.setAllowCredentials(false);

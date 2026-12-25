@@ -37,6 +37,15 @@ class CorsIT extends PostgresIT {
            .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5174"));
     }
 
+    @Test void preflightAllowsPatchWhichSwitchesAnOverheadPoolOnAndOff() throws Exception {
+        mvc.perform(options("/api/v1/cost/overhead-pools/00000000-0000-0000-0000-000000000000/active")
+                .header("Origin", "http://localhost:5174")
+                .header("Access-Control-Request-Method", "PATCH")
+                .header("Access-Control-Request-Headers", "authorization,content-type"))
+           .andExpect(status().isOk())
+           .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5174"));
+    }
+
     @Test void preflightFromOtherOriginGetsNoGrant() throws Exception {
         mvc.perform(options("/api/v1/me")
                 .header("Origin", "https://evil.example")
