@@ -10,6 +10,9 @@ public interface ApprovalService {
 
     ApprovalRequestResponse submit(ApprovalSubmitCommand command);
 
+    /** Submits only when the document never had a request: documents submitted before their type joined the engine. */
+    void ensurePending(ApprovalSubmitCommand command);
+
     ApprovalRequestResponse approve(UUID requestId, String note, String via, UUID commandId);
 
     ApprovalRequestResponse reject(UUID requestId, String reason, String via, UUID commandId);

@@ -180,6 +180,13 @@ class ApprovalServiceImpl implements ApprovalService {
     }
 
     @Override
+    public void ensurePending(ApprovalSubmitCommand command) {
+        if (store.findByDocumentForUpdate(normDocType(command.docType()), command.docId()).isEmpty()) {
+            submit(command);
+        }
+    }
+
+    @Override
     public ApprovalRequestResponse approve(UUID requestId, String note, String via, UUID commandId) {
         return decide(requestId, "APPROVE", note, via, commandId);
     }

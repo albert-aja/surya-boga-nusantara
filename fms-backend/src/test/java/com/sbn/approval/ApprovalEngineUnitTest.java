@@ -90,6 +90,38 @@ class ApprovalEngineUnitTest {
     }
 
     @Test
+    void ensurePendingSubmitsOnce() {
+        seedTwoStepAdjustmentPolicy(false);
+        UUID doc = UUID.randomUUID();
+        asUser(USER_MGR_1, List.of(grant("APPROVAL_VIEW", "WAREHOUSE", WH_A1)));
+        ApprovalSubmitCommand command = new ApprovalSubmitCommand(
+                "ADJUSTMENT", doc, "ADJ-9", FAC_A, WH_A1, USER_REQUESTER, Map.of("qty_abs", 50), null);
+
+        service.ensurePending(command);
+        service.ensurePending(command);
+
+        assertThat(store.findByDocumentForUpdate("ADJUSTMENT", doc)).hasSize(1)
+                .first().extracting(RequestRecord::status, RequestRecord::requestedBy)
+                .containsExactly("PENDING", USER_REQUESTER);
+    }
+
+    @Test
+    void ensurePendingLeavesAResolvedRequestAlone() {
+        seedTwoStepAdjustmentPolicy(false);
+        UUID doc = UUID.randomUUID();
+        asUser(USER_REQUESTER, List.of(grant("INV_ADJUST", "WAREHOUSE", WH_A1)));
+        ApprovalSubmitCommand command = new ApprovalSubmitCommand(
+                "ADJUSTMENT", doc, "ADJ-10", FAC_A, WH_A1, USER_REQUESTER, Map.of("qty_abs", 50), null);
+        ApprovalRequestResponse request = service.submit(command);
+        service.cancel(request.id(), "stop");
+
+        service.ensurePending(command);
+
+        assertThat(store.findByDocumentForUpdate("ADJUSTMENT", doc)).hasSize(1)
+                .first().extracting(RequestRecord::status).isEqualTo("CANCELLED");
+    }
+
+    @Test
     void twoStepThresholdPolicySkipsStep2ForSmallQtyAndRequiresStep2ForLargeQty() {
         seedTwoStepAdjustmentPolicy(false);
 
