@@ -78,7 +78,7 @@ class ApprovalEngineUnitTest {
         Clock clock = Clock.fixed(Instant.parse("2026-12-15T10:00:00Z"), ZoneOffset.UTC);
         ObjectProvider<ApprovalOutcomeHandler> provider = mock(ObjectProvider.class);
         org.mockito.Mockito.when(provider.stream()).thenAnswer(inv -> List.<ApprovalOutcomeHandler>of(handler).stream());
-        service = new ApprovalServiceImpl(store, guard, factories, audit, publisher, clock, provider);
+        service = new ApprovalServiceImpl(store, guard, factories, audit, publisher, clock, provider, (staff, role, factory, warehouse) -> false);
         this.catalog = catalog;
     }
 

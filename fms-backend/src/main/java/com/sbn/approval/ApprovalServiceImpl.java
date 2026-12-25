@@ -17,6 +17,7 @@ import com.sbn.platform.audit.AuditService;
 import com.sbn.platform.audit.AuditablePrincipal;
 import com.sbn.platform.events.ApprovalRequestedEvent;
 import com.sbn.platform.scope.FactoryDirectory;
+import com.sbn.platform.scope.RoleDirectory;
 import com.sbn.platform.scope.ScopeContext;
 import com.sbn.platform.scope.ScopeGuard;
 import com.sbn.platform.web.BusinessRuleException;
@@ -52,6 +53,7 @@ class ApprovalServiceImpl implements ApprovalService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final ObjectProvider<ApprovalOutcomeHandler> handlers;
+    private final RoleDirectory roles;
 
     ApprovalServiceImpl(ApprovalStore store,
                         ScopeGuard scope,
@@ -59,7 +61,8 @@ class ApprovalServiceImpl implements ApprovalService {
                         AuditService audit,
                         ApplicationEventPublisher events,
                         Clock clock,
-                        ObjectProvider<ApprovalOutcomeHandler> handlers) {
+                        ObjectProvider<ApprovalOutcomeHandler> handlers,
+                        RoleDirectory roles) {
         this.store = store;
         this.scope = scope;
         this.factories = factories;
@@ -67,6 +70,7 @@ class ApprovalServiceImpl implements ApprovalService {
         this.events = events;
         this.clock = clock;
         this.handlers = handlers;
+        this.roles = roles;
     }
 
     @Override
@@ -375,7 +379,14 @@ class ApprovalServiceImpl implements ApprovalService {
                 .count() + 1;
 
         int requiredApprovals = requiredApprovalsForStep(active);
-        if (approvalsOnStep >= requiredApprovals) {
+        List<UUID> approvedBy = new ArrayList<>(decisions.stream()
+                .filter(d -> d.requestStepId().equals(active.id()) && "APPROVE".equals(d.decision()))
+                .map(DecisionRecord::decidedBy)
+                .toList());
+        approvedBy.add(actor);
+        boolean everyNamedApproved = !isParallelAllNamed(active) || everyNamedApproved(active, req, approvedBy);
+        int minimum = isParallelAllNamed(active) ? Math.max(1, active.minApprovals()) : requiredApprovals;
+        if (approvalsOnStep >= minimum && everyNamedApproved) {
             store.updateRequestStepState(active.id(), "APPROVED", active.activatedAt(), now);
             RequestStepRecord nextWaiting = steps.stream()
                     .filter(s -> "WAITING".equals(s.status()) && s.stepNo() > active.stepNo())
@@ -490,7 +501,8 @@ class ApprovalServiceImpl implements ApprovalService {
                 List<PolicyStepApproverRecord> approvers = active.policyStepId() == null
                         ? List.of()
                         : store.findStepApprovers(active.policyStepId());
-                boolean named = approvers.stream().anyMatch(a -> actor.equals(a.staffProfileId()));
+                boolean named = approvers.stream().anyMatch(a -> actor.equals(a.staffProfileId())
+                        || (a.roleId() != null && holdsRole(actor, a.roleId(), req)));
                 boolean permOk = perm == null || perm.isBlank() || hasPermissionInDocScope(ctx, perm, req);
                 if (!named || !permOk) {
                     if (throwOnFail) {
@@ -509,14 +521,30 @@ class ApprovalServiceImpl implements ApprovalService {
         return true;
     }
 
+    private boolean holdsRole(UUID staffId, UUID roleId, RequestRecord req) {
+        return roles.holdsRole(staffId, roleId, req.factoryId(), req.warehouseId());
+    }
+
+    private static boolean isParallelAllNamed(RequestStepRecord step) {
+        return "PARALLEL_ALL".equals(step.mode()) && "NAMED".equals(step.approverScopeRule()) && step.policyStepId() != null;
+    }
+
+    /** Every named person has approved, and every named role has at least one approver who holds it. */
+    private boolean everyNamedApproved(RequestStepRecord step, RequestRecord req, List<UUID> approvedBy) {
+        return store.findStepApprovers(step.policyStepId()).stream().allMatch(a ->
+                (a.staffProfileId() != null && approvedBy.contains(a.staffProfileId()))
+                        || (a.roleId() != null && approvedBy.stream().anyMatch(who -> holdsRole(who, a.roleId(), req))));
+    }
+
+    /** The approval count shown to users: one per distinct named person or role on a PARALLEL_ALL step. */
     private int requiredApprovalsForStep(RequestStepRecord step) {
-        if ("PARALLEL_ALL".equals(step.mode()) && "NAMED".equals(step.approverScopeRule()) && step.policyStepId() != null) {
-            int namedCount = (int) store.findStepApprovers(step.policyStepId()).stream()
-                    .map(PolicyStepApproverRecord::staffProfileId)
+        if (isParallelAllNamed(step)) {
+            int named = (int) store.findStepApprovers(step.policyStepId()).stream()
+                    .map(a -> a.staffProfileId() != null ? a.staffProfileId() : a.roleId())
                     .filter(Objects::nonNull)
                     .distinct()
                     .count();
-            return Math.max(step.minApprovals(), namedCount);
+            return Math.max(step.minApprovals(), named);
         }
         return Math.max(1, step.minApprovals());
     }
