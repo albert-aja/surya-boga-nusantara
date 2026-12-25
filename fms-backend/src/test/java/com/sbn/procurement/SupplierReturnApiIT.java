@@ -145,6 +145,19 @@ class SupplierReturnApiIT extends PostgresIT {
     }
 
     @Test
+    void aWarehouseScopedApproverCannotApproveFromTheInbox() throws Exception {
+        String id = submitted();
+        User warehouseOnly = TestUsers.create(jdbc, "FACTORY_MANAGER", "WAREHOUSE", whA);
+        UUID request = jdbc.queryForObject("select id from approval.request where doc_id = ?::uuid", UUID.class, id);
+
+        mvc.perform(post("/api/v1/approvals/{id}/approve", request).header("Authorization", warehouseOnly.bearer())
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isForbidden());
+
+        expectStatus(id, "SUBMITTED");
+    }
+
+    @Test
     void cancellingTheRequestPutsTheReturnBackToDraft() throws Exception {
         String id = submitted();
 

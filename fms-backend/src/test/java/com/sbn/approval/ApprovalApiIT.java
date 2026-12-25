@@ -61,6 +61,20 @@ class ApprovalApiIT extends PostgresIT {
     }
 
     @Test
+    void aTypeThatReportsNoFiguresRefusesAStepCondition() throws Exception {
+        var admin = TestUsers.create(jdbc, "SUPER_ADMIN", "ORG", null);
+        mvc.perform(post("/api/v1/approval-policies")
+                        .header("Authorization", admin.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"docType":"NCR","name":"big NCRs only","version":90,"scopeType":"ORG","allowSameApprover":false,
+                                 "steps":[{"stepNo":1,"name":"QA","mode":"SEQUENTIAL","approverPermission":"QC_NCR_APPROVE",
+                                           "approverScopeRule":"ORG","minApprovals":1,
+                                           "condition":{"field":"qty_abs","op":"gt","value":100}}]}"""))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
     void twoStepFactoryPolicyInboxApproveRejectResubmitAndAppendOnlyHistory() throws Exception {
         String policyPayload = """
                 {

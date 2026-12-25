@@ -327,7 +327,8 @@ class SupplierReturnService {
     }
 
     private static ApprovalSubmitCommand command(ReturnHeader h, UUID requestedBy) {
-        return new ApprovalSubmitCommand("SUPPLIER_RETURN", h.id(), h.no(), h.factoryId(), h.warehouseId(),
+        // No warehouse: PROC_APPROVE is a factory permission, so a warehouse grant must not approve from the inbox.
+        return new ApprovalSubmitCommand("SUPPLIER_RETURN", h.id(), h.no(), h.factoryId(), null,
                 requestedBy, null, null);
     }
 

@@ -36,6 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
 class ApprovalPolicyService {
 
     private static final String MANAGE = "APPROVAL_POLICY_MANAGE";
+    private static final Set<String> NO_METRIC_TYPES = Set.of(
+            "NCR", "SUPPLIER_RETURN", "COST_RATE", "OVERHEAD_RULE", "STANDARD_REVISION", "COST_ADJUSTMENT");
     private static final Set<String> MODES = Set.of("SEQUENTIAL", "PARALLEL_ALL", "PARALLEL_ANY");
     private static final Set<String> SCOPE_RULES = Set.of("DOCUMENT_LOCATION", "ORG", "NAMED");
     private static final Set<String> POLICY_SCOPES = Set.of("ORG", "LEGAL_ENTITY", "FACTORY", "WAREHOUSE");
@@ -169,6 +171,10 @@ class ApprovalPolicyService {
                 throw new BusinessRuleException("Step " + sr.stepNo() + ": approverPermission is required unless approverScopeRule is NAMED");
             }
             ApprovalConditionEvaluator.validate(sr.condition());
+            // A condition on a figure the document never reports skips the step, which approves it with no second person.
+            if (NO_METRIC_TYPES.contains(docType) && sr.condition() != null && !sr.condition().isEmpty()) {
+                throw new BusinessRuleException("Step " + sr.stepNo() + ": " + docType + " reports no figures, so it cannot have a condition");
+            }
 
             List<PolicyStepApproverRecord> approvers = new ArrayList<>();
             if (sr.approvers() != null) {

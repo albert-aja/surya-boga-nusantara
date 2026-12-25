@@ -12,6 +12,14 @@ import type { ApprovalPolicy, ApprovalPolicyRequest, ApprovalRequestSummary } fr
 
 const DOC_TYPES = ["ADJUSTMENT", "PURCHASE_ORDER", "BOM_VERSION", "ROUTING_VERSION", "STOCK_COUNT", "PACKAGING_SPEC", "PLANT_PRINT_PROFILE",
   "NCR", "SUPPLIER_RETURN", "COST_RATE", "OVERHEAD_RULE", "STANDARD_REVISION", "COST_ADJUSTMENT"];
+// The permission each type's seeded policy asks for. NAMED steps start with none, so the named people decide.
+const DEFAULT_PERMISSION: Record<string, string> = {
+  ADJUSTMENT: "INV_ADJUST_APPROVE", PURCHASE_ORDER: "PROC_APPROVE", BOM_VERSION: "BOM_APPROVE",
+  ROUTING_VERSION: "ROUTING_APPROVE", STOCK_COUNT: "INV_COUNT_APPROVE", PACKAGING_SPEC: "PACKAGING_APPROVE",
+  PLANT_PRINT_PROFILE: "PACKAGING_APPROVE", NCR: "QC_NCR_APPROVE", SUPPLIER_RETURN: "PROC_APPROVE",
+  COST_RATE: "COST_STD_APPROVE", OVERHEAD_RULE: "COST_STD_APPROVE", STANDARD_REVISION: "COST_STD_APPROVE",
+  COST_ADJUSTMENT: "COST_ADJUST_APPROVE",
+};
 const STATUSES = ["PENDING", "APPROVED", "REJECTED", "CANCELLED", "SUPERSEDED"];
 const MODES = ["SEQUENTIAL", "PARALLEL_ALL", "PARALLEL_ANY"] as const;
 const SCOPE_RULES = ["DOCUMENT_LOCATION", "ORG", "NAMED"] as const;
@@ -418,7 +426,10 @@ export default function ApprovalsPage() {
         <DialogTitle>New approval policy draft</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
-            <TextField select label="Document type" value={policyDocType} onChange={(e) => setPolicyDocType(e.target.value)}>
+            <TextField select label="Document type" value={policyDocType} onChange={(e) => {
+              setPolicyDocType(e.target.value);
+              setStepPerm(stepScopeRule === "NAMED" ? "" : DEFAULT_PERMISSION[e.target.value] ?? "");
+            }}>
               {DOC_TYPES.map((d) => <MenuItem key={d} value={d}>{d}</MenuItem>)}
             </TextField>
             <TextField label="Policy name" value={policyName} onChange={(e) => setPolicyName(e.target.value)} />
@@ -432,7 +443,11 @@ export default function ApprovalsPage() {
               <TextField select fullWidth label="Mode" value={stepMode} onChange={(e) => setStepMode(e.target.value as typeof stepMode)}>
                 {MODES.map((m) => <MenuItem key={m} value={m}>{m}</MenuItem>)}
               </TextField>
-              <TextField select fullWidth label="Scope rule" value={stepScopeRule} onChange={(e) => setStepScopeRule(e.target.value as typeof stepScopeRule)}>
+              <TextField select fullWidth label="Scope rule" value={stepScopeRule} onChange={(e) => {
+                const rule = e.target.value as typeof stepScopeRule;
+                setStepScopeRule(rule);
+                setStepPerm(rule === "NAMED" ? "" : DEFAULT_PERMISSION[policyDocType] ?? "");
+              }}>
                 {SCOPE_RULES.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
               </TextField>
             </Stack>

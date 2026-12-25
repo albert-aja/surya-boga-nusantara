@@ -776,7 +776,7 @@ class ProductionCostService {
         audit.record("COST_ADJUSTMENT_REJECTED", "cost_adjustment", adj.getId(), adj.getFactoryId(), null, res);
     }
 
-void completeCancellation(UUID adjId) {
+    void completeCancellation(UUID adjId) {
         CostAdjustment adj = findAdj(adjId);
         if (adj.getStatus() != CostAdjustmentStatus.SUBMITTED) {
             throw new BusinessRuleException("Can only cancel a SUBMITTED adjustment (current: " + adj.getStatus() + ")");

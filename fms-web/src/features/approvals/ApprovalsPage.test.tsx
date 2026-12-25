@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "../../store/authStore";
@@ -207,7 +207,22 @@ describe("ApprovalsPage", () => {
     await userEvent.click(screen.getByRole("button", { name: /create draft/i }));
 
     expect(approvalPoliciesApi.create).toHaveBeenCalledWith(
-      expect.objectContaining({ steps: [expect.objectContaining({ approvers: [{ roleId: "role-qa" }] })] }),
+      expect.objectContaining({ steps: [expect.objectContaining({ approvers: [{ roleId: "role-qa" }], approverPermission: null })] }),
     );
+  });
+
+  it("defaultsThePermissionToTheDocumentType", async () => {
+    vi.mocked(approvalsApi.inbox).mockResolvedValue([]);
+    vi.mocked(approvalPoliciesApi.list).mockResolvedValue([]);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ApprovalsPage />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("tab", { name: /polic/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /new policy/i }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("combobox", { name: "Document type" }));
+    await userEvent.click(screen.getByRole("option", { name: "COST_RATE" }));
+    expect(screen.getByLabelText("Approver permission")).toHaveValue("COST_STD_APPROVE");
   });
 });
