@@ -227,7 +227,12 @@ Per `GEMINI.md`, the project targets bilingual **English & Bahasa Indonesia** wi
 
 ---
 
-## 4. Half-Built, Unwired & Actively In-Progress Work (as of 2026-12-19)
+## 4. Half-Built, Unwired & Actively In-Progress Work (as of 2026-12-25)
+
+### 4.0 Added since 19 December (not yet described in section 3)
+- **Food-safety gaps closed:** open NCR, recall and Halal holds block release, reservation and issue; two-person QA release and Halal override; BPOM judged on production date; recall lineage marked confirmed or possible, with pallets; minimum shelf life for allocation. Package renamed to `com.sbn`; CI runs backend and web tests.
+- **Flat print packaging, phases 1-3:** renderer and layouts, `packaging` module with approved specs and plant print profiles, web screens, spec pinning and lot art.
+- **UI redesign, parts 1-2** (`docs/superpowers/specs/2026-12-24-ui-redesign-design.md`): brand theme, new menu, home dashboard with needs-attention counts and four charts. Remaining: module charts and mobile.
 
 ### 4.1 Food Screens (Web-First) — Paused at Slice 2 of 7
 Spec: `docs/superpowers/specs/2026-12-18-food-screens-web-design.md`.
@@ -235,15 +240,13 @@ Spec: `docs/superpowers/specs/2026-12-18-food-screens-web-design.md`.
 - **Unwired module**: `fms-web/src/features/rules/` (`RuleForm.tsx`, `useProcessRules`, `useProfileRules`, `humanize.ts`, `serverError.ts`, 12 tests) supports catalog-driven rendering for `NUMBER`, `INTEGER`, `TEXT`, `BOOLEAN`, `DATETIME`, `GROUP`, `LIST`, `PAIR_LIST`, **but zero routes or pages import it yet**.
 - **Paused** (deferred until after Flat Print P5): Slice 3 (Receive intake checks & Halal banner), Slice 4 (Make batch plan, step readings, `WO_OPERATION` step rules & station mode), Slice 6 (Cold-chain readings & FEFO view), Slice 7 (Compliance & Process Profiles UI). Slice 5 (Pack & release) is folded into Flat Print P4.
 
-### 4.2 Hybrid Flat Print Packaging Compositor — Design Only (0% Code)
-Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` (`fed9c27`, `7623a5e`) & `docs/domain/packaging-coordinate-maps.md`.
-- Plans **P1–P5** have **not been written yet**.
-- **0% code** implemented: no `V47+` migrations, no backend `packaging` or `dossier` modules, no `PACKAGING_MATCH` rule, no `PACKAGING_PROOF` snapshot, no `<FlatPrintPreview />`, no `bwip-js`, no `fms-web/public/plates/` or conversion scripts.
-- **Assets committed & ahead of spec**:
-  - `assets/products/` reorg (`c8a86ab`) moved `loka/` & `velo/` into `assets/products/flat-print/`, adding `teya/`, `mooyo/`, `benza/`, and `assets/products/mock/` (72 images total: 43 flat-print + 29 mock across **5 brands**).
-  - `teya` flat-print files were renamed (`740c972`) to `apple.jpeg`, `honey_lemon.jpeg`, `jasmine.jpeg`, `lychee.jpeg`, and `unsweetened_jasmine.jpeg`.
-  - **Spec gap**: `packaging-coordinate-maps.md` only maps **Velo, Loka, and Teya**. **Mooyo** and **Benza** (added later on 2026-12-19) have no spec or coordinate maps yet.
-  - **Filename glitches**: `mooyo/drikable_matcha.jpeg` typo; `jagung` (flat-print) vs `jagung_bakar` (mock); `spoonable_plain` (flat-print) vs `spoonable_original` (mock).
+### 4.2 Hybrid Flat Print Packaging — Phases 1-3 merged, 4 in progress
+Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` & `docs/domain/packaging-coordinate-maps.md`.
+- **Merged:** P1 (renderer, plates, layouts), P2 (packaging specs and plant print profiles, backend and web), P3 (spec pinning on work orders, lot art).
+- **In progress:** P4 (match gate before pack and release) on branch `packaging-p4`.
+- **Not started:** P5 (batch compliance dossier snapshot).
+- **Spec gap:** `packaging-coordinate-maps.md` maps Velo, Loka and Teya only; Mooyo and Benza have no maps.
+- **Filename glitches:** `mooyo/drikable_matcha.jpeg` typo; `jagung` (flat-print) vs `jagung_bakar` (mock); `spoonable_plain` vs `spoonable_original`.
 
 ### 4.3 Active Parallel Agent Git Worktree
 - Worktree `.claude/worktrees/trusting-davinci-e0a821` on branch `claude/trusting-davinci-e0a821` (`31b9826`).
@@ -257,10 +260,7 @@ Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` (`fed9c
 4. **Split approval architecture** — 6 docTypes use the shared `approval` engine; 6 others (`NCR`, `SUPPLIER_RETURN`, `COST_RATE`, `OVERHEAD_RULE`, `STANDARD_COST`, `COST_ADJUSTMENT`) still use legacy direct approve/reject methods bypassing unified `/api/v1/approvals/inbox`.
 5. **BOM `BACKFLUSH` unimplemented** — Accepted by `BomService` on BOM lines, but `WorkOrderExecutionService` has no backflush logic.
 6. **`AUDIT_VIEW` permission has no API** — Seeded in `V2`, granted to `SUPER_ADMIN`, zero references in Java source. `iam` also lacks role CRUD (3 fixed roles).
-7. **Process checks (`ProcessController`) are trace-only** — `subjectId` and `itemId` ownership are not verified, and `BLOCK` flags (`PU_STERILITY`, `RAPID_COOLING`, `CIP_VERIFY`, etc.) append traces without automatically quarantining a lot or blocking WO completion.
-8. **CORS missing `PATCH`** — `SecurityConfig` allows `GET, POST, PUT, DELETE, OPTIONS` only, breaking browser CORS for `PATCH /api/v1/cost/overhead-pools/{id}/active`.
-9. **`RlsSpikeIT` is `@Disabled`** — Written against a throwaway schema; Postgres RLS is not active (isolation is application-layer `ScopeGuard` only).
-10. **Other gaps**: `EngineController` exposes `/api/v1/engine/run/aql` (legacy overlap with `/qc/inspections/{id}/checks/aql`); `LocalAttachmentStore` is filesystem-only (no S3/Supabase Storage); scheduled jobs disabled by default (`pms.jobs.enabled` unset); notifications are in-app only.
+7. **Other gaps**: `EngineController` exposes `/api/v1/engine/run/aql` (legacy overlap with `/qc/inspections/{id}/checks/aql`); `LocalAttachmentStore` is filesystem-only (no S3/Supabase Storage); scheduled jobs disabled by default (`pms.jobs.enabled` unset); notifications are in-app only.
 
 ### 4.5 Frontend (`fms-web`) Minor Gaps
 - **0% i18n** (hardcoded English).
@@ -295,24 +295,24 @@ Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` (`fed9c
 ## 5. TODO List & Feature Recommendations
 
 ### 5.1 Priority 0 — Food-Safety & Correctness Fixes
-- [ ] **NCR hold blocker on QA release**: Ensure `QaReleaseService` / `LotReleaseGuard` blocks release when a lot has an open NCR.
-- [ ] **CORS `PATCH` fix**: Add `PATCH` to `SecurityConfig.corsConfigurationSource` so `PATCH /api/v1/cost/overhead-pools/{id}/active` works from browsers.
+- [x] **NCR hold blocker on QA release**: Ensure `QaReleaseService` / `LotReleaseGuard` blocks release when a lot has an open NCR.
+- [x] **CORS `PATCH` fix**: Add `PATCH` to `SecurityConfig.corsConfigurationSource` so `PATCH /api/v1/cost/overhead-pools/{id}/active` works from browsers.
 - [ ] **Wire `ChangeoverRule` & Halal line segregation**: Register `CHANGEOVER` in `RuleRegistry`, enforce allergen & Halal-to-non-Halal wash/changeover verification before WO start, and expose API/UI checks.
-- [ ] **Four-eyes QA release**: Require second-person sign-off for `BLOCK`-severity flags and rule-failure overrides (BPOM/SJPH separation of duties).
-- [ ] **Verify `subjectId` & `itemId` on process checks**: Validate ownership in `ProcessCheckService` and add optional auto-quarantine / WO-completion blocking for `BLOCK` flags (`PU_STERILITY`, `RAPID_COOLING`, `CIP_VERIFY`, etc.).
-- [ ] **BPOM check against lot production date**: Evaluate registration validity on the lot's production date rather than "today".
-- [ ] **Audit repeated WO output re-quarantine**: Write an explicit audit/status entry when repeat output into an existing lot re-quarantines it.
-- [ ] **Compare unrounded values**: Fix rounding-before-compare in `RapidCoolingRule` (minutes) and `FermentationRule` (rate).
+- [x] **Four-eyes QA release**: Require second-person sign-off for `BLOCK`-severity flags and rule-failure overrides (BPOM/SJPH separation of duties). _Done. A release with no pack checks still needs one person._
+- [x] **Verify `subjectId` & `itemId` on process checks**: Validate ownership in `ProcessCheckService` and add optional auto-quarantine / WO-completion blocking for `BLOCK` flags (`PU_STERILITY`, `RAPID_COOLING`, `CIP_VERIFY`, etc.). _Ownership is checked; auto-quarantine on BLOCK flags was not added._
+- [x] **BPOM check against lot production date**: Evaluate registration validity on the lot's production date rather than "today".
+- [x] **Audit repeated WO output re-quarantine**: Write an explicit audit/status entry when repeat output into an existing lot re-quarantines it.
+- [x] **Compare unrounded values**: Fix rounding-before-compare in `RapidCoolingRule` (minutes) and `FermentationRule` (rate).
 - [ ] **Populate `CalculationTrace` audit/cost fields**: Set `createdBy` in `RuleRunner.run(...)` and pass `costImpact` / `costCurrency` where applicable.
-- [ ] **FEFO-with-rules material reservations**: Upgrade WO reservations from plain expiry sorting to respect quarantine, Halal status, allergen segregation, and minimum remaining shelf-life.
-- [ ] **Exact lot-to-lot recall lineage & pallet layer**: Move recall tracing from per-WO ("everything in WO") to actual consumed→output lot links (distinguishing confirmed vs possible) and add pallet/SSCC nodes between lots and storage units.
-- [ ] **Per-factory lot metadata/status scoping**: Decide and enforce whether lot metadata/status is per-factory or global to prevent multi-factory leakage.
+- [ ] **FEFO-with-rules material reservations**: Upgrade WO reservations from plain expiry sorting to respect quarantine, Halal status, allergen segregation, and minimum remaining shelf-life. _Holds and minimum shelf life are enforced; allergen segregation is not._
+- [x] **Exact lot-to-lot recall lineage & pallet layer**: Move recall tracing from per-WO ("everything in WO") to actual consumed→output lot links (distinguishing confirmed vs possible) and add pallet/SSCC nodes between lots and storage units.
+- [x] **Per-factory lot metadata/status scoping**: Decide and enforce whether lot metadata/status is per-factory or global to prevent multi-factory leakage. _Decided: lots are shared across factories._
 - [ ] **Approval engine consistency**: Support `roleId` in `ApprovalServiceImpl` for `NAMED` step approvers, and migrate the remaining 6 docTypes (`NCR`, `SUPPLIER_RETURN`, `COST_RATE`, `OVERHEAD_RULE`, `STANDARD_COST`, `COST_ADJUSTMENT`) onto the shared approval engine.
 
 ### 5.2 Priority 1 — Complete Active / Half-Built Work
 - [ ] **Merge parallel agent test helper**: Rebase/cherry-pick `a402435` & `31b9826` (`fms-web/src/test/fill.ts`) from worktree `claude/trusting-davinci-e0a821` onto `main`, then clean up worktree & 6 merged `food-pivot-*` branches.
 - [ ] **Clean up `assets/products/` & extend spec**: Fix `mooyo/drikable_matcha.jpeg` typo, align `jagung`/`jagung_bakar` & `spoonable_plain`/`spoonable_original` slugs, and add **Mooyo** and **Benza** to `docs/domain/packaging-coordinate-maps.md` & the flat-print spec. (`teya` renames & reorg committed in `c8a86ab` / `740c972`.)
-- [ ] **Execute Flat Print Packaging Plans P1–P5**: Plate conversion script + `plates.manifest.json` + `fms-web/public/plates/`, `V47+` `packaging` module & `PLANT_PRINT_PROFILE`, `<FlatPrintPreview />` with `bwip-js` SVG barcodes/QR, spec pinning on conversion/packing WOs, `PACKAGING_MATCH` release blocker, and `dossier` `PACKAGING_PROOF` snapshot.
+- [ ] **Execute Flat Print Packaging Plans P1–P5**: Plate conversion script + `plates.manifest.json` + `fms-web/public/plates/`, `V47+` `packaging` module & `PLANT_PRINT_PROFILE`, `<FlatPrintPreview />` with `bwip-js` SVG barcodes/QR, spec pinning on conversion/packing WOs, `PACKAGING_MATCH` release blocker, and `dossier` `PACKAGING_PROOF` snapshot. _P1-P3 merged, P4 in progress._
 - [ ] **Execute Food Screens (Web-First) Slices 3, 4, 6 & 7**: Build Receive intake checks/Halal banner (Slice 3), Make batch plan/step readings/`WO_OPERATION` step rules/station mode (Slice 4), Cold-chain readings & FEFO view (Slice 6), and Compliance & Process Profiles UI (Slice 7) — wiring `src/features/rules/RuleForm.tsx`, live profile diff/validation editor, and a "what-if" rule test bench.
 
 ### 5.3 Priority 2 — Bilingual Localization (English & Bahasa Indonesia)
@@ -343,7 +343,7 @@ Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` (`fed9c
 - [ ] **Cold-chain alarms & IoT ingest**: Door-open alarms, defrost-cycle suppression, excursion duration impact, and MQTT/CSV data-logger ingest.
 - [ ] **Controlled rework & near-expiry workbench**: Enforce rework formula rules, max %, allergen compatibility, rework parent genealogy, and near-expiry action suggestions.
 - [ ] **Scale / checkweigher & ZPL label printing**: Direct weight capture (USB/serial/MQTT) and ZPL thermal templates for lot, SSCC pallet, and ingredient labels with reprint audit logs.
-- [ ] **Plant Manager Home & QA Dashboards**: Role-based landing dashboards (running WOs, holds, open NCRs, expiring certs, cold-chain alarms, yield, BLOCK/WARN rates, first-pass yield).
+- [ ] **Plant Manager Home & QA Dashboards**: Role-based landing dashboards (running WOs, holds, open NCRs, expiring certs, cold-chain alarms, yield, BLOCK/WARN rates, first-pass yield). _Home dashboard built; running WOs, expiring certificates and yield are not on it._
 - [ ] **Rule-check trend charts & SPC**: Frying oil TPM/FFA decay prediction, brine/fermentation curves, and X-bar/R control charts for fill weight, pH, and Brix.
 - [ ] **Cost-per-kg waterfall**: Material → labor → overhead → loss breakdown with variance to standard.
 - [ ] **Scheduled WhatsApp / email report digests**: Daily production, weekly QA, and certificate-expiry summaries.
@@ -369,9 +369,9 @@ Spec: `docs/superpowers/specs/2026-12-19-flat-print-packaging-design.md` (`fed9c
 - [ ] **Rebrand & release signing**: Rename `TATA Production` / `pms_mobile` / `com.pms.pms_mobile` to Surya Boga Nusantara (`fms_mobile`) and configure proper release signing.
 
 ### 5.7 Priority 6 — Platform, Housekeeping & Engineering
-- [ ] **CI/CD pipeline**: Run backend unit + Docker Testcontainers `*IT` + Flyway `V1`→latest check, web lint/build/test, and mobile `flutter analyze`/`flutter test` on every PR.
+- [ ] **CI/CD pipeline**: Run backend unit + Docker Testcontainers `*IT` + Flyway `V1`→latest check, web lint/build/test, and mobile `flutter analyze`/`flutter test` on every PR. _Backend tests and web test/build run; web lint and mobile do not._
 - [ ] **Mechanical package/env rename**: `com.pms` → `com.sbn` is done; still rename `PMS_*` / `pms-*` / `"pms.theme"` → `FMS_*` / `fms-*` in one coordinated commit.
-- [ ] **Resolve `RlsSpikeIT`**: Either re-implement Postgres RLS spike against the real schema or delete the disabled test and `ops/rls-spike/rls_spike.sql` if `ScopeGuard` remains the sole isolation layer.
+- [x] **Resolve `RlsSpikeIT`**: Either re-implement Postgres RLS spike against the real schema or delete the disabled test and `ops/rls-spike/rls_spike.sql` if `ScopeGuard` remains the sole isolation layer. _Deleted._
 - [ ] **Cloud object storage for attachments**: Add S3 / Supabase Storage implementation of `AttachmentStore` alongside `LocalAttachmentStore`.
 - [ ] **Jobs, timezone & observability**: Enable/configure scheduled jobs (`pms.jobs.enabled`), enforce UTC storage + Asia/Jakarta (WIB) display with per-factory shift boundaries, add structured logs/metrics/alerts, and add OpenAPI-generated TS & Dart API clients.
 - [ ] **Seeded demo dataset**: Single cohesive story dataset (products, suppliers, batches, recall drill) for demos, training, and screenshot tests.
